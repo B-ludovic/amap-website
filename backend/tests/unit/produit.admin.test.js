@@ -5,12 +5,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { appeler } from '../helpers/expressFactice.js';
 
-const { base, verrous } = vi.hoisted(() => ({
+const { base, verrous, journal } = vi.hoisted(() => ({
   base: { fiches: [], produits: [], appels: [] },
   verrous: [],
+  journal: [],
 }));
 
-vi.mock('../../src/services/audit.service.js', () => ({ logAudit: async () => {} }));
+vi.mock('../../src/services/audit.service.js', () => ({
+  logAudit: async (_req, action, severite, cible, details, code) => { journal.push({ action, severite, cible, details, code }); },
+}));
 vi.mock('../../src/services/email.service.js', () => ({ default: {} }));
 
 const produitDe = (id) => base.produits.find((p) => p.id === id);
@@ -55,6 +58,7 @@ beforeEach(() => {
   ];
   base.appels = [];
   verrous.length = 0;
+  journal.length = 0;
 });
 
 describe('Modification d\'un produit par l\'admin', () => {
@@ -65,13 +69,20 @@ describe('Modification d\'un produit par l\'admin', () => {
     expect(verrous).toEqual([{ table: 'Product', id: 'produit-a' }]);
   });
 
-  it('refuse de réactiver un produit dont la suppression est demandée', async () => {
+  it('refuse de réactiver un produit dont la suppression est demandée, et le consigne', async () => {
     Object.assign(produitDe('produit-a'), { isActive: false, deletionRequestedAt: new Date('2026-11-01') });
     const { statut } = await modifier('produit-a', { isActive: true });
 
     expect(statut).toBe(409);
     expect(produitDe('produit-a').isActive).toBe(false);
     expect(base.appels).toHaveLength(0);
+    expect(journal).toEqual([{
+      action: 'FAILED_PRODUCER_ADMIN_WRITE',
+      severite: 'IMPORTANT',
+      cible: { type: 'PRODUCT', id: 'produit-a', label: 'Carottes' },
+      details: { motif: 'SUPPRESSION_DEMANDEE', geste: 'UPDATE_PRODUCT' },
+      code: 'SUPPRESSION_DEMANDEE',
+    }]);
   });
 
   it('laisse modifier le reste pendant la demande, case décochée comme l\'envoie le formulaire', async () => {

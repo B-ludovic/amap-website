@@ -40,6 +40,8 @@ const ACTION_LABELS = {
   FAILED_PRODUCER_APPROVAL_EMAIL:    'Email d\'accord non envoyé',
   FAILED_PRODUCER_REJECTION_EMAIL:   'Email de refus non envoyé',
   FAILED_PRODUCER_SCOPE_CHECK:       'Producteur hors de sa ferme',
+  FAILED_PRODUCER_SPACE_WRITE:       'Écriture du producteur refusée',
+  FAILED_PRODUCER_ADMIN_WRITE:       'Geste admin refusé (producteur)',
   REQUEST_PRODUCT_DELETION:          'Demande de suppression produit',
 };
 

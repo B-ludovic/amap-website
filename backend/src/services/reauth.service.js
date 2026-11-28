@@ -23,7 +23,7 @@ export async function confirmPassword(req, password, { cible, details = {}, refu
   await logAudit(req, 'FAILED_ACCOUNT_REAUTH', 'CRITICAL', cible, {
     ...details,
     motif: password ? 'mot de passe incorrect' : 'mot de passe absent'
-  });
+  }, password ? 'MOT_DE_PASSE_INCORRECT' : 'MOT_DE_PASSE_ABSENT');
 
   // 403 et non 401 : le client lit tout 401 comme une session expirée et déconnecte.
   throw new HttpForbiddenError(`Mot de passe incorrect : ${refus}`);

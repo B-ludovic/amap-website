@@ -7,7 +7,8 @@ import { safeMessage } from '../utils/safeMessage.js';
 // - severity: 'CRITICAL' ou 'IMPORTANT'
 // - target  : objet { type, id, label } décrivant la ressource concernée (optionnel)
 // - details : objet JSON avec des informations supplémentaires (optionnel)
-// - code    : motif en constante (ex: 'EMAIL_NON_VERIFIE'), seul détail écrit sur la console (optionnel)
+// - code    : motif d'un refus ou précision d'un geste, en constante (ex: 'EMAIL_NON_VERIFIE',
+//             'ABSENCE_DECLAREE'), seul détail écrit sur la console (optionnel)
 const logAudit = async (req, action, severity, target = {}, details = null, code = null) => {
   const admin = req?.user;
 

@@ -73,6 +73,7 @@ vi.mock('../../src/config/database.js', () => {
   return { prisma };
 });
 
+const { prisma } = await import('../../src/config/database.js');
 const espace = await import('../../src/controllers/producer-space.controller.js');
 const { default: routeur } = await import('../../src/routes/producer-space.routes.js');
 const { authMiddleware } = await import('../../src/middlewares/auth.middleware.js');
@@ -97,6 +98,17 @@ const refusPortee = (cible, motif, method, path, extra = {}) => ({
   details: { motif, method, path, ...extra },
   code: motif,
 });
+
+const echec = (cible, motif, geste) => ({
+  action: 'FAILED_PRODUCER_SPACE_WRITE',
+  severite: 'IMPORTANT',
+  cible,
+  details: { motif, geste },
+  code: motif,
+});
+
+const FERME = { type: 'PRODUCER', id: 'ferme-0001' };
+const PRODUIT = (id) => ({ type: 'PRODUCT', id });
 
 const produit = (champs) => ({
   name: 'Carottes',
@@ -128,6 +140,7 @@ beforeEach(() => {
   base.suivant = 1;
   journal.length = 0;
   verrous.length = 0;
+  vi.restoreAllMocks();
 });
 
 describe('Routeur de l\'espace producteur', () => {
@@ -178,7 +191,7 @@ describe('Fiche de la ferme', () => {
       severite: 'IMPORTANT',
       cible: { type: 'PRODUCER', id: 'ferme-0001', label: 'La Ferme des Lilas' },
       details: { champs: ['description', 'specialty', 'phone', 'image'] },
-      code: undefined,
+      code: 'FICHE_MODIFIEE',
     }]);
   });
 
@@ -210,7 +223,7 @@ describe('Fiche de la ferme', () => {
 
     expect(statut).toBe(400);
     expect(ficheDe('ferme-0001').image).toBeNull();
-    expect(journal).toHaveLength(0);
+    expect(journal).toEqual([echec(FERME, 'VALIDATION', 'MODIFIER_FICHE')]);
   });
 
   it('refuse une description vide', async () => {
@@ -218,13 +231,22 @@ describe('Fiche de la ferme', () => {
 
     expect(statut).toBe(400);
     expect(ficheDe('ferme-0001').description).toBe('Maraîchage');
+    expect(journal).toEqual([echec(FERME, 'VALIDATION', 'MODIFIER_FICHE')]);
   });
 
-  it('refuse un corps qui n\'est pas un objet, sans le consigner', async () => {
+  it('refuse un corps qui n\'est pas un objet, et le consigne', async () => {
     const { statut } = await appel(espace.updateOwnFarm, { body: ['description'] });
 
     expect(statut).toBe(400);
-    expect(journal).toHaveLength(0);
+    expect(journal).toEqual([echec(FERME, 'VALIDATION', 'MODIFIER_FICHE')]);
+  });
+
+  it('consigne une erreur technique, puis la laisse remonter', async () => {
+    vi.spyOn(prisma.producer, 'update').mockRejectedValueOnce(new Error('connexion perdue'));
+    const { erreur } = await appel(espace.updateOwnFarm, { body: { description: 'Nouveau' } });
+
+    expect(erreur.message).toBe('connexion perdue');
+    expect(journal).toEqual([echec(FERME, 'ERREUR_TECHNIQUE', 'MODIFIER_FICHE')]);
   });
 });
 
@@ -292,6 +314,7 @@ describe('Produits de la ferme', () => {
 
     expect(statut).toBe(400);
     expect(base.produits).toHaveLength(3);
+    expect(journal).toEqual([echec(FERME, 'DOUBLON', 'CREER_PRODUIT')]);
   });
 
   it('accepte un nom déjà pris par une autre ferme', async () => {
@@ -310,6 +333,7 @@ describe('Produits de la ferme', () => {
     });
 
     expect(statut).toBe(400);
+    expect(journal).toEqual([echec(FERME, 'VALIDATION', 'CREER_PRODUIT')]);
   });
 
   it('modifie son produit sous verrou, et le consigne', async () => {
@@ -346,7 +370,7 @@ describe('Produits de la ferme', () => {
     expect(inexistant.statut).toBe(404);
     expect(produitDe('produit-b')).toEqual(avant);
     expect(journalAutre).toEqual([refusPortee({ type: 'PRODUCT', id: 'produit-b' }, 'PRODUIT_AUTRE_FERME', 'PUT', '/api/producer/products/produit-b')]);
-    expect(journal).toHaveLength(0);
+    expect(journal).toEqual([echec(PRODUIT('produit-z'), 'INTROUVABLE', 'MODIFIER_PRODUIT')]);
   });
 
   it('refuse un renommage en doublon dans le catalogue de la ferme', async () => {
@@ -355,7 +379,7 @@ describe('Produits de la ferme', () => {
 
     expect(statut).toBe(400);
     expect(produitDe('produit-a').name).toBe('Carottes');
-    expect(journal).toHaveLength(0);
+    expect(journal).toEqual([echec(PRODUIT('produit-a'), 'DOUBLON', 'MODIFIER_PRODUIT')]);
   });
 
   it('accepte un renommage vers un nom pris par une autre ferme, ou vers son propre nom', async () => {
@@ -371,7 +395,7 @@ describe('Produits de la ferme', () => {
     const { statut } = await appel(espace.updateOwnProduct, { params: { id: 'produit-retire' }, body: { isActive: true } });
 
     expect(statut).toBe(404);
-    expect(journal).toHaveLength(0);
+    expect(journal).toEqual([echec(PRODUIT('produit-retire'), 'INTROUVABLE', 'MODIFIER_PRODUIT')]);
   });
 
   it.each([
@@ -413,6 +437,15 @@ describe('Demande de suppression d\'un produit', () => {
 
     expect(statut).toBe(409);
     expect(produitDe('produit-a').deletionRequestedAt).toEqual(new Date('2026-11-01'));
+    expect(journal).toEqual([echec(PRODUIT('produit-a'), 'DEMANDE_DEJA_FAITE', 'DEMANDER_SUPPRESSION')]);
+  });
+
+  it('consigne une erreur technique de la transaction, puis la laisse remonter', async () => {
+    vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('verrou expiré'));
+    const { erreur } = await appel(espace.requestProductDeletion, { method: 'POST', params: { id: 'produit-a' } });
+
+    expect(erreur.message).toBe('verrou expiré');
+    expect(journal).toEqual([echec(PRODUIT('produit-a'), 'ERREUR_TECHNIQUE', 'DEMANDER_SUPPRESSION')]);
   });
 
   it('refuse la demande sur le produit d\'une autre ferme, et le consigne', async () => {
@@ -433,7 +466,7 @@ describe('Demande de suppression d\'un produit', () => {
 
     expect(statut).toBe(409);
     expect(produitDe('produit-a').isActive).toBe(false);
-    expect(journal).toHaveLength(0);
+    expect(journal).toEqual([echec(PRODUIT('produit-a'), 'SUPPRESSION_DEMANDEE', 'MODIFIER_PRODUIT')]);
   });
 
   it('laisse modifier le reste du produit pendant la demande', async () => {
@@ -455,7 +488,7 @@ describe('Demande de suppression d\'un produit', () => {
       severite: 'IMPORTANT',
       cible: { type: 'PRODUCT', id: 'produit-a', label: 'Carottes' },
       details: { geste: 'ANNULATION_DEMANDE_SUPPRESSION' },
-      code: undefined,
+      code: 'ANNULATION_DEMANDE_SUPPRESSION',
     }]);
   });
 
@@ -463,6 +496,7 @@ describe('Demande de suppression d\'un produit', () => {
     const { statut } = await appel(espace.cancelProductDeletion, { method: 'DELETE', params: { id: 'produit-a' } });
 
     expect(statut).toBe(409);
+    expect(journal).toEqual([echec(PRODUIT('produit-a'), 'AUCUNE_DEMANDE', 'ANNULER_DEMANDE_SUPPRESSION')]);
   });
 
   it('refuse l\'annulation sur le produit d\'une autre ferme, et le consigne', async () => {
@@ -498,6 +532,7 @@ describe('Absences de la ferme', () => {
       action: 'UPDATE_PRODUCER',
       severite: 'IMPORTANT',
       cible: expect.objectContaining({ type: 'PRODUCER', id: 'ferme-0001' }),
+      code: 'ABSENCE_DECLAREE',
     })]);
   });
 
@@ -521,6 +556,7 @@ describe('Absences de la ferme', () => {
 
     expect(statut).toBe(400);
     expect(base.absences).toHaveLength(2);
+    expect(journal).toEqual([echec(FERME, 'PERIODE_INVALIDE', 'DECLARER_ABSENCE')]);
   });
 
   it('corrige son absence', async () => {
@@ -528,6 +564,7 @@ describe('Absences de la ferme', () => {
 
     expect(statut).toBe(200);
     expect(absenceDe('absence-a').reason).toBe('Récolte perdue');
+    expect(journal).toEqual([expect.objectContaining({ action: 'UPDATE_PRODUCER', code: 'ABSENCE_CORRIGEE' })]);
   });
 
   it('annule son absence', async () => {
@@ -535,12 +572,13 @@ describe('Absences de la ferme', () => {
 
     expect(statut).toBe(200);
     expect(absenceDe('absence-a')).toBeUndefined();
+    expect(journal).toEqual([expect.objectContaining({ action: 'UPDATE_PRODUCER', code: 'ABSENCE_ANNULEE' })]);
   });
 
   it.each([
-    ['corriger', 'updateOwnAbsence', 'PUT', { reason: 'Piraté' }],
-    ['annuler', 'deleteOwnAbsence', 'DELETE', undefined],
-  ])('refuse de %s l\'absence d\'une autre ferme comme une absence inexistante, et le consigne', async (_geste, controleur, method, body) => {
+    ['corriger', 'updateOwnAbsence', 'PUT', { reason: 'Piraté' }, 'CORRIGER_ABSENCE'],
+    ['annuler', 'deleteOwnAbsence', 'DELETE', undefined, 'ANNULER_ABSENCE'],
+  ])('refuse de %s l\'absence d\'une autre ferme comme une absence inexistante, et le consigne', async (_geste, controleur, method, body, geste) => {
     const avant = { ...absenceDe('absence-b') };
     const autre = await appel(espace[controleur], { method, body, params: { id: 'absence-b' }, path: '/api/producer/absences/absence-b' });
     const journalAutre = [...journal];
@@ -551,6 +589,6 @@ describe('Absences de la ferme', () => {
     expect(autre.message).toBe(inexistante.message);
     expect(absenceDe('absence-b')).toEqual(avant);
     expect(journalAutre).toEqual([refusPortee({ type: 'PRODUCER_ABSENCE', id: 'absence-b' }, 'ABSENCE_AUTRE_FERME', method, '/api/producer/absences/absence-b')]);
-    expect(journal).toHaveLength(0);
+    expect(journal).toEqual([echec({ type: 'PRODUCER_ABSENCE', id: 'absence-z' }, 'INTROUVABLE', geste)]);
   });
 });

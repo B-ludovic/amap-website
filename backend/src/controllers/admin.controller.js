@@ -1,3 +1,4 @@
+import { AuditAction } from '@prisma/client';
 import { prisma } from '../config/database.js';
 import { asyncHandler } from '../middlewares/error.middleware.js';
 import {
@@ -14,6 +15,9 @@ import { revokeProducerAccess } from '../services/producerAccess.service.js';
 import emailService from '../services/email.service.js';
 import { normalizeTitleCase } from '../utils/normalize.js';
 
+// Refus d'un geste admin qui protège un rattachement producteur ou une demande de suppression.
+const refusAdmin = (req, cible, geste, motif) =>
+  logAudit(req, 'FAILED_PRODUCER_ADMIN_WRITE', 'IMPORTANT', cible, { motif, geste }, motif);
 
 // GESTION DES PRODUCTEURS //
 
@@ -99,14 +103,8 @@ const updateProducer = asyncHandler(async (req, res) => {
   const updatedProducer = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Producer" WHERE id = ${id} FOR UPDATE`;
 
-    if (isActive === false) {
-      const comptes = await tx.user.count({ where: { producerId: id } });
-      if (comptes > 0) {
-        throw new HttpConflictError(
-          'Impossible de désactiver ce producteur car un compte producteur y est rattaché. ' +
-          'Veuillez d\'abord révoquer son accès.'
-        );
-      }
+    if (isActive === false && await tx.user.count({ where: { producerId: id } }) > 0) {
+      return null;
     }
 
     return tx.producer.update({
@@ -123,6 +121,14 @@ const updateProducer = asyncHandler(async (req, res) => {
       }
     });
   });
+
+  if (!updatedProducer) {
+    await refusAdmin(req, { type: 'PRODUCER', id, label: producer.name }, 'UPDATE_PRODUCER', 'FICHE_RATTACHEE');
+    throw new HttpConflictError(
+      'Impossible de désactiver ce producteur car un compte producteur y est rattaché. ' +
+      'Veuillez d\'abord révoquer son accès.'
+    );
+  }
 
   await logAudit(req, 'UPDATE_PRODUCER', 'IMPORTANT', {
     type: 'PRODUCER',
@@ -165,6 +171,7 @@ const deleteProducer = asyncHandler(async (req, res) => {
   }
 
   if (producer._count.accounts > 0) {
+    await refusAdmin(req, { type: 'PRODUCER', id, label: producer.name }, 'DELETE_PRODUCER', 'FICHE_RATTACHEE');
     throw new HttpConflictError(
       'Impossible de supprimer ce producteur car un compte producteur y est rattaché. ' +
       'Veuillez d\'abord révoquer son accès.'
@@ -272,7 +279,7 @@ const updateProduct = asyncHandler(async (req, res) => {
   }
 
   // Sous verrou : une demande de suppression du producteur ne passe pas entre la lecture et l'écriture.
-  const { product, updatedProduct } = await prisma.$transaction(async (tx) => {
+  const issue = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${id} FOR UPDATE`;
 
     const product = await tx.product.findUnique({
@@ -284,7 +291,7 @@ const updateProduct = asyncHandler(async (req, res) => {
     }
 
     if (isActive === true && product.deletionRequestedAt) {
-      throw new HttpConflictError('Suppression demandée par le producteur : ce produit ne peut pas être réactivé tant que la demande est en cours.');
+      return { suppressionDemandee: true, product };
     }
 
     const nextName = name ?? product.name;
@@ -318,6 +325,12 @@ const updateProduct = asyncHandler(async (req, res) => {
 
     return { product, updatedProduct };
   });
+
+  if (issue.suppressionDemandee) {
+    await refusAdmin(req, { type: 'PRODUCT', id, label: issue.product.name }, 'UPDATE_PRODUCT', 'SUPPRESSION_DEMANDEE');
+    throw new HttpConflictError('Suppression demandée par le producteur : ce produit ne peut pas être réactivé tant que la demande est en cours.');
+  }
+  const { product, updatedProduct } = issue;
 
   await logAudit(req, 'UPDATE_PRODUCT', 'IMPORTANT', {
     type: 'PRODUCT',
@@ -681,6 +694,7 @@ const changeUserRole = asyncHandler(async (req, res) => {
 
   // Rôle et rattachement ne se retirent qu'ensemble, par la révocation.
   if (user.role === 'PRODUCER' || user.producerId) {
+    await refusAdmin(req, { type: 'USER', id: userId, label: user.email }, 'CHANGE_USER_ROLE', 'COMPTE_PRODUCTEUR');
     throw new HttpConflictError('Ce compte est rattaché à une ferme : retirez d\'abord son accès producteur depuis les demandes d\'accès.');
   }
 
@@ -1213,13 +1227,12 @@ const deleteAllExamples = asyncHandler(async (req, res) => {
 const getAuditLogs = asyncHandler(async (req, res) => {
   const { severity, action, page = 1, limit = 50 } = req.query;
   const validSeverities = ['CRITICAL', 'IMPORTANT'];
-  const validActions = ['DELETE_USER', 'CHANGE_USER_ROLE', 'PURGE_USER_DATA', 'CREATE_PRODUCER', 'UPDATE_PRODUCER', 'DELETE_PRODUCER', 'CREATE_PRODUCT', 'UPDATE_PRODUCT', 'DELETE_PRODUCT', 'UPDATE_THEME', 'DELETE_CONTACT_MESSAGE', 'DELETE_EXAMPLES', 'APPROVE_SUBSCRIPTION_REQUEST', 'REJECT_SUBSCRIPTION_REQUEST', 'CREATE_SUBSCRIPTION', 'UPDATE_SUBSCRIPTION', 'ACTIVATE_SUBSCRIPTION', 'CANCEL_SUBSCRIPTION', 'UPDATE_SUBSCRIPTION_STATUS', 'CREATE_SHIFT', 'UPDATE_SHIFT', 'DELETE_SHIFT', 'UPDATE_SHIFT_VOLUNTEER_STATUS', 'CREATE_WEEKLY_BASKET', 'UPDATE_WEEKLY_BASKET', 'DELETE_WEEKLY_BASKET', 'PUBLISH_WEEKLY_BASKET', 'CREATE_CLOSURE', 'UPDATE_CLOSURE', 'DELETE_CLOSURE', 'UPDATE_WEEKLY_PICKUP', 'EXPORT_DISTRIBUTION_LIST'];
 
   if (severity && !validSeverities.includes(severity)) {
     throw new HttpBadRequestError('Sévérité invalide');
   }
 
-  if (action && !validActions.includes(action)) {
+  if (action && !Object.hasOwn(AuditAction, action)) {
     throw new HttpBadRequestError('Action invalide');
   }
   const parsedPage = Math.max(parseInt(page) || 1, 1);
