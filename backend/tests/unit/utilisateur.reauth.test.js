@@ -30,7 +30,7 @@ vi.mock('../../src/services/email.service.js', () => ({
 }));
 
 vi.mock('../../src/services/audit.service.js', () => ({
-  logAudit: async (_req, action, _severite, cible, details) => { journal.push({ action, cible, details }); },
+  logAudit: async (_req, action, _severite, cible, details, code) => { journal.push({ action, cible, details, ...(code && { code }) }); },
 }));
 
 const trouver = (id) => base.comptes.find((c) => c.id === id);
@@ -113,6 +113,7 @@ describe('Changer un rôle redemande le mot de passe', () => {
       action: 'FAILED_ACCOUNT_REAUTH',
       cible: { type: 'USER', id: cible.id, label: cible.email },
       details: { geste: 'CHANGE_USER_ROLE', oldRole: 'MEMBER', newRole: 'ADMIN', motif: 'mot de passe absent' },
+      code: 'MOT_DE_PASSE_ABSENT',
     }]);
   });
 
@@ -122,6 +123,7 @@ describe('Changer un rôle redemande le mot de passe', () => {
     expect(statut).toBe(403);
     expect(trouver(cible.id).role).toBe('MEMBER');
     expect(journal[0].details.motif).toBe('mot de passe incorrect');
+    expect(journal[0].code).toBe('MOT_DE_PASSE_INCORRECT');
   });
 
   /* Le mot de passe prouve qui tient la session, pas que le compte visé consent. */
@@ -153,6 +155,7 @@ describe('Supprimer un compte redemande le mot de passe', () => {
       action: 'FAILED_ACCOUNT_REAUTH',
       cible: { type: 'USER', id: cible.id, label: cible.email },
       details: { geste: 'DELETE_USER', motif: 'mot de passe absent' },
+      code: 'MOT_DE_PASSE_ABSENT',
     }]);
   });
 
@@ -182,7 +185,7 @@ describe('Un compte producteur ne change de rôle que par la révocation', () =>
     expect(trouver(cible.id).role).toBe('MEMBER');
   });
 
-  it('refuse de toucher au rôle d\'un compte rattaché à une ferme', async () => {
+  it('refuse de toucher au rôle d\'un compte rattaché à une ferme, et le consigne', async () => {
     Object.assign(trouver(cible.id), { role: 'PRODUCER', producerId: 'ferme-0001' });
 
     const { statut } = await appeler(changeUserRole, requete({ role: 'MEMBER', password: MOT_DE_PASSE_ADMIN }));
@@ -190,7 +193,12 @@ describe('Un compte producteur ne change de rôle que par la révocation', () =>
     expect(statut).toBe(409);
     expect(trouver(cible.id)).toMatchObject({ role: 'PRODUCER', producerId: 'ferme-0001' });
     expect(messages).toHaveLength(0);
-    expect(journal).toHaveLength(0);
+    expect(journal).toEqual([{
+      action: 'FAILED_PRODUCER_ADMIN_WRITE',
+      cible: { type: 'USER', id: cible.id, label: cible.email },
+      details: { motif: 'COMPTE_PRODUCTEUR', geste: 'CHANGE_USER_ROLE' },
+      code: 'COMPTE_PRODUCTEUR',
+    }]);
   });
 });
 

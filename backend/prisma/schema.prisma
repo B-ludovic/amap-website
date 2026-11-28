@@ -859,6 +859,10 @@ enum AuditAction {
   FAILED_PRODUCER_SCOPE_CHECK
   // Espace producteur : catalogue
   REQUEST_PRODUCT_DELETION
+  // Écriture du producteur refusée ou en erreur ; motif en code
+  FAILED_PRODUCER_SPACE_WRITE
+  // Geste admin refusé pour protéger un rattachement ou une demande de suppression
+  FAILED_PRODUCER_ADMIN_WRITE
 }
 
 enum AuditSeverity {

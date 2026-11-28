@@ -256,6 +256,7 @@ describe('Parcours de l\'espace producteur', () => {
       'CREATE_PRODUCER_ACCESS_REQUEST', 'FAILED_PRODUCER_ACCESS_REQUEST', 'FAILED_PRODUCER_SCOPE_CHECK',
       'FAILED_PRODUCER_ACCESS_APPROVAL', 'FAILED_ACCOUNT_REAUTH', 'APPROVE_PRODUCER_ACCESS_REQUEST',
       'UPDATE_PRODUCER', 'CREATE_PRODUCT', 'REQUEST_PRODUCT_DELETION', 'UPDATE_PRODUCT', 'REVOKE_PRODUCER_ACCESS',
+      'FAILED_PRODUCER_SPACE_WRITE', 'FAILED_PRODUCER_ADMIN_WRITE',
     ]) {
       expect(actions, action).toContain(action);
     }
@@ -265,6 +266,17 @@ describe('Parcours de l\'espace producteur', () => {
       .map((ligne) => ligne.details?.motif)
       .sort();
     expect(motifs).toEqual(['CHAMP_INTERDIT', 'ROLE_NON_PRODUCTEUR']);
+
+    const motifsDe = (action) => journal.filter((ligne) => ligne.action === action).map((ligne) => ligne.details?.motif).sort();
+    expect(motifsDe('FAILED_PRODUCER_SPACE_WRITE')).toEqual(['SUPPRESSION_DEMANDEE', 'VALIDATION']);
+    expect(motifsDe('FAILED_PRODUCER_ADMIN_WRITE')).toEqual(['COMPTE_PRODUCTEUR', 'FICHE_RATTACHEE', 'SUPPRESSION_DEMANDEE']);
+
+    for (const code of [
+      'FICHE_MODIFIEE', 'ABSENCE_DECLAREE', 'ANNULATION_DEMANDE_SUPPRESSION', 'MOT_DE_PASSE_INCORRECT',
+      'VALIDATION', 'SUPPRESSION_DEMANDEE', 'FICHE_RATTACHEE', 'COMPTE_PRODUCTEUR',
+    ]) {
+      expect(sortieAudit.some((ligne) => ligne.endsWith(`(${code})`)), code).toBe(true);
+    }
 
     expect(sortieAudit.length).toBeGreaterThan(0);
     expect(sortieAudit.filter((ligne) => ligne.includes('@'))).toEqual([]);

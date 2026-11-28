@@ -14,31 +14,53 @@ import {
 /* Espace producteur, derrière producerOnly. La ferme vient toujours de
    req.producerId, posé depuis le compte : jamais du corps ni de l'URL. */
 
-const refuserPortee = (req, cible, motif, extra = {}) =>
-  logAudit(req, 'FAILED_PRODUCER_SCOPE_CHECK', 'CRITICAL', cible, {
+const laFerme = (req) => ({ type: 'PRODUCER', id: req.producerId });
+const leProduit = (req) => ({ type: 'PRODUCT', id: req.params.id });
+const lAbsence = (req) => ({ type: 'PRODUCER_ABSENCE', id: req.params.id });
+
+// Refus métier : son motif suit l'erreur jusqu'au journal.
+const avecMotif = (motif, erreur) => Object.assign(erreur, { motif });
+
+// Refus de cloison, journalisé sur-le-champ : l'erreur rendue ne l'est pas une seconde fois.
+async function refuserPortee(req, cible, motif, erreur, extra = {}) {
+  await logAudit(req, 'FAILED_PRODUCER_SCOPE_CHECK', 'CRITICAL', cible, {
     motif,
     method: req.method,
     path: req.originalUrl?.split('?')[0],
     ...extra,
   }, motif);
+  return Object.assign(erreur, { journalise: true });
+}
+
+// Chaque écriture laisse une ligne en échec : le motif du refus, sinon ERREUR_TECHNIQUE.
+const ecriture = (geste, cible, travail) => asyncHandler(async (req, res) => {
+  try {
+    await travail(req, res);
+  } catch (erreur) {
+    if (!erreur.journalise) {
+      const motif = erreur.motif ?? 'ERREUR_TECHNIQUE';
+      await logAudit(req, 'FAILED_PRODUCER_SPACE_WRITE', 'IMPORTANT', cible(req), { motif, geste }, motif);
+    }
+    throw erreur;
+  }
+});
 
 // Une clé hors du schéma est refusée, jamais ignorée : le front de l'espace ne l'envoie pas.
 async function lireCorps(req, schema, cible) {
   const corps = req.body ?? {};
   if (typeof corps !== 'object' || Array.isArray(corps)) {
-    throw new HttpBadRequestError('Requête invalide');
+    throw avecMotif('VALIDATION', new HttpBadRequestError('Requête invalide'));
   }
 
   const interdits = Object.keys(corps).filter((cle) => !Object.hasOwn(schema.shape, cle));
   if (interdits.length) {
-    await refuserPortee(req, cible, 'CHAMP_INTERDIT', {
+    throw await refuserPortee(req, cible, 'CHAMP_INTERDIT', new HttpBadRequestError('Requête refusée : champ non modifiable.'), {
       champs: interdits.slice(0, 20).map((cle) => cle.slice(0, 64)),
     });
-    throw new HttpBadRequestError('Requête refusée : champ non modifiable.');
   }
 
   const parsed = schema.safeParse(corps);
-  if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
+  if (!parsed.success) throw avecMotif('VALIDATION', new HttpBadRequestError(parsed.error.issues[0].message));
   return parsed.data;
 }
 
@@ -73,8 +95,8 @@ export const getOwnFarm = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { producer } });
 });
 
-export const updateOwnFarm = asyncHandler(async (req, res) => {
-  const data = videEnNull(await lireCorps(req, OwnFarmSchema, { type: 'PRODUCER', id: req.producerId }));
+export const updateOwnFarm = ecriture('MODIFIER_FICHE', laFerme, async (req, res) => {
+  const data = videEnNull(await lireCorps(req, OwnFarmSchema, laFerme(req)));
 
   const producer = await prisma.producer.update({
     where: { id: req.producerId },
@@ -86,7 +108,7 @@ export const updateOwnFarm = asyncHandler(async (req, res) => {
     type: 'PRODUCER',
     id: producer.id,
     label: producer.name,
-  }, { champs: Object.keys(data) });
+  }, { champs: Object.keys(data) }, 'FICHE_MODIFIEE');
 
   res.json({ success: true, message: 'Fiche mise à jour', data: { producer } });
 });
@@ -123,8 +145,10 @@ async function ecrireProduit(req, id, travail) {
     return travail(tx, avant);
   });
 
-  if (issue.autreFerme) await refuserPortee(req, { type: 'PRODUCT', id }, 'PRODUIT_AUTRE_FERME');
-  if (issue.introuvable || issue.autreFerme) throw new HttpNotFoundError('Produit introuvable');
+  if (issue.autreFerme) {
+    throw await refuserPortee(req, { type: 'PRODUCT', id }, 'PRODUIT_AUTRE_FERME', new HttpNotFoundError('Produit introuvable'));
+  }
+  if (issue.introuvable) throw avecMotif('INTROUVABLE', new HttpNotFoundError('Produit introuvable'));
   if (issue.refus) throw issue.refus;
   return issue;
 }
@@ -139,15 +163,15 @@ export const getOwnProducts = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { products, count: products.length } });
 });
 
-export const createOwnProduct = asyncHandler(async (req, res) => {
-  const data = await lireCorps(req, OwnProductSchema, { type: 'PRODUCER', id: req.producerId });
+export const createOwnProduct = ecriture('CREER_PRODUIT', laFerme, async (req, res) => {
+  const data = await lireCorps(req, OwnProductSchema, laFerme(req));
   const name = capitaliser(data.name);
 
   const existing = await prisma.product.findFirst({
     where: { name, producerId: req.producerId },
     select: { id: true },
   });
-  if (existing) throw new HttpBadRequestError(`"${name}" existe déjà dans votre catalogue`);
+  if (existing) throw avecMotif('DOUBLON', new HttpBadRequestError(`"${name}" existe déjà dans votre catalogue`));
 
   const product = await prisma.product.create({
     data: {
@@ -167,21 +191,21 @@ export const createOwnProduct = asyncHandler(async (req, res) => {
   res.status(httpStatusCodes.CREATED).json({ success: true, message: 'Produit créé', data: { product } });
 });
 
-export const updateOwnProduct = asyncHandler(async (req, res) => {
+export const updateOwnProduct = ecriture('MODIFIER_PRODUIT', leProduit, async (req, res) => {
   const { id } = req.params;
-  const data = videEnNull(await lireCorps(req, UpdateOwnProductSchema, { type: 'PRODUCT', id }));
+  const data = videEnNull(await lireCorps(req, UpdateOwnProductSchema, leProduit(req)));
   if (data.name !== undefined) data.name = capitaliser(data.name);
 
   const { avant, product } = await ecrireProduit(req, id, async (tx, avant) => {
     if (data.isActive === true && avant.deletionRequestedAt) {
-      return { refus: new HttpConflictError('Suppression demandée : annulez la demande avant de réactiver ce produit.') };
+      return { refus: avecMotif('SUPPRESSION_DEMANDEE', new HttpConflictError('Suppression demandée : annulez la demande avant de réactiver ce produit.')) };
     }
     if (data.name !== undefined && data.name !== avant.name) {
       const doublon = await tx.product.findFirst({
         where: { name: data.name, producerId: req.producerId, id: { not: id } },
         select: { id: true },
       });
-      if (doublon) return { refus: new HttpBadRequestError(`"${data.name}" existe déjà dans votre catalogue`) };
+      if (doublon) return { refus: avecMotif('DOUBLON', new HttpBadRequestError(`"${data.name}" existe déjà dans votre catalogue`)) };
     }
     const product = await tx.product.update({ where: { id }, data, select: produitSelect });
     return { avant, product };
@@ -196,11 +220,13 @@ export const updateOwnProduct = asyncHandler(async (req, res) => {
 });
 
 // Le produit sort du tirage dans la même écriture ; l'admin supprime ou refuse.
-export const requestProductDeletion = asyncHandler(async (req, res) => {
+export const requestProductDeletion = ecriture('DEMANDER_SUPPRESSION', leProduit, async (req, res) => {
   const { id } = req.params;
 
   const { avant, product } = await ecrireProduit(req, id, async (tx, avant) => {
-    if (avant.deletionRequestedAt) return { refus: new HttpConflictError('La suppression de ce produit est déjà demandée.') };
+    if (avant.deletionRequestedAt) {
+      return { refus: avecMotif('DEMANDE_DEJA_FAITE', new HttpConflictError('La suppression de ce produit est déjà demandée.')) };
+    }
     const product = await tx.product.update({
       where: { id },
       data: { deletionRequestedAt: new Date(), isActive: false },
@@ -217,11 +243,13 @@ export const requestProductDeletion = asyncHandler(async (req, res) => {
 });
 
 // Annuler ne réactive pas le produit.
-export const cancelProductDeletion = asyncHandler(async (req, res) => {
+export const cancelProductDeletion = ecriture('ANNULER_DEMANDE_SUPPRESSION', leProduit, async (req, res) => {
   const { id } = req.params;
 
   const { avant, product } = await ecrireProduit(req, id, async (tx, avant) => {
-    if (!avant.deletionRequestedAt) return { refus: new HttpConflictError('Aucune demande de suppression en cours pour ce produit.') };
+    if (!avant.deletionRequestedAt) {
+      return { refus: avecMotif('AUCUNE_DEMANDE', new HttpConflictError('Aucune demande de suppression en cours pour ce produit.')) };
+    }
     const product = await tx.product.update({
       where: { id },
       data: { deletionRequestedAt: null },
@@ -232,7 +260,7 @@ export const cancelProductDeletion = asyncHandler(async (req, res) => {
 
   await logAudit(req, 'UPDATE_PRODUCT', 'IMPORTANT', { type: 'PRODUCT', id, label: avant.name }, {
     geste: 'ANNULATION_DEMANDE_SUPPRESSION',
-  });
+  }, 'ANNULATION_DEMANDE_SUPPRESSION');
 
   res.json({ success: true, message: 'Demande de suppression annulée', data: { product } });
 });
@@ -242,10 +270,10 @@ export const cancelProductDeletion = asyncHandler(async (req, res) => {
 async function absenceDeLaFerme(req, id) {
   const absence = await prisma.producerAbsence.findUnique({ where: { id }, select: absenceSelect });
 
-  if (absence && absence.producerId !== req.producerId) {
-    await refuserPortee(req, { type: 'PRODUCER_ABSENCE', id }, 'ABSENCE_AUTRE_FERME');
+  if (!absence) throw avecMotif('INTROUVABLE', new HttpNotFoundError('Absence introuvable'));
+  if (absence.producerId !== req.producerId) {
+    throw await refuserPortee(req, { type: 'PRODUCER_ABSENCE', id }, 'ABSENCE_AUTRE_FERME', new HttpNotFoundError('Absence introuvable'));
   }
-  if (!absence || absence.producerId !== req.producerId) throw new HttpNotFoundError('Absence introuvable');
   return absence;
 }
 
@@ -259,11 +287,11 @@ export const getOwnAbsences = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { absences, count: absences.length } });
 });
 
-export const createOwnAbsence = asyncHandler(async (req, res) => {
-  const { startDate, endDate, reason } = await lireCorps(req, OwnAbsenceSchema, { type: 'PRODUCER', id: req.producerId });
+export const createOwnAbsence = ecriture('DECLARER_ABSENCE', laFerme, async (req, res) => {
+  const { startDate, endDate, reason } = await lireCorps(req, OwnAbsenceSchema, laFerme(req));
 
   const periodError = validateAbsencePeriod(startDate, endDate);
-  if (periodError) throw new HttpBadRequestError(periodError);
+  if (periodError) throw avecMotif('PERIODE_INVALIDE', new HttpBadRequestError(periodError));
 
   const absence = await prisma.producerAbsence.create({
     data: {
@@ -279,20 +307,20 @@ export const createOwnAbsence = asyncHandler(async (req, res) => {
     type: 'PRODUCER',
     id: req.producerId,
     label: `Absence déclarée : ${describeAbsence(absence)}`,
-  });
+  }, null, 'ABSENCE_DECLAREE');
 
   res.status(httpStatusCodes.CREATED).json({ success: true, data: { absence } });
 });
 
-export const updateOwnAbsence = asyncHandler(async (req, res) => {
+export const updateOwnAbsence = ecriture('CORRIGER_ABSENCE', lAbsence, async (req, res) => {
   const { id } = req.params;
-  const { startDate, endDate, reason } = await lireCorps(req, UpdateProducerAbsenceSchema, { type: 'PRODUCER_ABSENCE', id });
+  const { startDate, endDate, reason } = await lireCorps(req, UpdateProducerAbsenceSchema, lAbsence(req));
   const existing = await absenceDeLaFerme(req, id);
 
   const nextStart = startDate ?? existing.startDate;
   const nextEnd = endDate ?? existing.endDate;
   const periodError = validateAbsencePeriod(nextStart, nextEnd);
-  if (periodError) throw new HttpBadRequestError(periodError);
+  if (periodError) throw avecMotif('PERIODE_INVALIDE', new HttpBadRequestError(periodError));
 
   const absence = await prisma.producerAbsence.update({
     where: { id, producerId: req.producerId },
@@ -308,12 +336,12 @@ export const updateOwnAbsence = asyncHandler(async (req, res) => {
     type: 'PRODUCER',
     id: req.producerId,
     label: `Absence corrigée : ${describeAbsence(absence)}`,
-  });
+  }, null, 'ABSENCE_CORRIGEE');
 
   res.json({ success: true, data: { absence } });
 });
 
-export const deleteOwnAbsence = asyncHandler(async (req, res) => {
+export const deleteOwnAbsence = ecriture('ANNULER_ABSENCE', lAbsence, async (req, res) => {
   const { id } = req.params;
   const existing = await absenceDeLaFerme(req, id);
 
@@ -323,7 +351,7 @@ export const deleteOwnAbsence = asyncHandler(async (req, res) => {
     type: 'PRODUCER',
     id: req.producerId,
     label: `Absence annulée : ${describeAbsence(existing)}`,
-  });
+  }, null, 'ABSENCE_ANNULEE');
 
   res.json({ success: true, message: 'Absence annulée' });
 });

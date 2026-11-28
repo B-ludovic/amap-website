@@ -1,7 +1,8 @@
 /* Cloison entre deux fermes, par les vrais routeurs et contre la base de test :
    le producteur de la ferme A n'écrit ni sur le produit ni sur l'absence de la
    ferme B. Chaque tentative répond comme un id inexistant, laisse la ligne
-   intacte et une ligne FAILED_PRODUCER_SCOPE_CHECK en base. */
+   intacte et une seule ligne en base : FAILED_PRODUCER_SCOPE_CHECK pour la
+   ferme d'autrui, FAILED_PRODUCER_SPACE_WRITE pour l'id inexistant. */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -145,6 +146,14 @@ describe('Le producteur de la ferme A écrit sur une ligne de la ferme B', () =>
       details: expect.objectContaining({ method: methode, path: `/api${chemin(id)}` }),
     }));
     expect(await refus(cible.motif, inexistant)).toHaveLength(0);
+
+    const echecs = (targetId) => prisma.auditLog.findMany({
+      where: { adminId: producteurA.id, action: 'FAILED_PRODUCER_SPACE_WRITE', targetId },
+    });
+    expect(await echecs(id)).toHaveLength(0);
+    expect(await echecs(inexistant)).toEqual([
+      expect.objectContaining({ details: expect.objectContaining({ motif: 'INTROUVABLE' }) }),
+    ]);
   });
 });
 
