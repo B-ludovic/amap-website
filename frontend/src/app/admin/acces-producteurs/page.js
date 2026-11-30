@@ -26,6 +26,17 @@ const FILTERS = [
 
 const ROLE_LABEL = { MEMBER: 'Adhérent', VOLUNTEER: 'Bénévole', ADMIN: 'Administrateur', PRODUCER: 'Producteur' };
 
+// Délai de redépôt du serveur : passé ce délai, le demandeur peut redéposer lui-même.
+const REDEPOSIT_DELAY_MS = 30 * 24 * 60 * 60 * 1000;
+
+const isUndoable = (request) => {
+  const closedAt = request.status === 'REVOKED' ? request.revokedAt
+    : request.status === 'REJECTED' ? request.processedAt
+      : null;
+  return Boolean(closedAt) && !request.user.deletedAt
+    && new Date(closedAt).getTime() + REDEPOSIT_DELAY_MS > Date.now();
+};
+
 const nameOf = (request) => (
   request.user.deletedAt ? 'Compte supprimé' : `${request.user.firstName} ${request.user.lastName}`
 );
@@ -51,6 +62,7 @@ function AdminProducerAccess() {
   const [producerId, setProducerId] = useState('');
   const [notes, setNotes] = useState('');
   const [password, setPassword] = useState('');
+  const [undoable, setUndoable] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // L'état de chargement se pose dans les gestes qui changent de liste, pas ici.
@@ -88,6 +100,7 @@ function AdminProducerAccess() {
     setProducerId('');
     setNotes('');
     setPassword('');
+    setUndoable(isUndoable(request));
   };
 
   const run = async (action) => {
@@ -145,8 +158,26 @@ function AdminProducerAccess() {
     );
   };
 
+  const handleRestore = () => {
+    showConfirm(
+      'Rétablir l\'accès',
+      `Rendre à ${nameOf(selected)} son accès à ${selected.producer?.name ?? 'sa fiche'} ? Son compte redevient producteur et sa session en cours se ferme.`,
+      () => run(() => api.producerAccessRequests.restore(selected.id, password))
+    );
+  };
+
+  const handleReopen = () => {
+    showConfirm(
+      'Rouvrir la demande',
+      `Remettre la demande de ${nameOf(selected)} dans la file des demandes en attente ?`,
+      () => run(() => api.producerAccessRequests.reopen(selected.id, password))
+    );
+  };
+
   const isPending = selected?.status === 'PENDING';
   const isApproved = selected?.status === 'APPROVED';
+  const canRestore = undoable && selected?.status === 'REVOKED' && selected.user.role !== 'PRODUCER';
+  const canReopen = undoable && selected?.status === 'REJECTED';
   const farmChoices = isApproved ? farms.filter((farm) => farm.id !== selected.producerId) : farms;
 
   return (
@@ -325,7 +356,15 @@ function AdminProducerAccess() {
             </div>
           )}
 
-          {(isPending || isApproved) && (
+          {(canRestore || canReopen) && (
+            <p className="admin-access-block admin-access-hint">
+              {canRestore
+                ? 'Retrait fait par erreur ? Le compte retrouve son accès à la même fiche, sans délai d\'attente.'
+                : 'Refus fait par erreur ? La demande revient dans la file des demandes en attente, sans délai d\'attente.'}
+            </p>
+          )}
+
+          {(isPending || isApproved || canRestore || canReopen) && (
             <div className="admin-access-block">
               <label htmlFor="admin-access-password" className="admin-field-label">Votre mot de passe</label>
               <input
@@ -338,7 +377,7 @@ function AdminProducerAccess() {
                 aria-describedby="admin-access-password-hint"
               />
               <p id="admin-access-password-hint" className="admin-access-hint">
-                Demandé pour accorder, déplacer ou retirer un accès. Le journal garde la trace des refus.
+                Demandé pour chaque geste sur un accès, sauf le refus. Le journal garde la trace des échecs.
               </p>
             </div>
           )}
@@ -376,6 +415,19 @@ function AdminProducerAccess() {
                   Retirer l&apos;accès
                 </button>
               </span>
+            </div>
+          )}
+
+          {(canRestore || canReopen) && (
+            <div className="admin-modal-actions">
+              <button
+                type="button"
+                className={canRestore ? 'admin-btn-forest' : 'admin-btn-primary'}
+                onClick={canRestore ? handleRestore : handleReopen}
+                disabled={busy || !password}
+              >
+                {canRestore ? 'Rétablir l\'accès' : 'Rouvrir la demande'}
+              </button>
             </div>
           )}
         </AdminModal>

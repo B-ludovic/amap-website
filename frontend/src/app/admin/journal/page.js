@@ -38,6 +38,8 @@ const ACTION_LABELS = {
   FAILED_PRODUCER_ACCESS_REJECTION:  'Échec du refus d\'accès',
   REVOKE_PRODUCER_ACCESS:            'Accès producteur révoqué',
   FAILED_PRODUCER_ACCESS_REVOCATION: 'Échec de la révocation',
+  RESTORE_PRODUCER_ACCESS:           'Accès producteur rétabli',
+  REOPEN_PRODUCER_ACCESS_REQUEST:    'Demande d\'accès rouverte',
   FAILED_PRODUCER_APPROVAL_EMAIL:    'Email d\'accord non envoyé',
   FAILED_PRODUCER_REJECTION_EMAIL:   'Email de refus non envoyé',
   FAILED_PRODUCER_SCOPE_CHECK:       'Producteur hors de sa ferme',

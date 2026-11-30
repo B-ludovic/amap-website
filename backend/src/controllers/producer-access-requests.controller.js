@@ -155,6 +155,10 @@ const ERREURS = {
   FICHE_INACTIVE:       () => new HttpConflictError('Une fiche désactivée ne peut pas recevoir de compte.'),
   ACCES_NON_ACTIF:      () => new HttpConflictError('Cet accès n\'est pas actif.'),
   MEME_FICHE:           () => new HttpConflictError('Ce compte est déjà rattaché à cette fiche.'),
+  DEMANDE_NON_REVOQUEE: () => new HttpConflictError('Cet accès n\'est pas révoqué.'),
+  DEMANDE_NON_REFUSEE:  () => new HttpConflictError('Cette demande n\'est pas refusée.'),
+  DELAI_DEPASSE:        () => new HttpConflictError('Les trente jours sont passés : le demandeur peut déposer une nouvelle demande.'),
+  DEMANDE_PLUS_RECENTE: () => new HttpConflictError('Ce compte a une demande plus récente : c\'est elle qu\'il faut traiter.'),
 };
 
 const cibleDemande = (id, email) => ({ type: 'PRODUCER_ACCESS_REQUEST', id, label: email });
@@ -188,6 +192,34 @@ const verrouiller = async (tx, userId, requestId) => {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
   await tx.$queryRaw`SELECT id FROM "ProducerAccessRequest" WHERE id = ${requestId} FOR UPDATE`;
 };
+
+const motifCompte = (user) => {
+  if (user.deletedAt) return 'COMPTE_SUPPRIME';
+  if (user.role === 'ADMIN') return 'COMPTE_ADMIN';
+  if (user.role === 'PRODUCER' || user.producerId) return 'DEJA_RATTACHE';
+  return null;
+};
+
+// Dernier des verrous, après compte et demande : la fiche ne se désactive pas pendant le rattachement.
+async function motifFiche(tx, producerId) {
+  await tx.$queryRaw`SELECT id FROM "Producer" WHERE id = ${producerId} FOR UPDATE`;
+  const fiche = await tx.producer.findUnique({ where: { id: producerId }, select: { isExample: true, isActive: true } });
+  if (!fiche) return 'FICHE_INTROUVABLE';
+  if (fiche.isExample) return 'FICHE_EXEMPLE';
+  if (!fiche.isActive) return 'FICHE_INACTIVE';
+  return null;
+}
+
+// Une révocation ou un refus ne se défait que sur la dernière demande du compte, avant la fin du délai de redépôt.
+async function motifHorsDelai(tx, userId, id, fermeture) {
+  if (fermeture.getTime() + DELAI_REDEPOT_MS <= Date.now()) return 'DELAI_DEPASSE';
+  const derniere = await tx.producerAccessRequest.findFirst({
+    where: { userId },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true },
+  });
+  return derniere.id === id ? null : 'DEMANDE_PLUS_RECENTE';
+}
 
 // LISTE DES DEMANDES (ADMIN)
 export const getAllAccessRequests = asyncHandler(async (req, res) => {
@@ -270,16 +302,8 @@ export const approveAccessRequest = asyncHandler(async (req, res) => {
       where: { id: demande.userId },
       select: { role: true, producerId: true, deletedAt: true },
     });
-    if (user.deletedAt) return { motif: 'COMPTE_SUPPRIME' };
-    if (user.role === 'ADMIN') return { motif: 'COMPTE_ADMIN' };
-    if (user.role === 'PRODUCER' || user.producerId) return { motif: 'DEJA_RATTACHE' };
-
-    // Dernier des verrous, après compte et demande : la fiche ne se désactive pas pendant le rattachement.
-    await tx.$queryRaw`SELECT id FROM "Producer" WHERE id = ${producerId} FOR UPDATE`;
-    const fiche = await tx.producer.findUnique({ where: { id: producerId }, select: { isExample: true, isActive: true } });
-    if (!fiche) return { motif: 'FICHE_INTROUVABLE' };
-    if (fiche.isExample) return { motif: 'FICHE_EXEMPLE' };
-    if (!fiche.isActive) return { motif: 'FICHE_INACTIVE' };
+    const motif = motifCompte(user) ?? await motifFiche(tx, producerId);
+    if (motif) return { motif };
 
     // tokenVersion : la session ouverte avec l'ancien rôle tombe.
     await tx.user.update({
@@ -437,12 +461,8 @@ export const reassignAccessRequest = asyncHandler(async (req, res) => {
     });
     if (user.role !== 'PRODUCER' || !user.producerId) return { motif: 'ACCES_NON_ACTIF' };
     if (user.producerId === producerId) return { motif: 'MEME_FICHE' };
-
-    await tx.$queryRaw`SELECT id FROM "Producer" WHERE id = ${producerId} FOR UPDATE`;
-    const fiche = await tx.producer.findUnique({ where: { id: producerId }, select: { isExample: true, isActive: true } });
-    if (!fiche) return { motif: 'FICHE_INTROUVABLE' };
-    if (fiche.isExample) return { motif: 'FICHE_EXEMPLE' };
-    if (!fiche.isActive) return { motif: 'FICHE_INACTIVE' };
+    const motifDeFiche = await motifFiche(tx, producerId);
+    if (motifDeFiche) return { motif: motifDeFiche };
 
     // tokenVersion : un formulaire resté ouvert sur l'ancienne fiche n'écrit pas dans la nouvelle.
     await tx.user.update({
@@ -486,4 +506,117 @@ export const reassignAccessRequest = asyncHandler(async (req, res) => {
   });
 
   res.json({ success: true, message: 'Le compte est rattaché à la nouvelle fiche.' });
+});
+
+/* RÉTABLIR UN ACCÈS RÉVOQUÉ (ADMIN) — défait une révocation faite par erreur,
+   sans le délai de redépôt : même fiche, rôle et rattachement rendus ensemble. */
+export const restoreAccessRequest = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const demande = await lireDemande(id);
+  const geste = {
+    echec: 'FAILED_PRODUCER_ADMIN_WRITE',
+    severite: 'CRITICAL',
+    cible: cibleDemande(id, demande?.user.email),
+    details: { geste: 'RESTORE_PRODUCER_ACCESS' },
+  };
+
+  if (!demande) {
+    await journaliserRefus(req, geste, 'DEMANDE_INTROUVABLE');
+    throw ERREURS.DEMANDE_INTROUVABLE();
+  }
+
+  await confirmPassword(req, req.body?.password, {
+    cible: geste.cible,
+    details: { geste: 'RESTORE_PRODUCER_ACCESS', userId: demande.userId },
+    refus: 'l\'accès n\'a pas été rétabli',
+  });
+
+  const { producerId, previousRole } = await executer(req, geste, async (tx) => {
+    await verrouiller(tx, demande.userId, id);
+
+    const courante = await tx.producerAccessRequest.findUnique({
+      where: { id },
+      select: { status: true, revokedAt: true, producerId: true },
+    });
+    if (!courante) return { motif: 'DEMANDE_INTROUVABLE' };
+    if (courante.status !== 'REVOKED') return { motif: 'DEMANDE_NON_REVOQUEE' };
+
+    const user = await tx.user.findUnique({
+      where: { id: demande.userId },
+      select: { role: true, producerId: true, deletedAt: true },
+    });
+    const motif = await motifHorsDelai(tx, demande.userId, id, courante.revokedAt)
+      ?? motifCompte(user)
+      ?? await motifFiche(tx, courante.producerId);
+    if (motif) return { motif };
+
+    // previousRole : le rôle du compte aujourd'hui, celui qu'une prochaine révocation lui rendra.
+    await tx.user.update({
+      where: { id: demande.userId },
+      data: { role: 'PRODUCER', producerId: courante.producerId, tokenVersion: { increment: 1 } },
+    });
+    await tx.producerAccessRequest.update({
+      where: { id },
+      data: { status: 'APPROVED', previousRole: user.role, revokedAt: null, revokedBy: null },
+    });
+    return { producerId: courante.producerId, previousRole: user.role };
+  });
+
+  await logAudit(req, 'RESTORE_PRODUCER_ACCESS', 'CRITICAL', geste.cible, {
+    userId: demande.userId,
+    producerId,
+    previousRole,
+  });
+
+  res.json({ success: true, message: 'Accès producteur rétabli.' });
+});
+
+/* ROUVRIR UNE DEMANDE REFUSÉE (ADMIN) — défait un refus fait par erreur : la
+   demande revient dans la file, sans le délai de redépôt. */
+export const reopenAccessRequest = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const demande = await lireDemande(id);
+  const geste = {
+    echec: 'FAILED_PRODUCER_ADMIN_WRITE',
+    severite: 'IMPORTANT',
+    cible: cibleDemande(id, demande?.user.email),
+    details: { geste: 'REOPEN_PRODUCER_ACCESS_REQUEST' },
+  };
+
+  if (!demande) {
+    await journaliserRefus(req, geste, 'DEMANDE_INTROUVABLE');
+    throw ERREURS.DEMANDE_INTROUVABLE();
+  }
+
+  await confirmPassword(req, req.body?.password, {
+    cible: geste.cible,
+    details: { geste: 'REOPEN_PRODUCER_ACCESS_REQUEST', userId: demande.userId },
+    refus: 'la demande n\'a pas été rouverte',
+  });
+
+  await executer(req, geste, async (tx) => {
+    await verrouiller(tx, demande.userId, id);
+
+    const courante = await tx.producerAccessRequest.findUnique({
+      where: { id },
+      select: { status: true, processedAt: true },
+    });
+    if (!courante) return { motif: 'DEMANDE_INTROUVABLE' };
+    if (courante.status !== 'REJECTED') return { motif: 'DEMANDE_NON_REFUSEE' };
+
+    const user = await tx.user.findUnique({ where: { id: demande.userId }, select: { deletedAt: true } });
+    const motif = await motifHorsDelai(tx, demande.userId, id, courante.processedAt)
+      ?? (user.deletedAt ? 'COMPTE_SUPPRIME' : null);
+    if (motif) return { motif };
+
+    await tx.producerAccessRequest.update({
+      where: { id },
+      data: { status: 'PENDING', processedAt: null, processedBy: null },
+    });
+    return {};
+  });
+
+  await logAudit(req, 'REOPEN_PRODUCER_ACCESS_REQUEST', 'IMPORTANT', geste.cible, { userId: demande.userId });
+
+  res.json({ success: true, message: 'Demande rouverte : elle attend de nouveau une décision.' });
 });

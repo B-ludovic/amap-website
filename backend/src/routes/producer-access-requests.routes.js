@@ -7,6 +7,8 @@ import {
   rejectAccessRequest,
   revokeAccessRequest,
   reassignAccessRequest,
+  restoreAccessRequest,
+  reopenAccessRequest,
 } from '../controllers/producer-access-requests.controller.js';
 import { authMiddleware } from '../middlewares/auth.middleware.js';
 import { adminOnly } from '../middlewares/role.middleware.js';
@@ -23,5 +25,7 @@ router.post('/:id/approve', authMiddleware, adminOnly, approveAccessRequest);
 router.post('/:id/reject', authMiddleware, adminOnly, rejectAccessRequest);
 router.post('/:id/revoke', authMiddleware, adminOnly, revokeAccessRequest);
 router.post('/:id/reassign', authMiddleware, adminOnly, reassignAccessRequest);
+router.post('/:id/restore', authMiddleware, adminOnly, restoreAccessRequest);
+router.post('/:id/reopen', authMiddleware, adminOnly, reopenAccessRequest);
 
 export default router;

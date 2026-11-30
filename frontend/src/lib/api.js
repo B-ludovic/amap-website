@@ -1120,6 +1120,22 @@ const api = {
         requiresAuth: true,
       });
     },
+
+    restore: async (id, password) => {
+      return fetchAPI(`/producer-access-requests/${id}/restore`, {
+        method: 'POST',
+        body: { password },
+        requiresAuth: true,
+      });
+    },
+
+    reopen: async (id, password) => {
+      return fetchAPI(`/producer-access-requests/${id}/reopen`, {
+        method: 'POST',
+        body: { password },
+        requiresAuth: true,
+      });
+    },
   },
 
   // Messages de contact

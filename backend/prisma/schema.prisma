@@ -853,6 +853,9 @@ enum AuditAction {
   FAILED_PRODUCER_ACCESS_REJECTION
   REVOKE_PRODUCER_ACCESS
   FAILED_PRODUCER_ACCESS_REVOCATION
+  // Erreur de l'admin défaite dans les trente jours : révocation ou refus
+  RESTORE_PRODUCER_ACCESS
+  REOPEN_PRODUCER_ACCESS_REQUEST
   FAILED_PRODUCER_APPROVAL_EMAIL
   FAILED_PRODUCER_REJECTION_EMAIL
   // Refus de la porte de l'espace producteur : rôle, rattachement ou ferme d'autrui
