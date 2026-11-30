@@ -681,58 +681,82 @@ const changeUserRole = asyncHandler(async (req, res) => {
   }
 
   const user = await prisma.user.findUnique({
-    where: { id: userId }
+    where: { id: userId },
+    select: { email: true, role: true }
   });
 
   if (!user) {
     throw new HttpNotFoundError('Utilisateur introuvable');
   }
 
-  if (user.deletedAt) {
-    throw new HttpBadRequestError('Cet utilisateur est supprimé');
-  }
-
-  // Rôle et rattachement ne se retirent qu'ensemble, par la révocation.
-  if (user.role === 'PRODUCER' || user.producerId) {
-    await refusAdmin(req, { type: 'USER', id: userId, label: user.email }, 'CHANGE_USER_ROLE', 'COMPTE_PRODUCTEUR');
-    throw new HttpConflictError('Ce compte est rattaché à une ferme : retirez d\'abord son accès producteur depuis les demandes d\'accès.');
-  }
-
-  if (user.role === 'ADMIN' && role !== 'ADMIN') {
-    const admins = await prisma.user.count({
-      where: { role: 'ADMIN', deletedAt: null }
-    });
-
-    if (admins <= 1) {
-      throw new HttpBadRequestError('Impossible de rétrograder le dernier administrateur');
-    }
-  }
+  const cible = { type: 'USER', id: userId, label: user.email };
 
   await confirmPassword(req, password, {
-    cible: { type: 'USER', id: userId, label: user.email },
+    cible,
     details: { geste: 'CHANGE_USER_ROLE', oldRole: user.role, newRole: role },
     refus: 'le rôle n\'a pas été modifié'
   });
 
-  const updatedUser = await prisma.user.update({
-    where: { id: userId },
-    data: { role },
-    select: {
-      id: true,
-      email: true,
-      firstName: true,
-      lastName: true,
-      role: true
+  // Compte relu sous verrou, comme dans l'approbation : la lecture d'avant le mot de passe peut être périmée.
+  const issue = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+    const courant = await tx.user.findUnique({
+      where: { id: userId },
+      select: { role: true, producerId: true, deletedAt: true }
+    });
+
+    if (!courant) {
+      throw new HttpNotFoundError('Utilisateur introuvable');
     }
+
+    if (courant.deletedAt) {
+      throw new HttpBadRequestError('Cet utilisateur est supprimé');
+    }
+
+    // Rôle et rattachement ne se retirent qu'ensemble, par la révocation.
+    if (courant.role === 'PRODUCER' || courant.producerId) {
+      return { rattache: true };
+    }
+
+    if (courant.role === 'ADMIN' && role !== 'ADMIN') {
+      const admins = await tx.user.count({
+        where: { role: 'ADMIN', deletedAt: null }
+      });
+
+      if (admins <= 1) {
+        throw new HttpBadRequestError('Impossible de rétrograder le dernier administrateur');
+      }
+    }
+
+    const updatedUser = await tx.user.update({
+      where: { id: userId },
+      data: { role },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        role: true
+      }
+    });
+
+    return { updatedUser, ancienRole: courant.role };
   });
 
-  await logAudit(req, 'CHANGE_USER_ROLE', 'CRITICAL', { type: 'USER', id: userId, label: user.email }, { oldRole: user.role, newRole: role });
+  if (issue.rattache) {
+    await refusAdmin(req, cible, 'CHANGE_USER_ROLE', 'COMPTE_PRODUCTEUR');
+    throw new HttpConflictError('Ce compte est rattaché à une ferme : retirez d\'abord son accès producteur depuis les demandes d\'accès.');
+  }
+
+  const { updatedUser, ancienRole } = issue;
+
+  await logAudit(req, 'CHANGE_USER_ROLE', 'CRITICAL', cible, { oldRole: ancienRole, newRole: role });
 
   /* Le rôle est relu en base à chaque requête : l'accès s'ouvre ou se ferme
      sur-le-champ, sans reconnexion. Sans message, la personne concernée
      découvre un écran apparu ou disparu sans explication. */
-  if (user.role !== role) {
-    await emailService.sendRoleChanged(updatedUser, { role, ancienRole: user.role });
+  if (ancienRole !== role) {
+    await emailService.sendRoleChanged(updatedUser, { role, ancienRole });
   }
 
   res.json({
