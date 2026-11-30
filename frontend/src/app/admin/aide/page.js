@@ -46,7 +46,7 @@ const FAMILIES = [
           'Laisser une note sur un panier (« mis de côté », « repris jeudi »).',
           'Exporter la liste dans un fichier tableur, à imprimer avant d’ouvrir la distribution.'
         ],
-        hint: 'L’écran ne s’ouvre que si le panier de la semaine a été publié.'
+        hint: 'L’écran ne s’ouvre que si le panier de la semaine a été publié. L’administration accepte 200 requêtes par quart d’heure, tous écrans confondus, et chaque coche en compte une : au-delà, le message « Trop de requêtes admin » s’affiche et la coche se défait. Il suffit d’attendre la fin du quart d’heure.'
       },
       {
         title: 'Permanences',
@@ -71,14 +71,14 @@ const FAMILIES = [
       {
         title: 'Utilisateurs',
         path: '/admin/utilisateurs',
-        purpose: 'Tous les comptes créés sur le site : adhérents, bénévoles, administrateurs.',
+        purpose: 'Tous les comptes créés sur le site : adhérents, bénévoles, producteurs, administrateurs.',
         abilities: [
           'Rechercher quelqu’un par nom, email ou téléphone.',
-          'Changer le rôle d’un compte : adhérent, bénévole ou administrateur.',
+          'Changer le rôle d’un compte : adhérent, bénévole ou administrateur. Le rôle producteur ne s’attribue pas ici : il vient d’une demande d’accès accordée, et se retire depuis Demandes d’accès.',
           'Renvoyer l’email de confirmation à qui n’a jamais validé son adresse.',
-          'Supprimer un compte.'
+          'Supprimer un compte : ses permanences à venir sont libérées et les autres administrateurs prévenus par email. Un compte producteur perd son accès avec.'
         ],
-        hint: 'Le rôle administrateur donne accès à toute cette administration : à confier avec parcimonie. La relance de l’email de confirmation reste un dépannage : l’adhérent peut la demander lui-même depuis la page de connexion, voir « Quand quelqu’un n’arrive pas à se connecter » en bas de cette page.'
+        hint: 'Changer un rôle ou supprimer un compte demande votre mot de passe. Le rôle administrateur donne accès à toute cette administration : à confier avec parcimonie. La relance de l’email de confirmation reste un dépannage : l’adhérent peut la demander lui-même depuis la page de connexion, voir « Quand quelqu’un n’arrive pas à se connecter » en bas de cette page.'
       },
       {
         title: 'Demandes d’abonnements',
@@ -86,7 +86,7 @@ const FAMILIES = [
         purpose: 'Les inscriptions envoyées depuis le site, en attente d’une réponse.',
         abilities: [
           'Lire la demande : formule choisie, taille du panier, tarif, message, coordonnées.',
-          'Écrire une remarque interne, que seule l’équipe voit.',
+          'Écrire une remarque interne : absente des emails et de l’export, mais communicable au demandeur s’il exerce son droit d’accès.',
           'Télécharger le contrat déjà rempli, à faire signer.',
           'Accepter : le contrat est créé en attente de règlement et l’adhérent reçoit son email de confirmation.',
           'Refuser une demande, en gardant la trace de la décision.'
@@ -121,7 +121,7 @@ const FAMILIES = [
   {
     id: 'fermes',
     title: 'Les fermes et les produits',
-    lead: 'Ce qui alimente les paniers, et ce que le site public montre des producteurs.',
+    lead: 'Ce qui alimente les paniers, ce que le site public montre des producteurs, et l’accès des fermes à leur espace.',
     screens: [
       {
         title: 'Demandes producteurs',
@@ -129,10 +129,25 @@ const FAMILIES = [
         purpose: 'Les fermes qui proposent de rejoindre l’AMAP.',
         abilities: [
           'Lire la candidature : exploitation, production, certification, lieu, disponibilités.',
-          'Noter l’avis de l’équipe sur la candidature.',
-          'Accepter, laisser en attente ou refuser.'
+          'Noter l’avis de l’équipe : absent des emails, mais communicable au candidat s’il exerce son droit d’accès.',
+          'Accepter : la fiche de la ferme est créée dans la foulée, déjà visible sur le site public.',
+          'Passer la candidature à l’étude, ou la refuser. Accepter comme refuser envoie un email de réponse au candidat.'
         ],
-        hint: 'Accepter ici ne crée pas la fiche de la ferme : elle se remplit ensuite dans Producteurs.'
+        hint: 'La fiche créée reprend le nom, l’email, le téléphone, les produits et le message de la candidature : complétez-la ensuite dans Producteurs. Si une fiche porte déjà cet email, elle est reprise au lieu d’être créée une seconde fois.'
+      },
+      {
+        title: 'Demandes d’accès',
+        path: '/admin/acces-producteurs',
+        purpose: 'Les comptes qui demandent à tenir eux-mêmes la fiche, les produits et les absences d’une ferme, depuis l’espace producteur.',
+        abilities: [
+          'Lire la demande : le compte, son rôle actuel et la ferme qu’il déclare.',
+          'Accorder l’accès en choisissant la fiche de la ferme : le compte devient producteur et sa session en cours se ferme.',
+          'Refuser : une nouvelle demande ne lui sera possible que dans trente jours.',
+          'Changer de fiche un compte rattaché à la mauvaise ferme : il reste producteur, sans délai d’attente.',
+          'Retirer l’accès : le compte retrouve son rôle d’avant.',
+          'Écrire des notes internes : absentes des emails et de l’export, mais communicables au demandeur s’il exerce son droit d’accès.'
+        ],
+        hint: 'Chaque geste demande votre mot de passe, sauf le refus. Seule une fiche active, hors exemple, peut recevoir un compte, et jamais un compte administrateur. Un accès retiré ou une demande refusée par erreur se rétablit ou se rouvre depuis la demande, dans les trente jours. Aucun email ne prévient le demandeur de la décision : il la lit sur sa page de demande d’accès.'
       },
       {
         title: 'Producteurs',
@@ -141,20 +156,23 @@ const FAMILIES = [
         abilities: [
           'Créer ou modifier une fiche : nom, commune, distance, spécialité, certification, photo, contact.',
           'Rendre une ferme visible sur le site public, ou la masquer.',
-          'Déclarer une absence sur une période (congés, récolte manquée), avec son motif.'
+          'Déclarer une absence sur une période (congés, récolte manquée), avec son motif.',
+          'Retrouver ici ce qu’une ferme qui a un compte producteur règle elle-même depuis son espace : sa description, sa spécialité, son détail, son téléphone, sa photo et ses absences.'
         ],
-        hint: 'Pendant une absence, les produits de cette ferme sont écartés du tirage : le panier n’annonce que ce qui peut vraiment arriver.'
+        hint: 'Pendant une absence, les produits de cette ferme sont écartés du tirage : le panier n’annonce que ce qui peut vraiment arriver. Une fiche à laquelle un compte producteur est rattaché ne se masque ni ne se supprime : retirez d’abord l’accès dans Demandes d’accès.'
       },
       {
         title: 'Produits',
         path: '/admin/produits',
         purpose: 'Le catalogue dans lequel les paniers sont composés.',
         abilities: [
-          'Ajouter un produit : nom, catégorie, ferme d’origine, description.',
+          'Ajouter un produit : nom, catégorie, ferme d’origine, description. Un même nom ne sert qu’une fois par ferme.',
           'Indiquer ses saisons et les formats de panier où il a le droit d’entrer.',
           'Le rendre disponible, ou l’écarter sans le supprimer.',
-          'Filtrer le catalogue par ferme ou par catégorie.'
-        ]
+          'Supprimer un produit, tant qu’il n’a jamais été mis dans un panier.',
+          'Filtrer le catalogue par ferme ou par catégorie, y compris les produits qu’une ferme ajoute elle-même depuis son espace producteur.'
+        ],
+        hint: 'Une ferme ne supprime jamais un produit elle-même : elle en demande la suppression. Le produit devient aussitôt indisponible, et ne peut pas être remis en disponibilité tant que la demande court ; la ferme peut l’annuler. La demande se lit dans le Journal d’audit, sous « Demande de suppression produit ».'
       }
     ]
   },
@@ -217,12 +235,13 @@ const FAMILIES = [
       {
         title: 'Journal d’audit',
         path: '/admin/journal',
-        purpose: 'La trace de ce que les administrateurs ont fait dans l’administration.',
+        purpose: 'La trace de ce que les administrateurs font dans l’administration, et de ce que les producteurs font dans leur espace.',
         abilities: [
           'Voir qui a fait quoi, quand, et sur quel adhérent ou quel contrat.',
+          'Retrouver aussi les tentatives refusées : mot de passe erroné, geste interdit.',
           'Ne garder que les actions critiques, ou seulement les importantes.'
         ],
-        hint: 'Le journal s’écrit tout seul et ne se modifie pas : c’est là qu’on regarde en cas de doute sur une manipulation.'
+        hint: 'Le journal s’écrit tout seul et ne se modifie pas : c’est là qu’on regarde en cas de doute sur une manipulation. Pour un geste fait par un producteur, la colonne « Admin » affiche son adresse.'
       },
       {
         title: 'Paramètres',

@@ -223,8 +223,6 @@ const producerAccessLimiter = limiteur('demande d\'accès producteur', {
   message: { success: false, error: { message: 'Trop de demandes, réessayez dans une heure.' } },
 });
 
-// Rate limiting — recherche utilisateur par email (anti-énumération)
-
 // === ROUTES ===
 
 // Route de base
