@@ -98,17 +98,24 @@ export const getOwnFarm = asyncHandler(async (req, res) => {
 export const updateOwnFarm = ecriture('MODIFIER_FICHE', laFerme, async (req, res) => {
   const data = videEnNull(await lireCorps(req, OwnFarmSchema, laFerme(req)));
 
-  const producer = await prisma.producer.update({
-    where: { id: req.producerId },
-    data,
-    select: ficheSelect,
+  // Le front renvoie toute la fiche : le journal ne garde que ce qui change.
+  const { avant, producer } = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Producer" WHERE id = ${req.producerId} FOR UPDATE`;
+    const avant = await tx.producer.findUnique({ where: { id: req.producerId }, select: ficheSelect });
+    const producer = await tx.producer.update({ where: { id: req.producerId }, data, select: ficheSelect });
+    return { avant, producer };
   });
+
+  const champs = Object.keys(data).filter((cle) => avant[cle] !== producer[cle]);
+  const details = champs.includes('image')
+    ? { champs, before: { image: avant.image }, after: { image: producer.image } }
+    : { champs };
 
   await logAudit(req, 'UPDATE_PRODUCER', 'IMPORTANT', {
     type: 'PRODUCER',
     id: producer.id,
     label: producer.name,
-  }, { champs: Object.keys(data) }, 'FICHE_MODIFIEE');
+  }, details, 'FICHE_MODIFIEE');
 
   res.json({ success: true, message: 'Fiche mise à jour', data: { producer } });
 });

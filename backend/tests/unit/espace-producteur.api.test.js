@@ -125,7 +125,7 @@ const produit = (champs) => ({
 
 beforeEach(() => {
   base.fiches = [
-    { id: 'ferme-0001', name: 'La Ferme des Lilas', email: 'lilas@example.org', description: 'Maraîchage', isActive: true, isExample: false, city: 'Meaux', image: null, phone: null },
+    { id: 'ferme-0001', name: 'La Ferme des Lilas', email: 'lilas@example.org', description: 'Maraîchage', specialty: null, farmDetailLabel: null, farmDetail: null, isActive: true, isExample: false, city: 'Meaux', image: null, phone: null },
     { id: 'ferme-0002', name: 'Le Verger du Coteau', email: 'coteau@example.org', description: 'Pommes', isActive: true, isExample: false },
   ];
   base.produits = [
@@ -174,9 +174,22 @@ describe('Fiche de la ferme', () => {
     expect(corps.data.producer.id).toBe('ferme-0001');
   });
 
-  it('écrit les champs du producteur, vide en null, et le consigne', async () => {
+  const ficheModifiee = (details) => [{
+    action: 'UPDATE_PRODUCER',
+    severite: 'IMPORTANT',
+    cible: { type: 'PRODUCER', id: 'ferme-0001', label: 'La Ferme des Lilas' },
+    details,
+    code: 'FICHE_MODIFIEE',
+  }];
+
+  // Ce que le formulaire envoie à chaque sauvegarde : les six champs, modifiés ou non.
+  const formulaire = (champs) => ({
+    description: 'Maraîchage', specialty: '', farmDetailLabel: '', farmDetail: '', phone: '', image: '', ...champs,
+  });
+
+  it('écrit les champs du producteur, vide en null, sous le verrou de la fiche, et ne consigne que ceux qui changent', async () => {
     const { statut } = await appel(espace.updateOwnFarm, {
-      body: { description: 'Légumes de plein champ', specialty: '', phone: '01 23 45 67 89', image: 'https://exemple.org/ferme.jpg' },
+      body: { description: 'Légumes de plein champ', specialty: '', phone: '01 23 45 67 89' },
     });
 
     expect(statut).toBe(200);
@@ -184,15 +197,47 @@ describe('Fiche de la ferme', () => {
       description: 'Légumes de plein champ',
       specialty: null,
       phone: '01 23 45 67 89',
-      image: 'https://exemple.org/ferme.jpg',
     });
-    expect(journal).toEqual([{
-      action: 'UPDATE_PRODUCER',
-      severite: 'IMPORTANT',
-      cible: { type: 'PRODUCER', id: 'ferme-0001', label: 'La Ferme des Lilas' },
-      details: { champs: ['description', 'specialty', 'phone', 'image'] },
-      code: 'FICHE_MODIFIEE',
-    }]);
+    expect(verrous).toEqual([{ table: 'Producer', id: 'ferme-0001' }]);
+    expect(journal).toEqual(ficheModifiee({ champs: ['description', 'phone'] }));
+  });
+
+  it('ne consigne que le téléphone quand le formulaire complet ne change que lui', async () => {
+    const { statut } = await appel(espace.updateOwnFarm, { body: formulaire({ phone: '01 23 45 67 89' }) });
+
+    expect(statut).toBe(200);
+    expect(journal).toEqual(ficheModifiee({ champs: ['phone'] }));
+  });
+
+  it('consigne l\'image avant et après quand elle change', async () => {
+    ficheDe('ferme-0001').image = 'https://exemple.org/ancienne.jpg';
+    const { statut } = await appel(espace.updateOwnFarm, { body: formulaire({ image: 'https://exemple.org/nouvelle.jpg' }) });
+
+    expect(statut).toBe(200);
+    expect(journal).toEqual(ficheModifiee({
+      champs: ['image'],
+      before: { image: 'https://exemple.org/ancienne.jpg' },
+      after: { image: 'https://exemple.org/nouvelle.jpg' },
+    }));
+  });
+
+  it('consigne une image retirée, de son adresse à null', async () => {
+    ficheDe('ferme-0001').image = 'https://exemple.org/ancienne.jpg';
+    await appel(espace.updateOwnFarm, { body: formulaire() });
+
+    expect(ficheDe('ferme-0001').image).toBeNull();
+    expect(journal).toEqual(ficheModifiee({
+      champs: ['image'],
+      before: { image: 'https://exemple.org/ancienne.jpg' },
+      after: { image: null },
+    }));
+  });
+
+  it('consigne une liste vide quand rien ne change', async () => {
+    const { statut } = await appel(espace.updateOwnFarm, { body: formulaire() });
+
+    expect(statut).toBe(200);
+    expect(journal).toEqual(ficheModifiee({ champs: [] }));
   });
 
   it.each([
