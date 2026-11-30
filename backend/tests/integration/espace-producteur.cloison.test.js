@@ -107,12 +107,14 @@ describe('Le producteur de la ferme A écrit sur une ligne de la ferme B', () =>
       lire: (id) => prisma.product.findUnique({ where: { id } }),
       motif: 'PRODUIT_AUTRE_FERME',
       type: 'PRODUCT',
+      libelle: () => produitB.name,
     },
     absence: {
       id: () => absenceB.id,
       lire: (id) => prisma.producerAbsence.findUnique({ where: { id } }),
       motif: 'ABSENCE_AUTRE_FERME',
       type: 'PRODUCER_ABSENCE',
+      libelle: () => null,
     },
   };
 
@@ -143,6 +145,7 @@ describe('Le producteur de la ferme A écrit sur une ligne de la ferme B', () =>
     expect(traces).toContainEqual(expect.objectContaining({
       severity: 'CRITICAL',
       targetType: cible.type,
+      targetLabel: cible.libelle(),
       details: expect.objectContaining({ method: methode, path: `/api${chemin(id)}` }),
     }));
     expect(await refus(cible.motif, inexistant)).toHaveLength(0);

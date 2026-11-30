@@ -15,8 +15,18 @@ import {
    req.producerId, posé depuis le compte : jamais du corps ni de l'URL. */
 
 const laFerme = (req) => ({ type: 'PRODUCER', id: req.producerId });
-const leProduit = (req) => ({ type: 'PRODUCT', id: req.params.id });
 const lAbsence = (req) => ({ type: 'PRODUCER_ABSENCE', id: req.params.id });
+
+// Lu seulement à l'échec, pour que le journal nomme le produit. Une lecture ratée n'empêche pas la ligne.
+async function leProduit(req) {
+  const id = req.params.id;
+  try {
+    const produit = await prisma.product.findUnique({ where: { id }, select: { name: true } });
+    return { type: 'PRODUCT', id, ...(produit && { label: produit.name }) };
+  } catch {
+    return { type: 'PRODUCT', id };
+  }
+}
 
 // Refus métier : son motif suit l'erreur jusqu'au journal.
 const avecMotif = (motif, erreur) => Object.assign(erreur, { motif });
@@ -39,7 +49,7 @@ const ecriture = (geste, cible, travail) => asyncHandler(async (req, res) => {
   } catch (erreur) {
     if (!erreur.journalise) {
       const motif = erreur.motif ?? 'ERREUR_TECHNIQUE';
-      await logAudit(req, 'FAILED_PRODUCER_SPACE_WRITE', 'IMPORTANT', cible(req), { motif, geste }, motif);
+      await logAudit(req, 'FAILED_PRODUCER_SPACE_WRITE', 'IMPORTANT', await cible(req), { motif, geste }, motif);
     }
     throw erreur;
   }
@@ -54,7 +64,7 @@ async function lireCorps(req, schema, cible) {
 
   const interdits = Object.keys(corps).filter((cle) => !Object.hasOwn(schema.shape, cle));
   if (interdits.length) {
-    throw await refuserPortee(req, cible, 'CHAMP_INTERDIT', new HttpBadRequestError('Requête refusée : champ non modifiable.'), {
+    throw await refuserPortee(req, await cible(req), 'CHAMP_INTERDIT', new HttpBadRequestError('Requête refusée : champ non modifiable.'), {
       champs: interdits.slice(0, 20).map((cle) => cle.slice(0, 64)),
     });
   }
@@ -96,7 +106,7 @@ export const getOwnFarm = asyncHandler(async (req, res) => {
 });
 
 export const updateOwnFarm = ecriture('MODIFIER_FICHE', laFerme, async (req, res) => {
-  const data = videEnNull(await lireCorps(req, OwnFarmSchema, laFerme(req)));
+  const data = videEnNull(await lireCorps(req, OwnFarmSchema, laFerme));
 
   // Le front renvoie toute la fiche : seul ce qui change est écrit et consigné.
   const { avant, producer, champs } = await prisma.$transaction(async (tx) => {
@@ -154,14 +164,14 @@ async function ecrireProduit(req, id, travail) {
       select: { ...produitSelect, producerId: true, deletedAt: true },
     });
     if (!avant) return { introuvable: true };
-    if (avant.producerId !== req.producerId) return { autreFerme: true };
+    if (avant.producerId !== req.producerId) return { autreFerme: true, nom: avant.name };
     if (avant.deletedAt) return { introuvable: true };
 
     return travail(tx, avant);
   });
 
   if (issue.autreFerme) {
-    throw await refuserPortee(req, { type: 'PRODUCT', id }, 'PRODUIT_AUTRE_FERME', new HttpNotFoundError('Produit introuvable'));
+    throw await refuserPortee(req, { type: 'PRODUCT', id, label: issue.nom }, 'PRODUIT_AUTRE_FERME', new HttpNotFoundError('Produit introuvable'));
   }
   if (issue.introuvable) throw avecMotif('INTROUVABLE', new HttpNotFoundError('Produit introuvable'));
   if (issue.refus) throw issue.refus;
@@ -179,7 +189,7 @@ export const getOwnProducts = asyncHandler(async (req, res) => {
 });
 
 export const createOwnProduct = ecriture('CREER_PRODUIT', laFerme, async (req, res) => {
-  const data = await lireCorps(req, OwnProductSchema, laFerme(req));
+  const data = await lireCorps(req, OwnProductSchema, laFerme);
   const name = capitaliser(data.name);
 
   const existing = await prisma.product.findFirst({
@@ -208,7 +218,7 @@ export const createOwnProduct = ecriture('CREER_PRODUIT', laFerme, async (req, r
 
 export const updateOwnProduct = ecriture('MODIFIER_PRODUIT', leProduit, async (req, res) => {
   const { id } = req.params;
-  const data = videEnNull(await lireCorps(req, UpdateOwnProductSchema, leProduit(req)));
+  const data = videEnNull(await lireCorps(req, UpdateOwnProductSchema, leProduit));
   if (data.name !== undefined) data.name = capitaliser(data.name);
 
   const { avant, product } = await ecrireProduit(req, id, async (tx, avant) => {
@@ -303,7 +313,7 @@ export const getOwnAbsences = asyncHandler(async (req, res) => {
 });
 
 export const createOwnAbsence = ecriture('DECLARER_ABSENCE', laFerme, async (req, res) => {
-  const { startDate, endDate, reason } = await lireCorps(req, OwnAbsenceSchema, laFerme(req));
+  const { startDate, endDate, reason } = await lireCorps(req, OwnAbsenceSchema, laFerme);
 
   const periodError = validateAbsencePeriod(startDate, endDate);
   if (periodError) throw avecMotif('PERIODE_INVALIDE', new HttpBadRequestError(periodError));
@@ -329,7 +339,7 @@ export const createOwnAbsence = ecriture('DECLARER_ABSENCE', laFerme, async (req
 
 export const updateOwnAbsence = ecriture('CORRIGER_ABSENCE', lAbsence, async (req, res) => {
   const { id } = req.params;
-  const { startDate, endDate, reason } = await lireCorps(req, UpdateProducerAbsenceSchema, lAbsence(req));
+  const { startDate, endDate, reason } = await lireCorps(req, UpdateProducerAbsenceSchema, lAbsence);
   const existing = await absenceDeLaFerme(req, id);
 
   const nextStart = startDate ?? existing.startDate;
