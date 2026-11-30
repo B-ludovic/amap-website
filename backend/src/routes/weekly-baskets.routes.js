@@ -14,6 +14,7 @@ import {
 } from '../controllers/weekly-baskets.controller.js';
 import { authMiddleware } from '../middlewares/auth.middleware.js';
 import { adminOnly } from '../middlewares/role.middleware.js';
+import { adminLimiter } from '../middlewares/rateLimit.middleware.js';
 
 const router = express.Router();
 
@@ -25,15 +26,15 @@ router.get('/', authMiddleware, getAllWeeklyBaskets);
 router.get('/:id', authMiddleware, getWeeklyBasketById);
 
 // Routes admin uniquement
-router.post('/', authMiddleware, adminOnly, createWeeklyBasket);
-router.put('/:id', authMiddleware, adminOnly, updateWeeklyBasket);
-router.delete('/:id', authMiddleware, adminOnly, deleteWeeklyBasket);
-router.post('/:id/publish', authMiddleware, adminOnly, publishWeeklyBasket);
-router.post('/:id/duplicate', authMiddleware, adminOnly, duplicateWeeklyBasket);
+router.post('/', authMiddleware, adminOnly, adminLimiter, createWeeklyBasket);
+router.put('/:id', authMiddleware, adminOnly, adminLimiter, updateWeeklyBasket);
+router.delete('/:id', authMiddleware, adminOnly, adminLimiter, deleteWeeklyBasket);
+router.post('/:id/publish', authMiddleware, adminOnly, adminLimiter, publishWeeklyBasket);
+router.post('/:id/duplicate', authMiddleware, adminOnly, adminLimiter, duplicateWeeklyBasket);
 
 // Gestion des produits dans le panier
-router.post('/:id/products', authMiddleware, adminOnly, addProductToBasket);
-router.put('/:id/products/:itemId', authMiddleware, adminOnly, updateBasketProduct);
-router.delete('/:id/products/:itemId', authMiddleware, adminOnly, removeProductFromBasket);
+router.post('/:id/products', authMiddleware, adminOnly, adminLimiter, addProductToBasket);
+router.put('/:id/products/:itemId', authMiddleware, adminOnly, adminLimiter, updateBasketProduct);
+router.delete('/:id/products/:itemId', authMiddleware, adminOnly, adminLimiter, removeProductFromBasket);
 
 export default router;

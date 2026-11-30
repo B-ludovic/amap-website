@@ -8,6 +8,7 @@ import {
 } from '../controllers/emails.controller.js';
 import { authMiddleware } from '../middlewares/auth.middleware.js';
 import { adminOnly } from '../middlewares/role.middleware.js';
+import { adminLimiter } from '../middlewares/rateLimit.middleware.js';
 
 const router = express.Router();
 
@@ -17,7 +18,7 @@ const router = express.Router();
 router.post('/brevo', receiveBrevoEvent);
 
 // Tout ce qui suit est la consultation, réservée aux administrateurs.
-router.use(authMiddleware, adminOnly);
+router.use(authMiddleware, adminOnly, adminLimiter);
 
 router.get('/', getEmailLogs);
 router.get('/summary', getEmailSummary);

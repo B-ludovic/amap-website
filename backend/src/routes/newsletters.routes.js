@@ -18,6 +18,7 @@ import {
 } from '../controllers/newsletter-preferences.controller.js';
 import { authMiddleware } from '../middlewares/auth.middleware.js';
 import { adminOnly } from '../middlewares/role.middleware.js';
+import { adminLimiter } from '../middlewares/rateLimit.middleware.js';
 
 const router = express.Router();
 
@@ -37,7 +38,7 @@ router.post('/resubscribe', resubscribe);
 router.put('/preferences', authMiddleware, setMyNewsletterPreference);
 
 // Tout ce qui suit est la gestion des newsletters, réservée aux administrateurs
-router.use(authMiddleware, adminOnly);
+router.use(authMiddleware, adminOnly, adminLimiter);
 
 router.get('/', getAllNewsletters);
 router.get('/stats', getNewsletterStats);

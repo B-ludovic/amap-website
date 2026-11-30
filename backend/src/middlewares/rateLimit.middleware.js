@@ -21,3 +21,14 @@ export function signalerLimite(nom) {
 export function limiteur(nom, options) {
   return rateLimit({ ...options, handler: signalerLimite(nom) });
 }
+
+/* Une seule instance, donc un seul compteur pour toute l'activité admin : monté
+   sur /api/admin dans server.js, et juste après adminOnly dans les autres
+   routeurs, pour qu'un membre ne l'entame jamais. */
+export const adminLimiter = limiteur('admin', {
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: { message: 'Trop de requêtes admin, réessayez dans 15 minutes.' } },
+});

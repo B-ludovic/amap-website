@@ -18,7 +18,7 @@ import {
 } from '../controllers/subscriptions.controller.js';
 import { authMiddleware } from '../middlewares/auth.middleware.js';
 import { adminOnly } from '../middlewares/role.middleware.js';
-import { limiteur } from '../middlewares/rateLimit.middleware.js';
+import { adminLimiter, limiteur } from '../middlewares/rateLimit.middleware.js';
 
 /* La correction d'un chèque peut demander le mot de passe de l'administrateur.
    Une invite de mot de passe est un oracle : sans plafond, elle offrirait un
@@ -46,19 +46,19 @@ router.get('/me', authMiddleware, getMySubscription);
 router.get('/:id/contract', authMiddleware, generateContractFromSubscription);
 
 // Routes admin
-router.get('/', authMiddleware, adminOnly, getAllSubscriptions);
-router.get('/stats', authMiddleware, adminOnly, getSubscriptionStats);
-router.get('/requests', authMiddleware, adminOnly, getSubscriptionRequests);
+router.get('/', authMiddleware, adminOnly, adminLimiter, getAllSubscriptions);
+router.get('/stats', authMiddleware, adminOnly, adminLimiter, getSubscriptionStats);
+router.get('/requests', authMiddleware, adminOnly, adminLimiter, getSubscriptionRequests);
 // Comme '/pricing' plus haut : avant '/:id', qui prendrait « cheques » pour un
 // identifiant d'abonnement et répondrait 404.
-router.get('/cheques', authMiddleware, adminOnly, getTreasuryCheques);
-router.get('/:id', authMiddleware, adminOnly, getSubscriptionById);
-router.post('/', authMiddleware, adminOnly, createSubscription);
-router.put('/:id', authMiddleware, adminOnly, updateSubscription);
-router.post('/:id/cheques', authMiddleware, adminOnly, recordChequesReceived);
-router.patch('/:id/cheques/:paymentId', paymentLimiter, authMiddleware, adminOnly, updatePayment);
-router.put('/:id/cancel', authMiddleware, adminOnly, cancelSubscription);
-router.put('/:id/pause', authMiddleware, adminOnly, pauseSubscription);
-router.put('/:id/resume', authMiddleware, adminOnly, resumeSubscription);
+router.get('/cheques', authMiddleware, adminOnly, adminLimiter, getTreasuryCheques);
+router.get('/:id', authMiddleware, adminOnly, adminLimiter, getSubscriptionById);
+router.post('/', authMiddleware, adminOnly, adminLimiter, createSubscription);
+router.put('/:id', authMiddleware, adminOnly, adminLimiter, updateSubscription);
+router.post('/:id/cheques', authMiddleware, adminOnly, adminLimiter, recordChequesReceived);
+router.patch('/:id/cheques/:paymentId', paymentLimiter, authMiddleware, adminOnly, adminLimiter, updatePayment);
+router.put('/:id/cancel', authMiddleware, adminOnly, adminLimiter, cancelSubscription);
+router.put('/:id/pause', authMiddleware, adminOnly, adminLimiter, pauseSubscription);
+router.put('/:id/resume', authMiddleware, adminOnly, adminLimiter, resumeSubscription);
 
 export default router;

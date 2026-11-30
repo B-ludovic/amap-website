@@ -1,8 +1,8 @@
 /* Les routes publiques qui coûtent plus qu'une lecture bornée ont un limiteur
-   à elles, et les routes admin hors de /api/admin passent par adminLimiter. Un
-   limiteur est monté avant son routeur : monté après, il ne verrait passer
-   aucune requête. server.js démarre la base et le planificateur à l'import,
-   d'où une lecture de son texte plutôt qu'un appel. */
+   à elles, et /api/admin passe par adminLimiter. Un limiteur est monté avant son
+   routeur : monté après, il ne verrait passer aucune requête. server.js démarre
+   la base et le planificateur à l'import, d'où une lecture de son texte plutôt
+   qu'un appel. */
 
 import { describe, it, expect } from 'vitest';
 import { readFile } from 'node:fs/promises';
@@ -41,19 +41,12 @@ describe('Limiteurs dédiés des routes publiques', () => {
   });
 });
 
-describe('Routes admin hors de /api/admin', () => {
+// Les autres routeurs le portent dans leurs routes : limiteurs.routes-admin.
+describe('Plafond admin monté devant /api/admin', () => {
   it.each([
-    ['get', '/api/producer-access-requests'],
-    ['post', '/api/producer-access-requests/demande-1/approve'],
-    ['post', '/api/producer-access-requests/demande-1/reopen'],
+    ['get', '/api/admin/users'],
+    ['post', '/api/admin/products'],
   ])('%s %s passe par adminLimiter', (verbe, url) => {
-    expect(limiteursAvant(verbe, url, 'producerAccessRequestsRoutes')).toContain('adminLimiter');
-  });
-
-  it.each([
-    ['get', '/api/producer-access-requests/me'],
-    ['post', '/api/producer-access-requests'],
-  ])('%s %s, route de membre, n\'y passe pas', (verbe, url) => {
-    expect(limiteursAvant(verbe, url, 'producerAccessRequestsRoutes')).not.toContain('adminLimiter');
+    expect(limiteursAvant(verbe, url, 'adminRoutes')).toContain('adminLimiter');
   });
 });

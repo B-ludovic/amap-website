@@ -10,7 +10,7 @@ import cookieParser from 'cookie-parser';
 import { connectDB, disconnectDB } from './config/database.js';
 import { closeEmailTransport } from './services/email.service.js';
 import { errorHandler } from './middlewares/error.middleware.js';
-import { limiteur } from './middlewares/rateLimit.middleware.js';
+import { adminLimiter, limiteur } from './middlewares/rateLimit.middleware.js';
 import { httpStatusCodes } from './utils/httpErrors.js';
 
 // Import des routes
@@ -224,14 +224,6 @@ const producerAccessLimiter = limiteur('demande d\'accès producteur', {
 });
 
 // Rate limiting — recherche utilisateur par email (anti-énumération)
-// Rate limiting — routes admin générales
-const adminLimiter = limiteur('admin', {
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 200,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, error: { message: 'Trop de requêtes admin, réessayez dans 15 minutes.' } },
-});
 
 // === ROUTES ===
 
@@ -285,9 +277,6 @@ app.use('/api/contact', publicLimiter);
 app.use('/api/contact', contactRoutes);
 app.use('/api/closures', closuresRoutes);
 app.use('/api/producer-absences', producerAbsencesRoutes);
-// Les routes admin seules : GET /me et le POST du dépôt sont celles d'un membre.
-app.get('/api/producer-access-requests', adminLimiter);
-app.post('/api/producer-access-requests/:id/:geste', adminLimiter);
 app.post('/api/producer-access-requests', producerAccessLimiter);
 app.use('/api/producer-access-requests', producerAccessRequestsRoutes);
 app.use('/api/producer', producerSpaceRoutes);

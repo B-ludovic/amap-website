@@ -8,6 +8,7 @@ import {
 } from '../controllers/producer-inquiries.controller.js';
 import { authMiddleware } from '../middlewares/auth.middleware.js';
 import { adminOnly } from '../middlewares/role.middleware.js';
+import { adminLimiter } from '../middlewares/rateLimit.middleware.js';
 
 const router = express.Router();
 
@@ -15,9 +16,9 @@ const router = express.Router();
 router.post('/', submitInquiry);
 
 // Routes admin
-router.get('/', authMiddleware, adminOnly, getAllInquiries);
-router.get('/:id', authMiddleware, adminOnly, getInquiryById);
-router.put('/:id/status', authMiddleware, adminOnly, updateInquiryStatus);
-router.delete('/:id', authMiddleware, adminOnly, deleteInquiry);
+router.get('/', authMiddleware, adminOnly, adminLimiter, getAllInquiries);
+router.get('/:id', authMiddleware, adminOnly, adminLimiter, getInquiryById);
+router.put('/:id/status', authMiddleware, adminOnly, adminLimiter, updateInquiryStatus);
+router.delete('/:id', authMiddleware, adminOnly, adminLimiter, deleteInquiry);
 
 export default router;

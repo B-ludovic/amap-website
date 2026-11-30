@@ -9,6 +9,7 @@ import {
 } from '../controllers/subscription-requests.controller.js';
 import { authMiddleware } from '../middlewares/auth.middleware.js';
 import { adminOnly } from '../middlewares/role.middleware.js';
+import { adminLimiter } from '../middlewares/rateLimit.middleware.js';
 
 const router = express.Router();
 
@@ -16,10 +17,10 @@ const router = express.Router();
 router.post('/', authMiddleware, submitRequest);
 
 // Routes admin
-router.get('/', authMiddleware, adminOnly, getAllRequests);
-router.get('/:id', authMiddleware, adminOnly, getRequestById);
-router.put('/:id/status', authMiddleware, adminOnly, updateRequestStatus);
-router.post('/:id/approve', authMiddleware, adminOnly, approveAndCreateSubscription);
-router.get('/:id/contract', authMiddleware, adminOnly, generateContract);
+router.get('/', authMiddleware, adminOnly, adminLimiter, getAllRequests);
+router.get('/:id', authMiddleware, adminOnly, adminLimiter, getRequestById);
+router.put('/:id/status', authMiddleware, adminOnly, adminLimiter, updateRequestStatus);
+router.post('/:id/approve', authMiddleware, adminOnly, adminLimiter, approveAndCreateSubscription);
+router.get('/:id/contract', authMiddleware, adminOnly, adminLimiter, generateContract);
 
 export default router;
