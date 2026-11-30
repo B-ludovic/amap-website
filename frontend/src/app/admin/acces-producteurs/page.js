@@ -324,7 +324,7 @@ function AdminProducerAccess() {
                 ))}
               </select>
               {isApproved && (
-                <p id="admin-access-farm-hint" className="admin-access-hint">
+                <p id="admin-access-farm-hint" className="admin-field-hint">
                   Pour corriger une erreur de rattachement. Le compte reste producteur, sans délai d&apos;attente.
                 </p>
               )}
@@ -344,7 +344,7 @@ function AdminProducerAccess() {
                   onChange={(event) => setNotes(event.target.value)}
                   aria-describedby="admin-access-notes-hint"
                 />
-                <p id="admin-access-notes-hint" className="admin-access-hint">
+                <p id="admin-access-notes-hint" className="admin-field-hint">
                   Absentes des emails et de l&apos;export, mais communicables au demandeur
                   s&apos;il exerce son droit d&apos;accès : restez factuel.
                 </p>
@@ -358,7 +358,7 @@ function AdminProducerAccess() {
           )}
 
           {(canRestore || canReopen) && (
-            <p className="admin-access-block admin-access-hint">
+            <p className="admin-field-hint">
               {canRestore
                 ? 'Retrait fait par erreur ? Le compte retrouve son accès à la même fiche, sans délai d\'attente.'
                 : 'Refus fait par erreur ? La demande revient dans la file des demandes en attente, sans délai d\'attente.'}
@@ -377,7 +377,7 @@ function AdminProducerAccess() {
                 onChange={(event) => setPassword(event.target.value)}
                 aria-describedby="admin-access-password-hint"
               />
-              <p id="admin-access-password-hint" className="admin-access-hint">
+              <p id="admin-access-password-hint" className="admin-field-hint">
                 Demandé pour chaque geste sur un accès, sauf le refus. Le journal garde la trace des échecs.
               </p>
             </div>

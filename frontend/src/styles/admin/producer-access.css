@@ -9,10 +9,3 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-
-.admin-access-hint {
-  margin: 8px 0 0;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--text-light);
-}
