@@ -136,8 +136,18 @@ function AdminProducerAccess() {
     );
   };
 
+  const handleReassign = () => {
+    const farm = farms.find((item) => item.id === producerId);
+    showConfirm(
+      'Changer de fiche',
+      `Rattacher ${nameOf(selected)} à ${farm?.name} au lieu de ${selected.producer?.name ?? 'sa fiche actuelle'} ? Son compte reste producteur et sa session en cours se ferme.`,
+      () => run(() => api.producerAccessRequests.reassign(selected.id, { producerId, password }))
+    );
+  };
+
   const isPending = selected?.status === 'PENDING';
   const isApproved = selected?.status === 'APPROVED';
+  const farmChoices = isApproved ? farms.filter((farm) => farm.id !== selected.producerId) : farms;
 
   return (
     <div className="admin-access">
@@ -265,23 +275,33 @@ function AdminProducerAccess() {
             <p className="admin-quote admin-access-claim">{selected.farmClaim}</p>
           </div>
 
+          {(isPending || isApproved) && (
+            <div className="admin-access-block">
+              <label htmlFor="admin-access-farm" className="admin-field-label">
+                {isPending ? 'Fiche de la ferme' : 'Changer de fiche'}
+              </label>
+              <select
+                id="admin-access-farm"
+                className="admin-select-full"
+                value={producerId}
+                onChange={(event) => setProducerId(event.target.value)}
+                aria-describedby={isApproved ? 'admin-access-farm-hint' : undefined}
+              >
+                <option value="">Choisir une fiche</option>
+                {farmChoices.map((farm) => (
+                  <option key={farm.id} value={farm.id}>{farm.name}</option>
+                ))}
+              </select>
+              {isApproved && (
+                <p id="admin-access-farm-hint" className="admin-access-hint">
+                  Pour corriger une erreur de rattachement. Le compte reste producteur, sans délai d&apos;attente.
+                </p>
+              )}
+            </div>
+          )}
+
           {isPending ? (
             <>
-              <div className="admin-access-block">
-                <label htmlFor="admin-access-farm" className="admin-field-label">Fiche de la ferme</label>
-                <select
-                  id="admin-access-farm"
-                  className="admin-select-full"
-                  value={producerId}
-                  onChange={(event) => setProducerId(event.target.value)}
-                >
-                  <option value="">Choisir une fiche</option>
-                  {farms.map((farm) => (
-                    <option key={farm.id} value={farm.id}>{farm.name}</option>
-                  ))}
-                </select>
-              </div>
-
               <div className="admin-access-block">
                 <label htmlFor="admin-access-notes" className="admin-field-label">Notes internes</label>
                 <textarea
@@ -318,7 +338,7 @@ function AdminProducerAccess() {
                 aria-describedby="admin-access-password-hint"
               />
               <p id="admin-access-password-hint" className="admin-access-hint">
-                Demandé pour accorder ou retirer un accès. Le journal garde la trace des refus.
+                Demandé pour accorder, déplacer ou retirer un accès. Le journal garde la trace des refus.
               </p>
             </div>
           )}
@@ -343,6 +363,14 @@ function AdminProducerAccess() {
 
           {isApproved && (
             <div className="admin-modal-actions">
+              <button
+                type="button"
+                className="admin-btn-primary"
+                onClick={handleReassign}
+                disabled={busy || !producerId || !password}
+              >
+                Changer de fiche
+              </button>
               <span className="admin-modal-actions-end">
                 <button type="button" className="admin-btn-danger" onClick={handleRevoke} disabled={busy || !password}>
                   Retirer l&apos;accès

@@ -154,12 +154,13 @@ const ERREURS = {
   FICHE_EXEMPLE:        () => new HttpBadRequestError('Une fiche d\'exemple ne peut pas recevoir de compte.'),
   FICHE_INACTIVE:       () => new HttpConflictError('Une fiche désactivée ne peut pas recevoir de compte.'),
   ACCES_NON_ACTIF:      () => new HttpConflictError('Cet accès n\'est pas actif.'),
+  MEME_FICHE:           () => new HttpConflictError('Ce compte est déjà rattaché à cette fiche.'),
 };
 
 const cibleDemande = (id, email) => ({ type: 'PRODUCER_ACCESS_REQUEST', id, label: email });
 
 const journaliserRefus = (req, geste, motif) =>
-  logAudit(req, geste.echec, geste.severite, geste.cible, { motif }, motif);
+  logAudit(req, geste.echec, geste.severite, geste.cible, { motif, ...geste.details }, motif);
 
 // Transaction d'un geste admin : tout échec, métier ou technique, laisse sa ligne au journal.
 async function executer(req, geste, travail) {
@@ -387,4 +388,102 @@ export const revokeAccessRequest = asyncHandler(async (req, res) => {
   });
 
   res.json({ success: true, message: 'Accès producteur retiré.' });
+});
+
+/* CHANGER LA FICHE D'UN ACCÈS (ADMIN) — corrige un rattachement erroné sans le
+   délai de la révocation : l'ancienne demande est close et une nouvelle est
+   accordée sur la bonne fiche, dans la même transaction. Le compte reste PRODUCER. */
+export const reassignAccessRequest = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const demande = await lireDemande(id);
+  const geste = {
+    echec: 'FAILED_PRODUCER_ADMIN_WRITE',
+    severite: 'CRITICAL',
+    cible: cibleDemande(id, demande?.user.email),
+    details: { geste: 'REASSIGN_PRODUCER_ACCESS' },
+  };
+
+  if (!demande) {
+    await journaliserRefus(req, geste, 'DEMANDE_INTROUVABLE');
+    throw ERREURS.DEMANDE_INTROUVABLE();
+  }
+
+  const parsed = ApproveProducerAccessSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    await journaliserRefus(req, geste, 'VALIDATION');
+    throw new HttpBadRequestError(parsed.error.issues[0].message);
+  }
+  const { producerId, adminNotes } = parsed.data;
+
+  await confirmPassword(req, req.body?.password, {
+    cible: geste.cible,
+    details: { geste: 'REASSIGN_PRODUCER_ACCESS', userId: demande.userId, producerId },
+    refus: 'la fiche n\'a pas été changée',
+  });
+
+  const { nouvelleId, ancienneFiche, previousRole } = await executer(req, geste, async (tx) => {
+    await verrouiller(tx, demande.userId, id);
+
+    const courante = await tx.producerAccessRequest.findUnique({
+      where: { id },
+      select: { status: true, farmClaim: true, previousRole: true, adminNotes: true },
+    });
+    if (!courante) return { motif: 'DEMANDE_INTROUVABLE' };
+    if (courante.status !== 'APPROVED') return { motif: 'ACCES_NON_ACTIF' };
+
+    const user = await tx.user.findUnique({
+      where: { id: demande.userId },
+      select: { role: true, producerId: true },
+    });
+    if (user.role !== 'PRODUCER' || !user.producerId) return { motif: 'ACCES_NON_ACTIF' };
+    if (user.producerId === producerId) return { motif: 'MEME_FICHE' };
+
+    await tx.$queryRaw`SELECT id FROM "Producer" WHERE id = ${producerId} FOR UPDATE`;
+    const fiche = await tx.producer.findUnique({ where: { id: producerId }, select: { isExample: true, isActive: true } });
+    if (!fiche) return { motif: 'FICHE_INTROUVABLE' };
+    if (fiche.isExample) return { motif: 'FICHE_EXEMPLE' };
+    if (!fiche.isActive) return { motif: 'FICHE_INACTIVE' };
+
+    // tokenVersion : un formulaire resté ouvert sur l'ancienne fiche n'écrit pas dans la nouvelle.
+    await tx.user.update({
+      where: { id: demande.userId },
+      data: { producerId, tokenVersion: { increment: 1 } },
+    });
+    const maintenant = new Date();
+    await tx.producerAccessRequest.update({
+      where: { id },
+      data: { status: 'REVOKED', revokedAt: maintenant, revokedBy: req.user.id },
+    });
+    const nouvelle = await tx.producerAccessRequest.create({
+      data: {
+        userId: demande.userId,
+        farmClaim: courante.farmClaim,
+        status: 'APPROVED',
+        previousRole: courante.previousRole,
+        producerId,
+        adminNotes: adminNotes ?? courante.adminNotes,
+        processedAt: maintenant,
+        processedBy: req.user.id,
+      },
+      select: { id: true },
+    });
+    return { nouvelleId: nouvelle.id, ancienneFiche: user.producerId, previousRole: courante.previousRole };
+  });
+
+  const cause = 'REASSIGN_PRODUCER_ACCESS';
+  await logAudit(req, 'REVOKE_PRODUCER_ACCESS', 'CRITICAL', geste.cible, {
+    userId: demande.userId,
+    producerId: ancienneFiche,
+    cause,
+    replacedBy: nouvelleId,
+  });
+  await logAudit(req, 'APPROVE_PRODUCER_ACCESS_REQUEST', 'CRITICAL', cibleDemande(nouvelleId, demande.user.email), {
+    userId: demande.userId,
+    producerId,
+    previousRole,
+    cause,
+    replaces: id,
+  });
+
+  res.json({ success: true, message: 'Le compte est rattaché à la nouvelle fiche.' });
 });

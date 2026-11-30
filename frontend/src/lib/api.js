@@ -1112,6 +1112,14 @@ const api = {
         requiresAuth: true,
       });
     },
+
+    reassign: async (id, { producerId, password }) => {
+      return fetchAPI(`/producer-access-requests/${id}/reassign`, {
+        method: 'POST',
+        body: { producerId, password },
+        requiresAuth: true,
+      });
+    },
   },
 
   // Messages de contact

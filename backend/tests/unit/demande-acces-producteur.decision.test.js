@@ -65,6 +65,11 @@ vi.mock('../../src/config/database.js', () => {
         .map((d) => ({ ...d, user: { ...compteDe(d.userId) } })),
       count: async ({ where }) => base.demandes.filter((d) => !where.status || d.status === where.status).length,
       update: async ({ where, data }) => Object.assign(demandeDe(where.id), data),
+      create: async ({ data }) => {
+        const demande = { id: `demande-${base.demandes.length + 1}`, ...data };
+        base.demandes.push(demande);
+        return { id: demande.id };
+      },
     },
     producer: {
       findUnique: async ({ where }) => base.fiches.find((f) => f.id === where.id) ?? null,
@@ -80,6 +85,7 @@ const {
   approveAccessRequest,
   rejectAccessRequest,
   revokeAccessRequest,
+  reassignAccessRequest,
 } = await import('../../src/controllers/producer-access-requests.controller.js');
 
 const admin = { id: 'admin-0001', email: 'claire@example.org', role: 'ADMIN' };
@@ -97,6 +103,7 @@ const geste = (controleur, body, id = 'demande-1', query = {}) => appeler(contro
 const approuver = (body = { producerId: fiche.id, password: BON_MOT_DE_PASSE }, id) => geste(approveAccessRequest, body, id);
 const refuser = (body = {}, id) => geste(rejectAccessRequest, body, id);
 const revoquer = (body = { password: BON_MOT_DE_PASSE }, id) => geste(revokeAccessRequest, body, id);
+const changerDeFiche = (body = { producerId: 'ferme-bonne', password: BON_MOT_DE_PASSE }, id) => geste(reassignAccessRequest, body, id);
 
 const cible = { type: 'PRODUCER_ACCESS_REQUEST', id: 'demande-1', label: membre.email };
 const echec = (action, severite, motif) => ({ action, severite, cible, details: { motif }, code: motif });
@@ -277,6 +284,122 @@ describe('Révoquer un accès producteur', () => {
     expect(statut).toBe(403);
     expect(compteDe(membre.id)).toMatchObject({ role: 'PRODUCER', producerId: fiche.id });
     expect(journal).toEqual([{ action: 'FAILED_ACCOUNT_REAUTH' }]);
+  });
+});
+
+describe('Changer la fiche d\'un accès producteur', () => {
+  const refusChangement = (motif) => ({
+    action: 'FAILED_PRODUCER_ADMIN_WRITE',
+    severite: 'CRITICAL',
+    cible,
+    details: { motif, geste: 'REASSIGN_PRODUCER_ACCESS' },
+    code: motif,
+  });
+
+  beforeEach(() => {
+    base.fiches.push({ id: 'ferme-bonne', name: 'La Ferme du Moulin', isExample: false, isActive: true });
+    Object.assign(compteDe(membre.id), { role: 'PRODUCER', producerId: fiche.id, tokenVersion: 5 });
+    Object.assign(demandeDe('demande-1'), {
+      status: 'APPROVED',
+      previousRole: 'VOLUNTEER',
+      producerId: fiche.id,
+      adminNotes: 'Vu au marché',
+      processedAt: new Date('2026-11-02T10:00:00Z'),
+    });
+  });
+
+  it('déplace le rattachement sans retirer le rôle, coupe la session, et le consigne', async () => {
+    const { statut } = await changerDeFiche();
+
+    expect(statut).toBe(200);
+    expect(compteDe(membre.id)).toMatchObject({ role: 'PRODUCER', producerId: 'ferme-bonne', tokenVersion: 6 });
+    expect(demandeDe('demande-1')).toMatchObject({ status: 'REVOKED', revokedBy: admin.id, revokedAt: expect.any(Date) });
+    expect(demandeDe('demande-2')).toEqual({
+      id: 'demande-2',
+      userId: membre.id,
+      farmClaim: 'Les Lilas',
+      status: 'APPROVED',
+      previousRole: 'VOLUNTEER',
+      producerId: 'ferme-bonne',
+      adminNotes: 'Vu au marché',
+      processedAt: demandeDe('demande-1').revokedAt,
+      processedBy: admin.id,
+    });
+    expect(verrous).toEqual([
+      { table: 'User', id: membre.id },
+      { table: 'ProducerAccessRequest', id: 'demande-1' },
+      { table: 'Producer', id: 'ferme-bonne' },
+    ]);
+    expect(journal).toEqual([
+      {
+        action: 'REVOKE_PRODUCER_ACCESS',
+        severite: 'CRITICAL',
+        cible,
+        details: { userId: membre.id, producerId: fiche.id, cause: 'REASSIGN_PRODUCER_ACCESS', replacedBy: 'demande-2' },
+        code: undefined,
+      },
+      {
+        action: 'APPROVE_PRODUCER_ACCESS_REQUEST',
+        severite: 'CRITICAL',
+        cible: { ...cible, id: 'demande-2' },
+        details: { userId: membre.id, producerId: 'ferme-bonne', previousRole: 'VOLUNTEER', cause: 'REASSIGN_PRODUCER_ACCESS', replaces: 'demande-1' },
+        code: undefined,
+      },
+    ]);
+  });
+
+  it('remplace les notes quand l\'admin en donne de nouvelles', async () => {
+    await changerDeFiche({ producerId: 'ferme-bonne', adminNotes: 'Erreur de fiche', password: BON_MOT_DE_PASSE });
+
+    expect(demandeDe('demande-2').adminNotes).toBe('Erreur de fiche');
+    expect(demandeDe('demande-1').adminNotes).toBe('Vu au marché');
+  });
+
+  it.each([
+    ['un accès qui n\'est pas actif', () => { demandeDe('demande-1').status = 'REVOKED'; }, 'ferme-bonne', 409, 'ACCES_NON_ACTIF'],
+    ['un compte qui n\'est plus producteur', () => { Object.assign(compteDe(membre.id), { role: 'MEMBER', producerId: null }); }, 'ferme-bonne', 409, 'ACCES_NON_ACTIF'],
+    ['la fiche déjà rattachée', () => {}, fiche.id, 409, 'MEME_FICHE'],
+    ['une fiche inconnue', () => {}, 'ferme-inconnue', 404, 'FICHE_INTROUVABLE'],
+    ['une fiche d\'exemple', () => {}, 'ferme-exemple', 400, 'FICHE_EXEMPLE'],
+    ['une fiche désactivée', () => {}, 'ferme-inactive', 409, 'FICHE_INACTIVE'],
+  ])('refuse %s, sans rien écrire, et le consigne', async (_cas, preparer, producerId, statutAttendu, motif) => {
+    preparer();
+    const avant = { ...compteDe(membre.id) };
+    const statutAvant = demandeDe('demande-1').status;
+
+    const { statut } = await changerDeFiche({ producerId, password: BON_MOT_DE_PASSE });
+
+    expect(statut).toBe(statutAttendu);
+    expect(compteDe(membre.id)).toEqual(avant);
+    expect(demandeDe('demande-1').status).toBe(statutAvant);
+    expect(base.demandes).toHaveLength(1);
+    expect(journal).toEqual([refusChangement(motif)]);
+  });
+
+  it('refuse sans fiche choisie, avant de demander le mot de passe', async () => {
+    const { statut } = await changerDeFiche({ password: BON_MOT_DE_PASSE });
+
+    expect(statut).toBe(400);
+    expect(compteDe(membre.id).producerId).toBe(fiche.id);
+    expect(journal).toEqual([refusChangement('VALIDATION')]);
+  });
+
+  it('redemande le mot de passe de la session', async () => {
+    const { statut } = await changerDeFiche({ producerId: 'ferme-bonne', password: 'une-faute-de-frappe' });
+
+    expect(statut).toBe(403);
+    expect(compteDe(membre.id)).toMatchObject({ role: 'PRODUCER', producerId: fiche.id, tokenVersion: 5 });
+    expect(base.demandes).toHaveLength(1);
+    expect(journal).toEqual([{ action: 'FAILED_ACCOUNT_REAUTH' }]);
+  });
+
+  it('consigne une panne de base et la laisse remonter', async () => {
+    base.panne = new Error('connexion perdue');
+
+    const { erreur } = await changerDeFiche();
+
+    expect(erreur.message).toBe('connexion perdue');
+    expect(journal).toEqual([refusChangement('ERREUR_TECHNIQUE')]);
   });
 });
 
