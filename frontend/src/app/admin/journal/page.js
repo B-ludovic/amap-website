@@ -8,6 +8,7 @@ import api from '../../../lib/api';
 import logger from '../../../lib/logger';
 import AdminPagination from '../../../components/admin/AdminPagination';
 import { numericDate, time } from '../../../lib/format';
+import { formatDetails, targetOf } from '../../../lib/auditLog';
 import '../../../styles/admin/components.css';
 import '../../../styles/admin/dashboard.css';
 import '../../../styles/admin/layout.css';
@@ -85,13 +86,6 @@ export default function AdminJournalPage() {
     }
   }, [user, loadLogs]);
 
-  const formatDetails = (details) => {
-    if (!details) return '—';
-    return Object.entries(details)
-      .map(([k, v]) => `${k}: ${v}`)
-      .join(' · ');
-  };
-
   if (authLoading || loading) {
     return <div className="admin-loading">Chargement...</div>;
   }
@@ -159,41 +153,44 @@ export default function AdminJournalPage() {
                 </td>
               </tr>
             ) : (
-              logs.map((log) => (
-                <tr key={log.id}>
-                  <td className="journal-date">{numericDate(log.createdAt)} {time(log.createdAt)}</td>
-                  <td>
-                    {log.severity === 'CRITICAL' ? (
-                      <span className="admin-badge admin-badge-red journal-severity-critical">
-                        <ShieldAlert size={12} />
-                        Critique
-                      </span>
-                    ) : (
-                      <span className="admin-badge admin-badge-amber journal-severity-important">
-                        <ShieldCheck size={12} />
-                        Importante
-                      </span>
-                    )}
-                  </td>
-                  <td>{ACTION_LABELS[log.action] ?? log.action}</td>
-                  <td className="journal-target">
-                    {log.targetLabel
-                      ? (
-                        <>
-                          <span className="journal-target-label">{log.targetLabel}</span>
-                          {log.targetType && (
-                            <span className="journal-target-type"> ({log.targetType})</span>
-                          )}
-                        </>
-                      )
-                      : '—'
-                    }
-                  </td>
-                  <td className="journal-admin">{log.adminEmail}</td>
-                  <td className="journal-details">{formatDetails(log.details)}</td>
-                  <td className="journal-ip">{log.ipAddress ?? '—'}</td>
-                </tr>
-              ))
+              logs.map((log) => {
+                const target = targetOf(log);
+                return (
+                  <tr key={log.id}>
+                    <td className="journal-date">{numericDate(log.createdAt)} {time(log.createdAt)}</td>
+                    <td>
+                      {log.severity === 'CRITICAL' ? (
+                        <span className="admin-badge admin-badge-red journal-severity-critical">
+                          <ShieldAlert size={12} />
+                          Critique
+                        </span>
+                      ) : (
+                        <span className="admin-badge admin-badge-amber journal-severity-important">
+                          <ShieldCheck size={12} />
+                          Importante
+                        </span>
+                      )}
+                    </td>
+                    <td>{ACTION_LABELS[log.action] ?? log.action}</td>
+                    <td className="journal-target">
+                      {target
+                        ? (
+                          <>
+                            <span className={target.isId ? 'journal-target-id' : 'journal-target-label'}>{target.text}</span>
+                            {target.type && (
+                              <span className="journal-target-type"> ({target.type})</span>
+                            )}
+                          </>
+                        )
+                        : '—'
+                      }
+                    </td>
+                    <td className="journal-admin">{log.adminEmail}</td>
+                    <td className="journal-details">{formatDetails(log.details)}</td>
+                    <td className="journal-ip">{log.ipAddress ?? '—'}</td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

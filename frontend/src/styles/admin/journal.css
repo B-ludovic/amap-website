@@ -27,6 +27,10 @@
   font-weight: var(--font-weight-medium);
 }
 
+.journal-target-id {
+  font-family: var(--font-mono);
+}
+
 .journal-target-type {
   color: var(--text-secondary);
 }
