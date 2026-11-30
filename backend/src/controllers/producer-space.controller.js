@@ -98,15 +98,23 @@ export const getOwnFarm = asyncHandler(async (req, res) => {
 export const updateOwnFarm = ecriture('MODIFIER_FICHE', laFerme, async (req, res) => {
   const data = videEnNull(await lireCorps(req, OwnFarmSchema, laFerme(req)));
 
-  // Le front renvoie toute la fiche : le journal ne garde que ce qui change.
-  const { avant, producer } = await prisma.$transaction(async (tx) => {
+  // Le front renvoie toute la fiche : seul ce qui change est écrit et consigné.
+  const { avant, producer, champs } = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Producer" WHERE id = ${req.producerId} FOR UPDATE`;
     const avant = await tx.producer.findUnique({ where: { id: req.producerId }, select: ficheSelect });
+    if (!avant) throw avecMotif('INTROUVABLE', new HttpNotFoundError('Fiche introuvable'));
+
+    const champs = Object.keys(data).filter((cle) => avant[cle] !== data[cle]);
+    if (!champs.length) return { avant, producer: avant, champs };
+
     const producer = await tx.producer.update({ where: { id: req.producerId }, data, select: ficheSelect });
-    return { avant, producer };
+    return { avant, producer, champs };
   });
 
-  const champs = Object.keys(data).filter((cle) => avant[cle] !== producer[cle]);
+  if (!champs.length) {
+    return res.json({ success: true, message: 'Aucune modification', data: { producer } });
+  }
+
   const details = champs.includes('image')
     ? { champs, before: { image: avant.image }, after: { image: producer.image } }
     : { champs };

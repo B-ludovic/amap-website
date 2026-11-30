@@ -233,11 +233,28 @@ describe('Fiche de la ferme', () => {
     }));
   });
 
-  it('consigne une liste vide quand rien ne change', async () => {
-    const { statut } = await appel(espace.updateOwnFarm, { body: formulaire() });
+  it('n\'écrit ni ne consigne rien quand le formulaire ne change rien', async () => {
+    const ecrire = vi.spyOn(prisma.producer, 'update');
+    const avant = { ...ficheDe('ferme-0001') };
+    const { statut, corps } = await appel(espace.updateOwnFarm, { body: formulaire() });
 
     expect(statut).toBe(200);
-    expect(journal).toEqual(ficheModifiee({ champs: [] }));
+    expect(corps.message).toBe('Aucune modification');
+    expect(corps.data.producer).toEqual(avant);
+    expect(verrous).toEqual([{ table: 'Producer', id: 'ferme-0001' }]);
+    expect(ecrire).not.toHaveBeenCalled();
+    expect(ficheDe('ferme-0001')).toEqual(avant);
+    expect(journal).toEqual([]);
+  });
+
+  it('refuse en 404 une fiche disparue, sans rien écrire, et le consigne', async () => {
+    base.fiches = base.fiches.filter((f) => f.id !== 'ferme-0001');
+    const ecrire = vi.spyOn(prisma.producer, 'update');
+    const { statut } = await appel(espace.updateOwnFarm, { body: formulaire({ phone: '01 23 45 67 89' }) });
+
+    expect(statut).toBe(404);
+    expect(ecrire).not.toHaveBeenCalled();
+    expect(journal).toEqual([echec(FERME, 'INTROUVABLE', 'MODIFIER_FICHE')]);
   });
 
   it.each([
