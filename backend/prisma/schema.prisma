@@ -223,6 +223,7 @@ model Product {
   updatedAt   DateTime    @updatedAt
   deletedAt   DateTime?
 
+  @@unique([producerId, name])
   @@index([producerId])
   @@index([category])
   @@index([isActive])

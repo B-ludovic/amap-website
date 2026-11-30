@@ -153,6 +153,15 @@ const produitSelect = {
   updatedAt: true,
 };
 
+const refusDoublon = (name) => avecMotif('DOUBLON', new HttpBadRequestError(`"${name}" existe déjà dans votre catalogue`));
+
+/* La lecture préalable ne voit pas un envoi simultané : la contrainte
+   (producerId, name) tranche. Sous l'adapter pg, Prisma ne remplit pas
+   meta.target ; Product n'a pas d'autre unicité que celle-là. */
+const traduireDoublon = (name) => (erreur) => {
+  throw erreur?.code === 'P2002' && erreur.meta?.modelName === 'Product' ? refusDoublon(name) : erreur;
+};
+
 /* Modification, demande et annulation de suppression passent sous le verrou de
    la ligne : la ferme et la demande en cours sont relues avant d'écrire. */
 async function ecrireProduit(req, id, travail) {
@@ -196,7 +205,7 @@ export const createOwnProduct = ecriture('CREER_PRODUIT', laFerme, async (req, r
     where: { name, producerId: req.producerId },
     select: { id: true },
   });
-  if (existing) throw avecMotif('DOUBLON', new HttpBadRequestError(`"${name}" existe déjà dans votre catalogue`));
+  if (existing) throw refusDoublon(name);
 
   const product = await prisma.product.create({
     data: {
@@ -209,7 +218,7 @@ export const createOwnProduct = ecriture('CREER_PRODUIT', laFerme, async (req, r
       basketSizes: data.basketSizes,
     },
     select: produitSelect,
-  });
+  }).catch(traduireDoublon(name));
 
   await logAudit(req, 'CREATE_PRODUCT', 'IMPORTANT', { type: 'PRODUCT', id: product.id, label: product.name });
 
@@ -230,11 +239,11 @@ export const updateOwnProduct = ecriture('MODIFIER_PRODUIT', leProduit, async (r
         where: { name: data.name, producerId: req.producerId, id: { not: id } },
         select: { id: true },
       });
-      if (doublon) return { refus: avecMotif('DOUBLON', new HttpBadRequestError(`"${data.name}" existe déjà dans votre catalogue`)) };
+      if (doublon) return { refus: refusDoublon(data.name) };
     }
     const product = await tx.product.update({ where: { id }, data, select: produitSelect });
     return { avant, product };
-  });
+  }).catch(traduireDoublon(data.name));
 
   await logAudit(req, 'UPDATE_PRODUCT', 'IMPORTANT', { type: 'PRODUCT', id, label: avant.name }, {
     before: { name: avant.name, isActive: avant.isActive },

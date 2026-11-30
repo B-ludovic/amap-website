@@ -107,6 +107,12 @@ const echec = (cible, motif, geste) => ({
   code: motif,
 });
 
+// Forme d'un P2002 sous l'adapter pg : pas de meta.target.
+const doublonEnBase = () => Object.assign(new Error('Unique constraint failed'), {
+  code: 'P2002',
+  meta: { modelName: 'Product', driverAdapterError: { cause: { kind: 'UniqueConstraintViolation' } } },
+});
+
 const FERME = { type: 'PRODUCER', id: 'ferme-0001' };
 const PRODUIT = (id, label) => ({ type: 'PRODUCT', id, ...(label && { label }) });
 
@@ -379,6 +385,18 @@ describe('Produits de la ferme', () => {
     expect(journal).toEqual([echec(FERME, 'DOUBLON', 'CREER_PRODUIT')]);
   });
 
+  it('refuse en doublon la création que la contrainte d\'unicité rejette après une lecture vide', async () => {
+    vi.spyOn(prisma.product, 'create').mockRejectedValueOnce(doublonEnBase());
+    const { statut, message } = await appel(espace.createOwnProduct, {
+      method: 'POST',
+      body: { name: 'poireaux', seasons: ['WINTER'], basketSizes: ['SMALL'] },
+    });
+
+    expect(statut).toBe(400);
+    expect(message).toBe('"Poireaux" existe déjà dans votre catalogue');
+    expect(journal).toEqual([echec(FERME, 'DOUBLON', 'CREER_PRODUIT')]);
+  });
+
   it('accepte un nom déjà pris par une autre ferme', async () => {
     const { statut } = await appel(espace.createOwnProduct, {
       method: 'POST',
@@ -440,6 +458,16 @@ describe('Produits de la ferme', () => {
     const { statut } = await appel(espace.updateOwnProduct, { params: { id: 'produit-a' }, body: { name: 'poireaux' } });
 
     expect(statut).toBe(400);
+    expect(produitDe('produit-a').name).toBe('Carottes');
+    expect(journal).toEqual([echec(PRODUIT('produit-a', 'Carottes'), 'DOUBLON', 'MODIFIER_PRODUIT')]);
+  });
+
+  it('refuse en doublon le renommage que la contrainte d\'unicité rejette après une lecture vide', async () => {
+    vi.spyOn(prisma.product, 'update').mockRejectedValueOnce(doublonEnBase());
+    const { statut, message } = await appel(espace.updateOwnProduct, { params: { id: 'produit-a' }, body: { name: 'poireaux' } });
+
+    expect(statut).toBe(400);
+    expect(message).toBe('"Poireaux" existe déjà dans votre catalogue');
     expect(produitDe('produit-a').name).toBe('Carottes');
     expect(journal).toEqual([echec(PRODUIT('produit-a', 'Carottes'), 'DOUBLON', 'MODIFIER_PRODUIT')]);
   });
