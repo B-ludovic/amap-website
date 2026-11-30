@@ -56,9 +56,14 @@ const nextNumber = async (tx) => {
 /* Un P2002 ne dit pas « doublon » tout court, il nomme la colonne fautive. Deux
    contrats peuvent se marcher dessus sur le numéro, mais une autre contrainte
    d'unicité qui sauterait serait un vrai défaut : la retenter en boucle
-   reviendrait à cacher le problème au lieu de le remonter. */
+   reviendrait à cacher le problème au lieu de le remonter.
+
+   Sous l'adapter pg, la colonne n'est pas dans meta.target mais dans
+   driverAdapterError.cause.constraint.fields, entre guillemets. */
 const isNumberCollision = (error) => (
-  error?.code === 'P2002' && [].concat(error.meta?.target ?? []).includes('subscriptionNumber')
+  error?.code === 'P2002'
+  && (error.meta?.driverAdapterError?.cause?.constraint?.fields ?? [])
+    .some((champ) => champ.replaceAll('"', '') === 'subscriptionNumber')
 );
 
 /* Création d'un contrat, numéro compris — le seul endroit du projet qui attribue
