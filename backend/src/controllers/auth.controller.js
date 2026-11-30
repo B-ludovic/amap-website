@@ -568,15 +568,17 @@ const exportMe = asyncHandler(async (req, res) => {
             producer: {
                 select: { name: true }
             },
-            // adminNotes reste dehors : note interne, jamais montrée au demandeur.
+            // adminNotes reste dehors : écrite par l'admin, elle ne relève pas de la portabilité.
             producerAccessRequests: {
                 select: {
                     farmClaim: true,
                     status: true,
+                    producerId: true,
                     createdAt: true,
                     processedAt: true,
                     revokedAt: true,
-                }
+                },
+                orderBy: { createdAt: 'asc' },
             },
         }
     });
@@ -584,6 +586,18 @@ const exportMe = asyncHandler(async (req, res) => {
     if (!user) {
         throw new HttpNotFoundError('Compte introuvable');
     }
+
+    /* La demande garde l'id de sa ferme sans relation : le nom se lit à part, et
+       reste null si la fiche n'existe plus. */
+    const fermeIds = [...new Set(user.producerAccessRequests.map((d) => d.producerId).filter(Boolean))];
+    const fermes = fermeIds.length
+        ? await prisma.producer.findMany({ where: { id: { in: fermeIds } }, select: { id: true, name: true } })
+        : [];
+    const nomDeFerme = new Map(fermes.map((f) => [f.id, f.name]));
+    const producerAccessRequests = user.producerAccessRequests.map(({ producerId, ...demande }) => ({
+        ...demande,
+        producer: nomDeFerme.has(producerId) ? { name: nomDeFerme.get(producerId) } : null,
+    }));
 
     /* Les messages de contact ne portent aucune relation vers le compte : le
        formulaire est public, il n'enregistre qu'une adresse. Le rapprochement se
@@ -602,7 +616,7 @@ const exportMe = asyncHandler(async (req, res) => {
     res.json({
         exportDate: new Date().toISOString(),
         source: 'Aux P\'tits Pois — export RGPD art. 20',
-        data: { ...user, contactMessages },
+        data: { ...user, producerAccessRequests, contactMessages },
     });
 });
 

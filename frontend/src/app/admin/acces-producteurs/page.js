@@ -345,7 +345,8 @@ function AdminProducerAccess() {
                   aria-describedby="admin-access-notes-hint"
                 />
                 <p id="admin-access-notes-hint" className="admin-access-hint">
-                  Jamais montrées au demandeur.
+                  Absentes des emails et de l&apos;export, mais communicables au demandeur
+                  s&apos;il exerce son droit d&apos;accès : restez factuel.
                 </p>
               </div>
             </>

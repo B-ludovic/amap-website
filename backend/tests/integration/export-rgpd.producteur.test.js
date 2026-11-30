@@ -1,5 +1,6 @@
-/* L'export RGPD d'un producteur restitue sa demande d'accès et sa ferme, sans la
-   note interne de l'admin. Par le vrai routeur, contre la base de test. */
+/* L'export RGPD d'un producteur restitue ses demandes d'accès, chacune avec la
+   ferme à laquelle elle l'a rattaché, et sa ferme actuelle, sans la note interne
+   de l'admin. Par le vrai routeur, contre la base de test. */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -29,6 +30,14 @@ async function appel(methode, chemin, { cookie, body } = {}) {
   return { statut: res.status, texte, jeton };
 }
 
+const ferme = async (lettre) => {
+  const fiche = await prisma.producer.create({
+    data: { name: `Ferme ${lettre} ${MARQUE}`, email: `${MARQUE}-${lettre}@example.invalid` },
+  });
+  ids.farms.push(fiche.id);
+  return fiche;
+};
+
 beforeAll(async () => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
 
@@ -53,11 +62,9 @@ afterAll(async () => {
 });
 
 describe('Export RGPD d\'un producteur', () => {
-  it('contient la demande d\'accès et la ferme rattachée, sans la note de l\'admin', async () => {
-    const ferme = await prisma.producer.create({
-      data: { name: `Ferme ${MARQUE}`, email: `${MARQUE}-ferme@example.invalid` },
-    });
-    ids.farms.push(ferme.id);
+  it('nomme la ferme de chaque demande et la ferme actuelle, sans la note de l\'admin', async () => {
+    const fermeA = await ferme('A');
+    const fermeB = await ferme('B');
 
     const producteur = await prisma.user.create({
       data: {
@@ -67,21 +74,33 @@ describe('Export RGPD d\'un producteur', () => {
         lastName: 'Producteur',
         role: 'PRODUCER',
         emailVerified: true,
-        producerId: ferme.id,
+        producerId: fermeA.id,
       },
     });
     ids.users.push(producteur.id);
 
-    const demande = await prisma.producerAccessRequest.create({
+    const demande = (champs) => prisma.producerAccessRequest.create({
       data: {
         userId: producteur.id,
         farmClaim: 'Ferme des Hauts, à Cilaos',
-        status: 'APPROVED',
         previousRole: 'MEMBER',
-        producerId: ferme.id,
         adminNotes: NOTE_INTERNE,
-        processedAt: new Date(),
+        ...champs,
       },
+    });
+    // Rattaché d'abord à B par erreur, puis passé sur A.
+    const surB = await demande({
+      status: 'REVOKED',
+      producerId: fermeB.id,
+      createdAt: new Date('2026-11-01T10:00:00Z'),
+      processedAt: new Date('2026-11-02T10:00:00Z'),
+      revokedAt: new Date('2026-11-03T10:00:00Z'),
+    });
+    const surA = await demande({
+      status: 'APPROVED',
+      producerId: fermeA.id,
+      createdAt: new Date('2026-11-03T10:00:00Z'),
+      processedAt: new Date('2026-11-03T10:00:00Z'),
     });
 
     const { jeton } = await appel('POST', '/auth/login', { body: { email: producteur.email, password: MDP } });
@@ -92,13 +111,24 @@ describe('Export RGPD d\'un producteur', () => {
     expect(texte).not.toContain(NOTE_INTERNE);
 
     const { data } = JSON.parse(texte);
-    expect(data.producer).toEqual({ name: ferme.name });
-    expect(data.producerAccessRequests).toEqual([{
-      farmClaim: demande.farmClaim,
-      status: 'APPROVED',
-      createdAt: demande.createdAt.toISOString(),
-      processedAt: demande.processedAt.toISOString(),
-      revokedAt: null,
-    }]);
+    expect(data.producer).toEqual({ name: fermeA.name });
+    expect(data.producerAccessRequests).toEqual([
+      {
+        farmClaim: surB.farmClaim,
+        status: 'REVOKED',
+        producer: { name: fermeB.name },
+        createdAt: surB.createdAt.toISOString(),
+        processedAt: surB.processedAt.toISOString(),
+        revokedAt: surB.revokedAt.toISOString(),
+      },
+      {
+        farmClaim: surA.farmClaim,
+        status: 'APPROVED',
+        producer: { name: fermeA.name },
+        createdAt: surA.createdAt.toISOString(),
+        processedAt: surA.processedAt.toISOString(),
+        revokedAt: null,
+      },
+    ]);
   });
 });
