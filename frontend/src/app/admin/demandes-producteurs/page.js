@@ -271,7 +271,12 @@ export default function AdminProducerInquiriesPage() {
               placeholder="Notes internes (visite prévue, remarques, conditions d'acceptation…)"
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
+              aria-describedby="admin-inquiry-notes-hint"
             />
+            <p id="admin-inquiry-notes-hint" className="admin-field-hint">
+              Absentes des emails, mais communicables au candidat s&apos;il exerce son
+              droit d&apos;accès : restez factuel.
+            </p>
           </div>
 
           <div className="admin-modal-actions">

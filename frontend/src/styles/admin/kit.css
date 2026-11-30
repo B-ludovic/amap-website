@@ -297,6 +297,13 @@
   color: var(--text-light);
 }
 
+.admin-field-hint {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-light);
+}
+
 .admin-input,
 .admin-select-full {
   width: 100%;

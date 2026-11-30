@@ -279,7 +279,12 @@ export default function AdminSubscriptionRequestsPage() {
               placeholder="Notes internes (paiement reçu, remarques, etc.)"
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
+              aria-describedby="admin-request-notes-hint"
             />
+            <p id="admin-request-notes-hint" className="admin-field-hint">
+              Absentes des emails et de l&apos;export, mais communicables au demandeur
+              s&apos;il exerce son droit d&apos;accès : restez factuel.
+            </p>
           </div>
 
           <div className="admin-modal-actions">
