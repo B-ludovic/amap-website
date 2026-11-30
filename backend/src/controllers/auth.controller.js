@@ -565,6 +565,19 @@ const exportMe = asyncHandler(async (req, res) => {
             newsletters: {
                 select: { subject: true, createdAt: true, sentAt: true }
             },
+            producer: {
+                select: { name: true }
+            },
+            // adminNotes reste dehors : note interne, jamais montrée au demandeur.
+            producerAccessRequests: {
+                select: {
+                    farmClaim: true,
+                    status: true,
+                    createdAt: true,
+                    processedAt: true,
+                    revokedAt: true,
+                }
+            },
         }
     });
 

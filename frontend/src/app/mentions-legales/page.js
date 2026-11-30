@@ -355,6 +355,12 @@ export default function MentionsLegalesPage() {
               </div>
               <div className="split-row">
                 <dt className="split-label">
+                  Demande d&apos;accès à l&apos;espace producteur et ferme rattachée
+                </dt>
+                <dd className="split-value">Celle du compte</dd>
+              </div>
+              <div className="split-row">
+                <dt className="split-label">
                   Trace d&apos;envoi d&apos;un email (destinataire, objet, date)
                 </dt>
                 <dd className="split-value">1 an</dd>
