@@ -35,12 +35,13 @@ import emailsRoutes from './routes/emails.routes.js';
 import jobsRoutes from './routes/jobs.routes.js';
 import { startScheduler } from './jobs/scheduler.js';
 import { safeMessage } from './utils/safeMessage.js';
+import { relaisDeConfiance } from './config/proxy.js';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-// Render transmet l'IP cliente dans X-Forwarded-For derrière son proxy.
-app.set('trust proxy', process.env.NODE_ENV === 'production' ? 1 : false);
+// Cloudflare puis le proxy de Render : la règle de lecture vit dans config/proxy.js.
+app.set('trust proxy', process.env.NODE_ENV === 'production' ? relaisDeConfiance : false);
 
 // === MIDDLEWARES ===
 
