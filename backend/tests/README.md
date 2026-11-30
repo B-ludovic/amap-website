@@ -31,8 +31,15 @@ table `_prisma_migrations` : une base injoignable, jamais migrée ou en retard
 d'une migration arrête la suite en nommant ce qui manque.
 
 La CI (`.github/workflows/ci.yml`, à chaque mise à jour de `main`) lance les deux
-suites du backend contre un Postgres 17 de service, puis les tests et le lint du
-frontend.
+suites du backend contre un Postgres 17 de service. Entre les deux, elle compare
+la base tout juste migrée à `schema.prisma` : un modèle modifié sans migration
+la fait échouer. Côté frontend, elle lance les tests, le lint puis `next build`.
+
+Avant de pousser, la même comparaison se lance contre `amap_test` à jour :
+
+```bash
+DATABASE_URL="postgresql://$(whoami)@localhost:5432/amap_test?schema=public" npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+```
 
 ## Où va quoi
 

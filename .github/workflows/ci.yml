@@ -44,6 +44,8 @@ jobs:
       - run: npx prisma generate
       - run: npm test
       - run: npx prisma migrate deploy
+      # Base neuve, toutes migrations jouées : tout écart avec le schéma est une migration oubliée.
+      - run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
       - run: npm run test:integration
 
   frontend:
@@ -61,3 +63,6 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run lint
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: https://api.ci.invalid/api
