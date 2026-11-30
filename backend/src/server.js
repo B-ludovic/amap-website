@@ -214,7 +214,7 @@ const recipeLimiter = limiteur('recettes', {
 /* Rate limiting — demande d'accès producteur
 
    Un compte en dépose une, rarement deux. Monté sur le seul POST : les routes
-   admin qui partageront ce chemin restent sous adminLimiter. */
+   admin de ce chemin passent par adminLimiter. */
 const producerAccessLimiter = limiteur('demande d\'accès producteur', {
   windowMs: 60 * 60 * 1000, // 1 heure
   max: 5,
@@ -285,6 +285,9 @@ app.use('/api/contact', publicLimiter);
 app.use('/api/contact', contactRoutes);
 app.use('/api/closures', closuresRoutes);
 app.use('/api/producer-absences', producerAbsencesRoutes);
+// Les routes admin seules : GET /me et le POST du dépôt sont celles d'un membre.
+app.get('/api/producer-access-requests', adminLimiter);
+app.post('/api/producer-access-requests/:id/:geste', adminLimiter);
 app.post('/api/producer-access-requests', producerAccessLimiter);
 app.use('/api/producer-access-requests', producerAccessRequestsRoutes);
 app.use('/api/producer', producerSpaceRoutes);
