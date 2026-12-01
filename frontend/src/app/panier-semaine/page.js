@@ -75,7 +75,6 @@ function groupByProducer(items) {
 
 export default function WeeklyBasketPublicPage() {
   const [basket, setBasket] = useState(null);
-  const [basketSize, setBasketSize] = useState(null);
   const [loading, setLoading] = useState(true);
   const [recipes, setRecipes] = useState([]);
   const [loadingRecipes, setLoadingRecipes] = useState(false);
@@ -98,7 +97,6 @@ export default function WeeklyBasketPublicPage() {
       const response = await api.weeklyBaskets.getCurrent(
         subscription?.basketSize ? { basketSize: subscription.basketSize } : {}
       );
-      setBasketSize(subscription?.basketSize || null);
       setBasket(response.data);
     } catch (error) {
       showError('Erreur', 'Erreur lors du chargement du panier');
@@ -219,7 +217,7 @@ export default function WeeklyBasketPublicPage() {
                 <div className="basket-meta-row">
                   <span className="basket-meta-label">Retrait</span>
                   <span className="basket-meta-value">
-                    Paroisse Saint François de Sales<br />
+                    Paroisse Saint-François de Sales<br />
                     <span className="basket-meta-sub">340 avenue du Général de Gaulle, 92140 Clamart</span>
                   </span>
                 </div>
@@ -249,7 +247,7 @@ export default function WeeklyBasketPublicPage() {
           <section className="basket-compo">
             <div>
               <div className="eyebrow">Composition</div>
-              <h2 className="basket-section-title">Qui a cultivé quoi.</h2>
+              <h2 className="basket-section-title">Dans votre panier cette semaine.</h2>
 
               <div className="basket-groups">
                 {groups.map(group => (
@@ -283,27 +281,6 @@ export default function WeeklyBasketPublicPage() {
             </div>
 
             <aside className="basket-aside">
-              <div className="side-card">
-                <div className="side-card-head">
-                  <h2 className="side-card-title">{basketSize ? 'Votre panier' : 'Les formules'}</h2>
-                </div>
-                <div className="side-card-body">
-                  <div className="side-block">
-                    <div className="basket-formula-head">
-                      <span className="basket-formula-name">
-                        {basketSize === 'SMALL' ? 'Petit panier' : basketSize === 'LARGE' ? 'Grand panier' : 'Composition de la semaine'}
-                      </span>
-                      <span className="basket-formula-count">
-                        {varietyCount} variété{varietyCount > 1 ? 's' : ''}
-                      </span>
-                    </div>
-                    {basketSize === 'SMALL' && <div className="basket-formula-note">Pour 1 à 2 personnes</div>}
-                    {basketSize === 'LARGE' && <div className="basket-formula-note">Pour une famille</div>}
-                  </div>
-                  {!basketSize && <p className="basket-formula-foot">Connectez-vous pour voir la composition correspondant à votre abonnement.</p>}
-                </div>
-              </div>
-
               <div className="forest-card">
                 <div className="eyebrow">Pas encore adhérent</div>
                 <p className="forest-card-text">

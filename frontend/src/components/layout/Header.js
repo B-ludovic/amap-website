@@ -138,14 +138,9 @@ function Header() {
             <Link href="/nos-producteurs" className={`nav-link ${pathname === '/nos-producteurs' ? 'active' : ''}`}>
               Nos producteurs
             </Link>
-            {/* Un producteur rattaché n'a plus à devenir producteur : son espace prend la place. */}
-            {user?.role === 'PRODUCER' ? (
+            {user?.role === 'PRODUCER' && (
               <Link href="/espace-producteur" className={`nav-link ${pathname.startsWith('/espace-producteur') ? 'active' : ''}`}>
                 Espace producteur
-              </Link>
-            ) : (
-              <Link href="/devenir-producteur" className={`nav-link ${pathname === '/devenir-producteur' ? 'active' : ''}`}>
-                Devenir producteur
               </Link>
             )}
           </nav>
@@ -172,7 +167,7 @@ function Header() {
                   Connexion
                 </Link>
                 <Link href="/auth/register" className="btn btn-primary btn-sm">
-                  Inscription
+                  Rejoindre l&apos;AMAP
                 </Link>
               </>
             )}
@@ -222,13 +217,9 @@ function Header() {
             <Link href="/nos-producteurs" className={`mobile-nav-link ${isActivePath('/nos-producteurs') ? 'active' : ''}`} onClick={closeMenu}>
               Nos producteurs
             </Link>
-            {user?.role === 'PRODUCER' ? (
+            {user?.role === 'PRODUCER' && (
               <Link href="/espace-producteur" className={`mobile-nav-link ${pathname.startsWith('/espace-producteur') ? 'active' : ''}`} onClick={closeMenu}>
                 Espace producteur
-              </Link>
-            ) : (
-              <Link href="/devenir-producteur" className={`mobile-nav-link ${isActivePath('/devenir-producteur') ? 'active' : ''}`} onClick={closeMenu}>
-                Devenir producteur
               </Link>
             )}
           </nav>
@@ -314,7 +305,7 @@ function Header() {
                   Connexion
                 </Link>
                 <Link href="/auth/register" className="btn btn-primary" onClick={closeMenu}>
-                  Inscription
+                  Rejoindre l&apos;AMAP
                 </Link>
               </>
             )}

@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { spellNumber, spellNumberLower } from '../../constants/numberWords';
 import { fetchPublicProducers, producerPhoto, producerPlace } from '../../lib/producers';
 import '../../styles/public/producers.css';
@@ -80,10 +79,11 @@ export default async function ProducersPage() {
         <div className="farms-pledge">
           <div className="eyebrow">L&apos;engagement</div>
           <p className="farms-pledge-text">
-            Le contrat va dans les deux sens : les adhérents règlent la saison à
-            l&apos;avance, les producteurs s&apos;engagent sur des volumes et sur une
-            agriculture sans intrant de synthèse. Les prix sont discutés une fois par an,
-            en assemblée, avec les producteurs présents dans la salle.
+            Ici, l&apos;engagement est réciproque : d&apos;un côté, les adhérents financent
+            la saison en amont ; de l&apos;autre, les producteurs s&apos;engagent sur les
+            récoltes et sur une agriculture garantie sans intrant de synthèse. Une fois par
+            an, tout le monde se retrouve en assemblée pour discuter des prix ensemble, les
+            producteurs assis autour de la table.
           </p>
         </div>
       </section>
@@ -187,35 +187,6 @@ export default async function ProducersPage() {
           })}
         </section>
       )}
-
-      {/* Double appel */}
-      <section className="band-forest farms-cta">
-        <div className="farms-cta-inner">
-          <div className="farms-cta-block">
-            <div className="eyebrow eyebrow-on-forest">Vous cultivez, vous élevez</div>
-            <h2 className="farms-cta-title">Il reste de la place à l&apos;étal.</h2>
-            <p className="farms-cta-text">
-              Nous cherchons surtout des fromages, du miel et des légumes d&apos;hiver.
-              Débouchés garantis, contractualisés à l&apos;année, réponse sous 48 heures.
-            </p>
-            <Link href="/devenir-producteur" className="btn btn-primary btn-lg">
-              Candidater
-            </Link>
-          </div>
-
-          <div className="farms-cta-block farms-cta-second">
-            <div className="eyebrow eyebrow-on-forest">Vous voulez les soutenir</div>
-            <h2 className="farms-cta-title">Prenez un panier.</h2>
-            <p className="farms-cta-text">
-              C&apos;est le seul geste qui compte vraiment pour eux : un engagement à
-              l&apos;année, payé d&apos;avance, qui leur permet de savoir quoi semer.
-            </p>
-            <Link href="/nos-abonnements" className="btn btn-ghost-forest btn-lg">
-              Découvrir nos abonnements
-            </Link>
-          </div>
-        </div>
-      </section>
     </div>
   );
 }

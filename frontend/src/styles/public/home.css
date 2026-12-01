@@ -189,6 +189,10 @@
   margin-bottom: 14px;
 }
 
+.cycle-head .farms-lede {
+  margin-top: 16px;
+}
+
 /* ---------- L'étal ---------- */
 
 .etal .container {
@@ -379,6 +383,16 @@
   margin: 0;
 }
 
+.meeting-value + .meeting-value {
+  margin-top: 16px;
+}
+
+.meeting-value a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .mono-strong {
   font-family: var(--font-mono);
   font-weight: var(--font-weight-medium);
@@ -489,6 +503,11 @@
   color: var(--text-secondary);
   margin: 0;
   max-width: 40em;
+}
+
+.farms-head .link-underline {
+  display: inline-block;
+  margin-top: 16px;
 }
 
 /* Le nombre de colonnes suit le nombre de fermes publiées. La largeur plafond
@@ -702,6 +721,10 @@
   color: var(--text-secondary);
   margin: 0;
   max-width: 34em;
+}
+
+.join-card .hero-actions {
+  margin-bottom: 0;
 }
 
 /* ---------- Responsive ---------- */

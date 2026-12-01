@@ -42,10 +42,6 @@ export default function SubscriptionsPage() {
             <dt className="fact-value">2</dt>
             <dd className="fact-label">semaines de pause par foyer et par an</dd>
           </div>
-          <div className="fact">
-            <dt className="fact-value">20 %</dt>
-            <dd className="fact-label">part réglée par l&apos;adhérent au tarif solidaire</dd>
-          </div>
         </dl>
       </section>
 
@@ -54,9 +50,10 @@ export default function SubscriptionsPage() {
         <div className="container subs-solidarity">
           <div className="eyebrow eyebrow-on-forest">AMAP solidaire</div>
           <p className="subs-solidarity-text">
-            En partenariat avec le Secours Catholique, le tarif solidaire ramène votre part
-            à <span className="mono-strong">20 %</span> du prix. Le reste est pris en charge
-            — sans dossier lourd, sans distinction le jour de la distribution.
+            En partenariat avec le Secours Catholique, une partie de la distribution est
+            réservée pour celles et ceux qui en ont besoin. Les adhérents règlent une
+            participation allégée du prix, le reste est pris en charge par le Secours
+            Catholique.
           </p>
           <Link href="/contact" className="btn btn-ghost-forest subs-solidarity-cta">
             Nous en parler
@@ -88,7 +85,7 @@ export default function SubscriptionsPage() {
 
         <div className="subs-summary">
           <div className="subs-summary-card">
-            <div className="subs-summary-label">Sélection</div>
+            <div className="subs-summary-label">Votre sélection</div>
             <div>
               <div className="subs-summary-name">{size.name}</div>
               <div className="subs-summary-meta">{size.weight} · {size.hint}</div>
@@ -103,7 +100,12 @@ export default function SubscriptionsPage() {
           </div>
         </div>
 
-        <div className="eyebrow subs-step-two">Étape 2 · la durée d&apos;engagement</div>
+        <div className="subs-plans-head subs-step-two">
+          <div>
+            <div className="eyebrow">Étape 2 · la durée d&apos;engagement</div>
+            <h2 className="section-display">Choisissez votre formule</h2>
+          </div>
+        </div>
 
         <div className="subs-grid">
           {plans.map(plan => {
@@ -120,6 +122,7 @@ export default function SubscriptionsPage() {
                 <div className="plan-flag">{tag}</div>
                 <div className="eyebrow plan-duration">{plan.duration}</div>
                 <h3 className="plan-name">{plan.name}</h3>
+                {plan.subtitle && <p className="plan-subtitle">{plan.subtitle}</p>}
 
                 <div className="plan-prices">
                   <div className="plan-price">
@@ -181,7 +184,7 @@ export default function SubscriptionsPage() {
                 panier non retiré est redistribué le soir même.
               </p>
               <p className="subs-address">
-                Paroisse Saint François de Sales<br />
+                Paroisse Saint-François de Sales<br />
                 340 avenue du Général de Gaulle<br />
                 92140 Clamart
               </p>
@@ -205,8 +208,8 @@ export default function SubscriptionsPage() {
               </div>
               <h3 className="step-title">Paiement</h3>
               <p className="step-text">
-                Uniquement par chèque, encaissable en plusieurs fois sur l&apos;année. Nous
-                vous recontactons après votre demande pour finaliser le contrat.
+                Le règlement s&apos;échelonne en plusieurs fois sur l&apos;année. Nous vous
+                précisons les moyens de paiement acceptés lors de la signature du contrat.
               </p>
             </li>
           </ol>
@@ -217,9 +220,9 @@ export default function SubscriptionsPage() {
       <section id="demande" className="container subs-cta">
         <div className="subs-cta-card">
           <div>
-            <h2 className="subs-cta-title">Une place se libère, on vous écrit.</h2>
+            <h2 className="subs-cta-title">Envie de rejoindre l&apos;AMAP ?</h2>
             <p className="subs-cta-text">
-              Remplissez la demande — deux minutes — et nous revenons vers vous pour le
+              Remplissez la demande en deux minutes et nous revenons vers vous pour le
               contrat et le règlement. Aucune somme n&apos;est engagée avant cet échange.
             </p>
           </div>

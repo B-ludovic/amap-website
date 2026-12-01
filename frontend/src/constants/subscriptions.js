@@ -51,6 +51,7 @@ export const SUBSCRIPTIONS = [
     type: 'DISCOVERY',
     size: 'SMALL',
     name: 'Abonnement découverte',
+    subtitle: "Adhésion en septembre pour une distribution d'octobre à décembre",
     duration: '12 semaines · 3 mois',
     priceNormal: 228,
     priceSolidarity: 45.60,
@@ -61,7 +62,6 @@ export const SUBSCRIPTIONS = [
       'Distribution hebdomadaire',
       "Parfait pour découvrir l'AMAP",
       'Paiement en plusieurs fois par chèque',
-      'Sans engagement long terme',
     ],
   },
   {
@@ -69,6 +69,7 @@ export const SUBSCRIPTIONS = [
     type: 'DISCOVERY',
     size: 'LARGE',
     name: 'Abonnement découverte',
+    subtitle: "Adhésion en septembre pour une distribution d'octobre à décembre",
     duration: '12 semaines · 3 mois',
     priceNormal: 357.60,
     priceSolidarity: 71.52,
