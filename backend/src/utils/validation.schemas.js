@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PAYMENT_TYPES } from './subscriptionPricing.js';
+import { normalizePhone } from './normalize.js';
 
 /* Un champ numérique laissé vide dans un formulaire arrive en « » : sans ce
    filtre, la coercition le transformerait en 0 au lieu de le laisser vide. */
@@ -20,7 +21,7 @@ export const RegisterSchema = z.object({
   email: z.string().trim().toLowerCase().email('Email invalide').max(200, 'Email : 200 caractères maximum'),
   firstName: z.string().trim().min(1, 'Prénom requis').max(80, 'Prénom : 80 caractères maximum').regex(/^[\p{L}\p{M}\s'’-]+$/u, 'Prénom invalide'),
   lastName: z.string().trim().min(1, 'Nom requis').max(80, 'Nom : 80 caractères maximum').regex(/^[\p{L}\p{M}\s'’-]+$/u, 'Nom invalide'),
-  phone: z.string().trim().regex(/^[0-9+\s.-]{6,20}$/, 'Téléphone invalide'),
+  phone: z.string().trim().regex(/^[0-9+\s.-]{6,20}$/, 'Téléphone invalide').transform(normalizePhone),
   address: z.string().trim().min(1, 'Adresse requise').max(300, 'Adresse : 300 caractères maximum'),
 });
 
@@ -28,7 +29,7 @@ export const ProducerSchema = z.object({
   name:        z.string().min(1, 'Nom requis').max(200, 'Nom : 200 caractères maximum'),
   description: z.string().min(1, 'Description requise').max(5000, 'Description : 5000 caractères maximum'),
   email:       z.string().email('Email invalide'),
-  phone:       z.string().max(20).optional(),
+  phone:       z.string().max(20).transform(normalizePhone).optional(),
   specialty:   z.string().max(200).optional(),
   image:       z.string().max(500).optional(),
   // Fiche de la ferme, affichée sur la page publique des producteurs.
@@ -103,7 +104,7 @@ export const ProducerInquirySchema = z.object({
   firstName:      texteRequis(100, 'Prénom requis', 'Prénom'),
   lastName:       texteRequis(100, 'Nom requis', 'Nom'),
   email:          z.string({ error: 'Email requis' }).trim().email('Email invalide').max(200, 'Email : 200 caractères maximum'),
-  phone:          texteRequis(30, 'Téléphone requis', 'Téléphone').regex(/^[0-9\s.+()-]+$/, 'Téléphone invalide'),
+  phone:          texteRequis(30, 'Téléphone requis', 'Téléphone').regex(/^[0-9\s.+()-]+$/, 'Téléphone invalide').transform(normalizePhone),
   farmName:       texteRequis(200, 'Nom de l\'exploitation requis', 'Nom de l\'exploitation'),
   address:        texteRequis(255, 'Adresse requise', 'Adresse'),
   city:           texteRequis(100, 'Ville requise', 'Ville'),
@@ -208,7 +209,7 @@ export const OwnFarmSchema = z.object({
   farmDetailLabel: texteEffacable(40, 'Libellé'),
   farmDetail:      texteEffacable(200, 'Détail'),
   phone:           z.string({ error: 'Téléphone invalide' }).trim()
-    .regex(/^([0-9+\s.-]{6,20})?$/, 'Téléphone invalide').nullable().optional(),
+    .regex(/^([0-9+\s.-]{6,20})?$/, 'Téléphone invalide').transform(normalizePhone).nullable().optional(),
   image:           z.string({ error: 'Image invalide' }).trim()
     .max(500, 'Image : 500 caractères maximum')
     .refine((v) => v === '' || estUrlHttps(v), 'Image : adresse https:// requise')

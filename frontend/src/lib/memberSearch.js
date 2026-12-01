@@ -20,13 +20,15 @@ export const normalize = (value) =>
 
 /* Tout ce qui est affiché sur une ligne est cherchable : on doit pouvoir taper
    ce qu'on a sous les yeux, y compris un numéro d'abonnement ou les derniers
-   chiffres d'un téléphone. */
+   chiffres d'un téléphone. Le numéro figure aussi sans espaces, pour que
+   « 1737 » retrouve « 06 61 19 17 37 ». */
 export const memberHaystack = (item) => normalize([
   item.user?.firstName,
   item.user?.lastName,
   item.subscriptionNumber,
   item.user?.email,
   item.user?.phone,
+  item.user?.phone?.replace(/\s+/g, ''),
 ].join(' '));
 
 /* Chaque mot tapé doit se retrouver quelque part dans la ligne, et non la

@@ -98,10 +98,8 @@ export function euroRound(value) {
   return `${groupThousands(String(Math.round(Number(value) || 0)))} €`;
 }
 
-/* « 0623456789 » → « 06 23 45 67 89 ».
-   La base stocke le numéro tel qu'il a été saisi ; le découpage par paires est
-   un choix d'affichage, il ne modifie rien en base. Un format inattendu
-   (indicatif international, longueur impaire) est laissé intact. */
+/* « 0623456789 » → « 06 23 45 67 89 ». Le serveur range déjà les numéros
+   français sous cette forme ; un autre format est affiché tel quel. */
 export function phone(value) {
   if (!value) return '—';
   const digits = String(value).replace(/\s+/g, '');

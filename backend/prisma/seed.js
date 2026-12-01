@@ -46,7 +46,7 @@ async function main() {
       password: hashedPassword,
       firstName: 'Admin',
       lastName: 'Aux P\'tits Pois',
-      phone: '0601020304',
+      phone: '06 01 02 03 04',
       role: 'ADMIN',
       emailVerified: true
     }

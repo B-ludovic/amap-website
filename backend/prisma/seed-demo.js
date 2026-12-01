@@ -178,7 +178,7 @@ const DEMO_FARMS = [
   {
     email: 'exemple-maraichage@auxptitspois.test',
     name: 'Ferme des Trois Chênes',
-    phone: '0169284412',
+    phone: '01 69 28 44 12',
     specialty: 'Maraîchage diversifié',
     description:
       "Vingt ans de maraîchage sur le plateau de Saclay. La ferme suit le calendrier francilien sans le forcer : primeurs au printemps, légumes de plein champ l'été, racines et légumes oubliés dès les premiers froids.",
@@ -193,7 +193,7 @@ const DEMO_FARMS = [
   {
     email: 'exemple-cressonniere@auxptitspois.test',
     name: 'Cressonnière de Méréville',
-    phone: '0164950176',
+    phone: '01 64 95 01 76',
     specialty: 'Cresson de fontaine et salades forcées',
     description:
       "Des fosses alimentées par des sources qui sortent de terre à douze degrés toute l'année. Méréville est la capitale française du cresson depuis le XIXᵉ siècle, et le forçage en cave y prolonge la saison des salades bien après les gelées.",
@@ -208,7 +208,7 @@ const DEMO_FARMS = [
   {
     email: 'exemple-verger@auxptitspois.test',
     name: 'Le Verger de Vauhallan',
-    phone: '0160191877',
+    phone: '01 60 19 18 77',
     specialty: 'Fruits et fruits à coque',
     description:
       "Un verger conduit en agriculture biologique depuis 2011, complété d'une châtaigneraie et d'une haie de noisetiers. Les fruits sont cueillis à maturité la veille de la distribution, ce qui exclut les variétés qui voyagent bien mais ne se mangent pas.",
@@ -223,7 +223,7 @@ const DEMO_FARMS = [
   {
     email: 'exemple-simples@auxptitspois.test',
     name: 'Le Jardin des Simples',
-    phone: '0169411208',
+    phone: '01 69 41 12 08',
     specialty: 'Plantes aromatiques et médicinales',
     description:
       "Un jardin de simples cultivé en pleine terre, sans serre chauffée : les plantes y poussent à leur rythme et prennent le goût qu'elles n'ont pas en pot. Les vivaces — thym, sauge, laurier — se récoltent toute l'année.",
@@ -238,7 +238,7 @@ const DEMO_FARMS = [
   {
     email: 'exemple-volailles@auxptitspois.test',
     name: 'Les Poules de Châteaufort',
-    phone: '0130521963',
+    phone: '01 30 52 19 63',
     specialty: 'Œufs de plein air',
     description:
       'Trois cents poules élevées en plein air sur un parcours arboré. Les œufs sont ramassés le matin même de la distribution.',
@@ -253,7 +253,7 @@ const DEMO_FARMS = [
   {
     email: 'exemple-moulin@auxptitspois.test',
     name: 'Moulin de Gometz',
-    phone: '0164950238',
+    phone: '01 64 95 02 38',
     specialty: 'Farines et légumes secs',
     description:
       'Meunerie familiale à la meule de pierre. Blés et lentilles cultivés dans un rayon de dix kilomètres autour du moulin.',

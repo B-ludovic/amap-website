@@ -33,4 +33,23 @@ const normalizeTitleCase = (str) => {
 
 const normalizeEmail = (str) => String(str ?? '').trim().toLowerCase();
 
-export { normalizeFirstName, normalizeLastName, normalizeTitleCase, normalizeEmail };
+// Normalise un numéro français en paires : « 0661191737 », « 06.61.19.17.37 »
+// et « +33 6 61 19 17 37 » deviennent « 06 61 19 17 37 ». Un numéro étranger
+// ou incomplet garde sa saisie, espaces resserrés.
+// La migration 20261201120000_phone_pairs applique la même règle en SQL.
+
+const FRENCH_NATIONAL = /^0[1-9]\d{8}$/;
+
+const normalizePhone = (str) => {
+  if (str == null) return str;
+  const typed = String(str).replace(/\s+/g, ' ').trim();
+  const compact = typed.replace(/[^\d+]/g, '');
+  const national = /^(\+|00)33/.test(compact)
+    ? `0${compact.replace(/^(\+|00)33/, '').replace(/^0/, '')}`
+    : compact;
+
+  if (!FRENCH_NATIONAL.test(national)) return typed;
+  return national.match(/\d{2}/g).join(' ');
+};
+
+export { normalizeFirstName, normalizeLastName, normalizeTitleCase, normalizeEmail, normalizePhone };
