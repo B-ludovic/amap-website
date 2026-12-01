@@ -241,7 +241,7 @@ Le projet est déployé en production sur :
 
 **Sur Render (backend) :**
 ```
-DATABASE_URL=...           # fournie automatiquement par Render PostgreSQL
+DATABASE_URL=...           # copiée depuis la page Info de la base Render (voir ci-dessous)
 JWT_SECRET=...
 NODE_ENV=production
 FRONTEND_URL=https://auxptitspois.fr
@@ -255,6 +255,18 @@ JOBS_SECRET=...            # laissez-passer de l'horloge des jobs (openssl rand 
 PUBLIC_API_URL=https://api.auxptitspois.fr/api   # suffixe /api compris
 PUPPETEER_DISABLE_SANDBOX= # « true » seulement si Chromium refuse de démarrer
 ```
+
+> `DATABASE_URL` est lue par deux programmes différents : l'API, à travers
+> node-postgres (`pg` 8.23), et le moteur de migration de Prisma, que la Build
+> Command lance avec `prisma migrate deploy`. Chacun interprète `sslmode` à sa
+> façon : tout changement de ce paramètre se vérifie des deux côtés, par un build
+> qui passe et par une page qui lit la base. Render donne deux URL. L'interne
+> (hôte court, même région que le service) passe par son réseau privé, avec un
+> TLS facultatif sur certificat auto-signé ; sans `sslmode`, node-postgres s'y
+> connecte en clair, car il ne tente jamais TLS de lui-même. L'externe impose
+> TLS. Piège : `pg` 8.23 lit `sslmode=require` comme `verify-full`, que le
+> certificat auto-signé de l'URL interne fait échouer — l'API ne joint plus la
+> base.
 
 > `EMAIL_FROM` doit porter le domaine authentifié chez Brevo, celui dont les clés
 > DKIM (`brevo1`/`brevo2._domainkey`) sont posées dans la zone : c'est
@@ -590,6 +602,7 @@ Le prix d'un contrat ne s'écrit nulle part à la main : il se déduit de deux n
 ### Design & Sécurité
 - Design responsive (desktop, tablet, mobile), design tokens centralisés dans `frontend/src/styles/variables.css`
 - **Démarrage bloquant sur configuration incomplète** : sans `DATABASE_URL`, `JWT_SECRET` ou `FRONTEND_URL`, le serveur refuse de démarrer au lieu de répondre 200 sur `/api/health` en ratant toutes les connexions ; les identifiants SMTP et l'adresse du trésorier sont exigés en production et avertis bruyamment en développement
+- **Base chiffrée au repos** par l'hébergeur : AES-256 sur la base Render, réplicas et sauvegardes compris, sauvegardes stockées dans la même région ; leur durée de rétention dépend du plan, et le plan Free n'en fait aucune
 - **Authentification par cookie `httpOnly`** (`SameSite=Lax`, `Secure` en production, 7 jours), invisible du JavaScript client
 - **Révocation de session** : un compteur `tokenVersion` en base invalide instantanément tous les tokens émis (déconnexion, réinitialisation de mot de passe, suppression du compte) ; le rôle et l'état du compte sont relus en base à chaque requête, si bien qu'un changement de rôle prend effet dès la requête suivante sans fermer la session
 - Protection des routes par rôle (MEMBER, VOLUNTEER, ADMIN)
@@ -722,6 +735,7 @@ configuration et refuse tout ce qui pourrait coûter ou s'emballer (voir
 **Problème de connexion à la DB :**
 - Vérifiez que PostgreSQL est démarré
 - Vérifiez la variable `DATABASE_URL` dans `.env`
+- En production, erreur de certificat auto-signé juste après un changement de `DATABASE_URL` : un `sslmode=require` a été posé sur l'URL interne de Render (voir `DATABASE_URL` dans « Déploiement »)
 
 **Erreurs CORS :**
 - Vérifiez que `FRONTEND_URL` dans `backend/.env` correspond exactement à l'URL du frontend (schéma et sous-domaine compris)
