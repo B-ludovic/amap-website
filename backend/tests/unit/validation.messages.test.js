@@ -45,7 +45,6 @@ const inscription = {
   firstName: 'Awa',
   lastName: 'Diallo',
   phone: '06 12 34 56 78',
-  address: '1 rue des Pois',
 };
 
 const contrat = {

@@ -11,6 +11,7 @@ import {
 import { logAudit } from '../services/audit.service.js';
 import { createSubscriptionWithNumber } from '../services/subscriptionNumber.service.js';
 import { SubscriptionRequestSchema } from '../utils/validation.schemas.js';
+import { normalizeTitleCase } from '../utils/normalize.js';
 import { computeSubscriptionPrice, computeEndDate } from '../utils/subscriptionPricing.js';
 
 /* Le prix n'est pas stocké sur la demande : il découle de la formule choisie.
@@ -28,7 +29,10 @@ export const submitRequest = asyncHandler(async (req, res) => {
     basketSize,
     pricingType,
     paymentType,
-    message
+    message,
+    street,
+    postalCode,
+    city
   } = req.body;
 
   // L'utilisateur est connecté, on récupère ses infos depuis req.user
@@ -41,8 +45,9 @@ export const submitRequest = asyncHandler(async (req, res) => {
   }
 
   // Validation
-  const parsed = SubscriptionRequestSchema.safeParse({ type, basketSize, pricingType, paymentType, message });
+  const parsed = SubscriptionRequestSchema.safeParse({ type, basketSize, pricingType, paymentType, message, street, postalCode, city });
   if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
+  const address = normalizeTitleCase(`${parsed.data.street}, ${parsed.data.postalCode} ${parsed.data.city}`);
 
   // Vérifier qu'il n'a pas déjà une demande en attente
   const existingRequest = await prisma.subscriptionRequest.findFirst({
@@ -58,22 +63,28 @@ export const submitRequest = asyncHandler(async (req, res) => {
     throw new HttpConflictError('Vous avez déjà une demande en cours de traitement');
   }
 
-  // Créer la demande avec les infos de l'utilisateur
-  const request = await prisma.subscriptionRequest.create({
-    data: {
-      userId: user.id,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
-      phone: user.phone || '',
-      type,
-      basketSize,
-      pricingType,
-      paymentType,
-      message,
-      status: 'PENDING'
-    }
-  });
+  // L'adresse va sur le compte, où le contrat la lit ; la demande copie le reste de l'identité.
+  const [, request] = await prisma.$transaction([
+    prisma.user.update({
+      where: { id: user.id },
+      data: { address }
+    }),
+    prisma.subscriptionRequest.create({
+      data: {
+        userId: user.id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        phone: user.phone || '',
+        type,
+        basketSize,
+        pricingType,
+        paymentType,
+        message,
+        status: 'PENDING'
+      }
+    })
+  ]);
 
   // Envoyer email de confirmation
   await emailService.sendSubscriptionRequestConfirmation(request);

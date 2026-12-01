@@ -83,11 +83,6 @@
   gap: 20px;
 }
 
-/* Code postal à chasse fixe, ville sur le reste de la ligne */
-.register-row-address {
-  grid-template-columns: 170px 1fr;
-}
-
 /* ---------- Règles du mot de passe ----------
    Deux colonnes de pastilles : pleine quand la règle est tenue, creuse sinon. */
 
@@ -344,7 +339,6 @@
 
 @media (max-width: 560px) {
   .register-row,
-  .register-row-address,
   .register-rules {
     grid-template-columns: 1fr;
   }

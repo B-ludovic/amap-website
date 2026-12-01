@@ -142,6 +142,13 @@
   margin-top: 14px;
 }
 
+/* Code postal à chasse fixe, ville sur le reste de la ligne */
+.subrequest-row-address {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 20px;
+}
+
 .subrequest-done-steps {
   margin-top: 36px;
 }
@@ -231,5 +238,9 @@
 
   .subrequest-title {
     font-size: 34px;
+  }
+
+  .subrequest-row-address {
+    grid-template-columns: 1fr;
   }
 }

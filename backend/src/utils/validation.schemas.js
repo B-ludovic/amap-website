@@ -22,7 +22,6 @@ export const RegisterSchema = z.object({
   firstName: z.string().trim().min(1, 'Prénom requis').max(80, 'Prénom : 80 caractères maximum').regex(/^[\p{L}\p{M}\s'’-]+$/u, 'Prénom invalide'),
   lastName: z.string().trim().min(1, 'Nom requis').max(80, 'Nom : 80 caractères maximum').regex(/^[\p{L}\p{M}\s'’-]+$/u, 'Nom invalide'),
   phone: z.string().trim().regex(/^[0-9+\s.-]{6,20}$/, 'Téléphone invalide').transform(normalizePhone),
-  address: z.string().trim().min(1, 'Adresse requise').max(300, 'Adresse : 300 caractères maximum'),
 });
 
 export const ProducerSchema = z.object({
@@ -69,6 +68,10 @@ export const SubscriptionRequestSchema = z.object({
   pricingType: z.enum(['NORMAL', 'SOLIDARITY'], { message: 'Type de tarification invalide' }),
   paymentType: z.enum(PAYMENT_TYPES, { message: 'Modalité de paiement invalide' }),
   message:     z.string().max(1000, 'Message : 1000 caractères maximum').optional(),
+  // L'adresse postale n'est demandée qu'ici : elle sert au contrat, pas au compte.
+  street:      z.string({ error: 'Adresse requise' }).trim().min(1, 'Adresse requise').max(200, 'Adresse : 200 caractères maximum'),
+  postalCode:  z.string({ error: 'Code postal requis' }).trim().regex(/^\d{5}$/, 'Code postal invalide (5 chiffres)'),
+  city:        z.string({ error: 'Ville requise' }).trim().min(1, 'Ville requise').max(100, 'Ville : 100 caractères maximum'),
 });
 
 export const BasketTypeSchema = z.object({

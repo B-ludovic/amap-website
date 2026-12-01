@@ -10,7 +10,7 @@ import {
   HttpNotFoundError,
   httpStatusCodes,
 } from '../utils/httpErrors.js';
-import { normalizeFirstName, normalizeLastName, normalizeTitleCase, normalizeEmail } from '../utils/normalize.js';
+import { normalizeFirstName, normalizeLastName, normalizeEmail } from '../utils/normalize.js';
 import { PasswordSchema, RegisterSchema } from '../utils/validation.schemas.js';
 import { logAudit } from '../services/audit.service.js';
 import { confirmPassword } from '../services/reauth.service.js';
@@ -140,7 +140,7 @@ const register = asyncHandler(async (req, res) => {
     const registerCheck = RegisterSchema.safeParse(req.body);
     if (!registerCheck.success) throw new HttpBadRequestError(registerCheck.error.issues[0].message);
 
-    const { email, firstName, lastName, phone, address } = registerCheck.data;
+    const { email, firstName, lastName, phone } = registerCheck.data;
 
     const pwdCheck = PasswordSchema.safeParse(password);
     if (!pwdCheck.success) throw new HttpBadRequestError(pwdCheck.error.issues[0].message);
@@ -176,7 +176,6 @@ const register = asyncHandler(async (req, res) => {
             firstName: normalizeFirstName(firstName),
             lastName: normalizeLastName(lastName),
             phone,
-            address: normalizeTitleCase(address),
             emailVerified: false,
             emailVerifyToken: emailVerifyTokenHash,
             emailVerifyTokenExpiry,

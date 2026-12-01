@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { euro } from '../../lib/format';
+import { splitAddress } from '../../lib/address';
 import { useModal } from '../../contexts/ModalContext';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../lib/api';
@@ -36,6 +37,11 @@ function SubscriptionRequestPage() {
     message: ''
   });
 
+
+  /* L'adresse du compte préremplit les champs ; ce que l'adhérent tape par-dessus
+     l'emporte. Le compte arrive après le premier rendu, d'où le calcul à la volée. */
+  const [addressEdits, setAddressEdits] = useState({});
+  const address = { ...splitAddress(user?.address), ...addressEdits };
 
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
@@ -133,10 +139,23 @@ function SubscriptionRequestPage() {
     }
   };
 
+  const handleAddressChange = (e) => {
+    const { name, value } = e.target;
+    setAddressEdits(prev => ({ ...prev, [name]: value }));
+    if (errors[name]) {
+      setErrors(prev => ({ ...prev, [name]: '' }));
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     const newErrors = {};
+    const postalCode = address.postalCode.trim();
+    if (!address.street.trim()) newErrors.street = 'Adresse requise';
+    if (!postalCode) newErrors.postalCode = 'Code postal requis';
+    else if (!/^\d{5}$/.test(postalCode)) newErrors.postalCode = 'Code postal invalide (5 chiffres)';
+    if (!address.city.trim()) newErrors.city = 'Ville requise';
 
     if (!formData.type) newErrors.type = 'Veuillez sélectionner un type d\'abonnement';
     if (!formData.basketSize) newErrors.basketSize = 'Veuillez sélectionner une taille de panier';
@@ -162,7 +181,10 @@ function SubscriptionRequestPage() {
         basketSize: formData.basketSize,
         pricingType: formData.pricingType,
         paymentType: formData.paymentType,
-        message: formData.message
+        message: formData.message,
+        street: address.street,
+        postalCode,
+        city: address.city
       });
 
       setSubmitted(true);
@@ -306,6 +328,82 @@ function SubscriptionRequestPage() {
                 </p>
               </section>
             )}
+
+            <section className="subrequest-section">
+              <h2 className="eyebrow">Votre adresse</h2>
+
+              <div className="subrequest-fields">
+                <div className="field">
+                  <label className="field-label" htmlFor="street">
+                    Adresse <span className="field-required">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="street"
+                    name="street"
+                    className={`input ${errors.street ? 'input-error' : ''}`}
+                    value={address.street}
+                    onChange={handleAddressChange}
+                    placeholder="12 rue des Fleurs"
+                    maxLength={200}
+                    required
+                    aria-required="true"
+                    autoComplete="street-address"
+                    aria-describedby={errors.street ? 'req-street-error' : 'req-address-hint'}
+                  />
+                  {errors.street && <span id="req-street-error" className="field-error">{errors.street}</span>}
+                </div>
+
+                <div className="subrequest-row-address">
+                  <div className="field">
+                    <label className="field-label" htmlFor="postalCode">
+                      Code postal <span className="field-required">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      id="postalCode"
+                      name="postalCode"
+                      inputMode="numeric"
+                      className={`input input-mono ${errors.postalCode ? 'input-error' : ''}`}
+                      value={address.postalCode}
+                      onChange={handleAddressChange}
+                      placeholder="92140"
+                      maxLength={5}
+                      required
+                      aria-required="true"
+                      autoComplete="postal-code"
+                      aria-describedby={errors.postalCode ? 'req-postalCode-error' : undefined}
+                    />
+                    {errors.postalCode && <span id="req-postalCode-error" className="field-error">{errors.postalCode}</span>}
+                  </div>
+
+                  <div className="field">
+                    <label className="field-label" htmlFor="city">
+                      Ville <span className="field-required">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      id="city"
+                      name="city"
+                      className={`input ${errors.city ? 'input-error' : ''}`}
+                      value={address.city}
+                      onChange={handleAddressChange}
+                      placeholder="Clamart"
+                      maxLength={100}
+                      required
+                      aria-required="true"
+                      autoComplete="address-level2"
+                      aria-describedby={errors.city ? 'req-city-error' : undefined}
+                    />
+                    {errors.city && <span id="req-city-error" className="field-error">{errors.city}</span>}
+                  </div>
+                </div>
+              </div>
+
+              <p id="req-address-hint" className="field-hint subrequest-identity-note">
+                Elle sert à établir votre contrat d’adhésion.
+              </p>
+            </section>
 
             <section className="subrequest-section">
               <h2 className="eyebrow">Message</h2>

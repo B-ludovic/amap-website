@@ -20,9 +20,6 @@ function RegisterForm({ onSubmit, loading }) {
     firstName: '',
     lastName: '',
     phone: '',
-    street: '',
-    postalCode: '',
-    city: '',
     rgpdConsent: false,
   });
 
@@ -81,20 +78,6 @@ function RegisterForm({ onSubmit, loading }) {
       newErrors.phone = 'Numéro de téléphone invalide';
     }
 
-    if (!formData.street) {
-      newErrors.street = 'Adresse requise';
-    }
-
-    if (!formData.postalCode) {
-      newErrors.postalCode = 'Code postal requis';
-    } else if (!/^\d{5}$/.test(formData.postalCode)) {
-      newErrors.postalCode = 'Code postal invalide (5 chiffres)';
-    }
-
-    if (!formData.city) {
-      newErrors.city = 'Ville requise';
-    }
-
     if (!formData.rgpdConsent) {
       newErrors.rgpdConsent = 'Vous devez accepter la politique de confidentialité';
     }
@@ -111,9 +94,8 @@ function RegisterForm({ onSubmit, loading }) {
       return;
     }
 
-    // Concaténer l'adresse et enlever les champs séparés
-    const { confirmPassword, street, postalCode, city, rgpdConsent, ...rest } = formData;
-    onSubmit({ ...rest, address: `${street}, ${postalCode} ${city}` });
+    const { confirmPassword, rgpdConsent, ...rest } = formData;
+    onSubmit(rest);
   };
 
   const errorCount = Object.values(errors).filter(Boolean).length;
@@ -235,84 +217,7 @@ function RegisterForm({ onSubmit, loading }) {
         </fieldset>
 
         <fieldset className="register-fieldset">
-          <legend className="register-legend">02 · Où vous joindre</legend>
-
-          <div className="field">
-            <label htmlFor="street" className="field-label">
-              Adresse <span className="field-required">*</span>
-            </label>
-            <input
-              type="text"
-              id="street"
-              name="street"
-              className={`input ${errors.street ? 'input-error' : ''}`}
-              value={formData.street}
-              onChange={handleChange}
-              placeholder="12 rue des Fleurs"
-              disabled={loading}
-              required
-              aria-required="true"
-              autoComplete="street-address"
-              aria-describedby={errors.street ? 'reg-street-error' : undefined}
-            />
-            {errors.street && (
-              <span id="reg-street-error" className="field-error">{errors.street}</span>
-            )}
-          </div>
-
-          <div className="register-row register-row-address">
-            <div className="field">
-              <label htmlFor="postalCode" className="field-label">
-                Code postal <span className="field-required">*</span>
-              </label>
-              <input
-                type="text"
-                id="postalCode"
-                name="postalCode"
-                inputMode="numeric"
-                className={`input input-mono ${errors.postalCode ? 'input-error' : ''}`}
-                value={formData.postalCode}
-                onChange={handleChange}
-                placeholder="92140"
-                maxLength={5}
-                disabled={loading}
-                required
-                aria-required="true"
-                autoComplete="postal-code"
-                aria-describedby={errors.postalCode ? 'reg-postalCode-error' : undefined}
-              />
-              {errors.postalCode && (
-                <span id="reg-postalCode-error" className="field-error">{errors.postalCode}</span>
-              )}
-            </div>
-
-            <div className="field">
-              <label htmlFor="city" className="field-label">
-                Ville <span className="field-required">*</span>
-              </label>
-              <input
-                type="text"
-                id="city"
-                name="city"
-                className={`input ${errors.city ? 'input-error' : ''}`}
-                value={formData.city}
-                onChange={handleChange}
-                placeholder="Clamart"
-                disabled={loading}
-                required
-                aria-required="true"
-                autoComplete="address-level2"
-                aria-describedby={errors.city ? 'reg-city-error' : undefined}
-              />
-              {errors.city && (
-                <span id="reg-city-error" className="field-error">{errors.city}</span>
-              )}
-            </div>
-          </div>
-        </fieldset>
-
-        <fieldset className="register-fieldset">
-          <legend className="register-legend">03 · Sécuriser le compte</legend>
+          <legend className="register-legend">02 · Sécuriser le compte</legend>
 
           <div className="field">
             <div className="field-head">
@@ -390,7 +295,7 @@ function RegisterForm({ onSubmit, loading }) {
         </fieldset>
 
         <fieldset className="register-fieldset register-consent-set">
-          <legend className="register-legend">04 · Vos données</legend>
+          <legend className="register-legend">03 · Vos données</legend>
 
           <label
             htmlFor="rgpdConsent"
