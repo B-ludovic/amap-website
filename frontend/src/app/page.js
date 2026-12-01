@@ -258,7 +258,7 @@ export default async function HomePage() {
             <h2 className="section-display meeting-title">Mercredi, 18h15. On vous attend.</h2>
 
             <p className="meeting-value">
-              Paroisse Saint-François de Sales<br />
+              Paroisse Saint-François-de-Sales<br />
               <a href={MAPS_URL} target="_blank" rel="noopener noreferrer">
                 340 avenue du Général de Gaulle, Clamart
               </a>

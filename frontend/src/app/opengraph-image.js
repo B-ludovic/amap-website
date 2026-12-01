@@ -67,39 +67,6 @@ export default async function OpengraphImage() {
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <div
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                alignSelf: 'flex-start',
-                padding: '9px 18px 9px 15px',
-                marginBottom: 28,
-                backgroundColor: '#F3EDE3',
-                border: '1px solid #E3DCD0',
-                borderRadius: 999,
-              }}
-            >
-              <div
-                style={{
-                  width: 9,
-                  height: 9,
-                  borderRadius: 999,
-                  backgroundColor: '#83AB44',
-                }}
-              />
-              <span
-                style={{
-                  marginLeft: 11,
-                  fontFamily: 'GeistMono',
-                  fontSize: 16,
-                  letterSpacing: '0.1em',
-                  color: '#4A5148',
-                }}
-              >
-                DISTRIBUTION MERCREDI 18H15
-              </span>
-            </div>
-
-            <div
-              style={{
                 fontFamily: 'FrauncesItalic',
                 fontSize: 66,
                 lineHeight: 1.03,

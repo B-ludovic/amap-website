@@ -17,7 +17,7 @@ async function main() {
   if (!pickupExists) {
     await prisma.pickupLocation.create({
       data: {
-        name: 'Paroisse Saint François de Sales',
+        name: 'Paroisse Saint-François-de-Sales',
         address: '340 Avenue du Général De Gaulle',
         city: 'Clamart',
         postalCode: '92140',

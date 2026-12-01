@@ -437,8 +437,8 @@ function SubscriptionRequestPage() {
             <h2 className="eyebrow">La distribution</h2>
             <p className="subrequest-info-text">Chaque mercredi, de 18h15 à 19h15.</p>
             <p className="subrequest-info-text">
-              Vous composez vous-même votre panier parmi les légumes disponibles selon
-              votre formule, à la Paroisse Saint-François de Sales, à Clamart.
+              À la Paroisse Saint-François-de-Sales, à Clamart. Les légumes sont remis en
+              main propre, et c&apos;est la récolte qui décide du contenu de chaque panier.
             </p>
           </div>
 

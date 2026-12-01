@@ -32,7 +32,7 @@ describe('données structurées — ancrage géographique', () => {
 
   it('nomme le lieu de distribution et le relie à l\'association', () => {
     expect(pickupPlaceJsonLd['@type']).toBe('Place');
-    expect(pickupPlaceJsonLd.name).toContain('Saint-François de Sales');
+    expect(pickupPlaceJsonLd.name).toContain('Saint-François-de-Sales');
     expect(organizationJsonLd.location['@id']).toBe(pickupPlaceJsonLd['@id']);
   });
 

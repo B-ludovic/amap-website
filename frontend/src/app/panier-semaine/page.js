@@ -219,7 +219,7 @@ export default function WeeklyBasketPublicPage() {
                 <div className="basket-meta-row">
                   <span className="basket-meta-label">Retrait</span>
                   <span className="basket-meta-value">
-                    Paroisse Saint-François de Sales<br />
+                    Paroisse Saint-François-de-Sales<br />
                     <span className="basket-meta-sub">340 avenue du Général de Gaulle, 92140 Clamart</span>
                   </span>
                 </div>

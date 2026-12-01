@@ -183,7 +183,7 @@ export default function SubscriptionsPage() {
                 panier non retiré est redistribué le soir même.
               </p>
               <p className="subs-address">
-                Paroisse Saint-François de Sales<br />
+                Paroisse Saint-François-de-Sales<br />
                 340 avenue du Général de Gaulle<br />
                 92140 Clamart
               </p>
