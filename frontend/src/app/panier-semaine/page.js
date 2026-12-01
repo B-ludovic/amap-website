@@ -75,6 +75,7 @@ function groupByProducer(items) {
 
 export default function WeeklyBasketPublicPage() {
   const [basket, setBasket] = useState(null);
+  const [hasSubscription, setHasSubscription] = useState(false);
   const [loading, setLoading] = useState(true);
   const [recipes, setRecipes] = useState([]);
   const [loadingRecipes, setLoadingRecipes] = useState(false);
@@ -97,6 +98,7 @@ export default function WeeklyBasketPublicPage() {
       const response = await api.weeklyBaskets.getCurrent(
         subscription?.basketSize ? { basketSize: subscription.basketSize } : {}
       );
+      setHasSubscription(Boolean(subscription));
       setBasket(response.data);
     } catch (error) {
       showError('Erreur', 'Erreur lors du chargement du panier');
@@ -280,18 +282,20 @@ export default function WeeklyBasketPublicPage() {
               </div>
             </div>
 
-            <aside className="basket-aside">
-              <div className="forest-card">
-                <div className="eyebrow">Pas encore adhérent</div>
-                <p className="forest-card-text">
-                  Ce panier part chaque mercredi aux foyers adhérents. Il reste des places
-                  pour la saison prochaine.
-                </p>
-                <Link href="/nos-abonnements" className="basket-join-link">
-                  Voir les abonnements
-                </Link>
-              </div>
-            </aside>
+            {!hasSubscription && (
+              <aside className="basket-aside">
+                <div className="forest-card">
+                  <div className="eyebrow">Pas encore adhérent</div>
+                  <p className="forest-card-text">
+                    Ce panier part chaque mercredi aux foyers adhérents. Il reste des places
+                    pour la saison prochaine.
+                  </p>
+                  <Link href="/nos-abonnements" className="basket-join-link">
+                    Voir les abonnements
+                  </Link>
+                </div>
+              </aside>
+            )}
           </section>
         </>
       ) : (
