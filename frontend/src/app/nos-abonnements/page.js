@@ -51,9 +51,8 @@ export default function SubscriptionsPage() {
           <div className="eyebrow eyebrow-on-forest">AMAP solidaire</div>
           <p className="subs-solidarity-text">
             En partenariat avec le Secours Catholique, une partie de la distribution est
-            réservée pour celles et ceux qui en ont besoin. Les adhérents règlent une
-            participation allégée du prix, le reste est pris en charge par le Secours
-            Catholique.
+            réservée à celles et ceux qui en ont besoin. Ces adhérents règlent une part
+            allégée du prix ; le reste est pris en charge par le Secours Catholique.
           </p>
           <Link href="/contact" className="btn btn-ghost-forest subs-solidarity-cta">
             Nous en parler
@@ -103,7 +102,7 @@ export default function SubscriptionsPage() {
         <div className="subs-plans-head subs-step-two">
           <div>
             <div className="eyebrow">Étape 2 · la durée d&apos;engagement</div>
-            <h2 className="section-display">Choisissez votre formule</h2>
+            <h2 className="section-display">Choisissez votre formule.</h2>
           </div>
         </div>
 

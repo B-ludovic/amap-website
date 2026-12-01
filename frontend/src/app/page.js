@@ -181,8 +181,8 @@ export default async function HomePage() {
               </div>
               <h3 className="step-title">Je retire mon panier</h3>
               <p className="step-text">
-                Chaque mercredi de 18h15 à 19h15 avec les produits de la récolte. C&apos;est
-                elle qui définit le contenu de chaque panier.
+                Chaque mercredi de 18h15 à 19h15, garni des produits de la récolte :
+                c&apos;est elle qui décide du contenu de chaque panier.
               </p>
             </li>
           </ol>
@@ -195,13 +195,12 @@ export default async function HomePage() {
           <div>
             <div className="eyebrow eyebrow-on-forest">Notre particularité</div>
             <h2 className="section-display meeting-title">
-              Une AMAP solidaire, pour celles et ceux qui en ont besoin
+              Une AMAP solidaire, pour celles et ceux qui en ont besoin.
             </h2>
             <p className="meeting-value">
               En partenariat avec le Secours Catholique, une partie de la distribution est
-              réservée pour celles et ceux qui en ont besoin. Les adhérents règlent une
-              participation allégée du prix, le reste est pris en charge par le Secours
-              Catholique.
+              réservée à celles et ceux qui en ont besoin. Ces adhérents règlent une part
+              allégée du prix ; le reste est pris en charge par le Secours Catholique.
             </p>
           </div>
         </div>
@@ -309,7 +308,7 @@ export default async function HomePage() {
               <p className="join-text">
                 Venez nous rencontrer un mercredi à l&apos;AMAP ou remplissez la demande
                 d&apos;adhésion en ligne. Nous vous recontactons pour tout vous expliquer sur
-                les abonnements, le contrat. Aucune somme n&apos;est engagée avant cet échange.
+                les abonnements et le contrat. Aucune somme n&apos;est engagée avant cet échange.
               </p>
             </div>
             <div className="hero-actions">
