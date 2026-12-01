@@ -265,11 +265,6 @@
       font-size: 9pt;
     }
 
-    .form-line-empty {
-      color: #999;
-      font-style: italic;
-    }
-
     /* === NOUVEAU CSS POUR LE BLOC RGPD === */
     .rgpd-footer {
       margin-top: 1.5cm;
@@ -310,7 +305,7 @@
   <div class="amap-info">
     <div class="amap-name">LES TROIS PARCELLES</div>
     <div>14, rue du Château 45300 Yèvre-la-Ville</div>
-    <div>Representée par Simon RONCERAY</div>
+    <div>Représenté par Simon RONCERAY</div>
     <div>tel: 06 30 41 28 67</div>
     <div>Email: lestroisparcelles@gmail.com</div>
   </div>
@@ -346,19 +341,19 @@
 
     <div class="form-field">
       <span class="form-label">Nom et Prénom</span>
-      <span class="form-line form-line-empty">Non renseigné</span>
+      <span class="form-line"></span>
     </div>
 
     <div class="form-field">
       <span class="form-label">Adresse</span>
-      <span class="form-line form-line-empty">Non renseignée</span>
+      <span class="form-line"></span>
     </div>
 
     <div class="form-field">
       <span class="form-label">Mail</span>
-      <span class="form-line form-line-empty" style="flex: 0.6;">Non renseigné</span>
+      <span class="form-line" style="flex: 0.6;"></span>
       <span class="form-label" style="margin-left: 0.5cm;">Téléphone</span>
-      <span class="form-line form-line-empty" style="flex: 0.4;">Non renseigné</span>
+      <span class="form-line" style="flex: 0.4;"></span>
     </div>
   </div>
 
@@ -393,7 +388,7 @@
   <ul>
     <li>Effectuer <strong>{{permanences}}</strong> permanences les jours de la livraison pendant la saison</li>
     <li>Participer à l'Assemblée Générale ou donner son pouvoir</li>
-    <li>Venir chercher chaque semaine sa part de récolte sur le lieu de partage choisi, selon le créneau horaire en
+    <li>Venir chercher chaque mercredi sa part de récolte sur le lieu de partage choisi, selon le créneau horaire en
       vigueur</li>
     <li>Gérer le partage éventuel de son panier (absences, vacances, retard)</li>
   </ul>
@@ -420,7 +415,7 @@
   </p>
 
   <p class="modalites-text">
-    <strong>La saison AMAP du {{startDate}} au {{endDate}} comporte {{numberOfWeeks}} paniers livrés.</strong>
+    <strong>La saison amapienne du {{startDate}} au {{endDate}} comporte {{numberOfWeeks}} paniers livrés.</strong>
   </p>
 
   {{#if hasNonDeliveryDates}}

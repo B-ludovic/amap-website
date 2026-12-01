@@ -224,11 +224,11 @@ class ContractService {
     // Nombre de permanences (exemple: 2 permanences par défaut, à adapter selon vos règles)
     const permanences = subscription.type === 'ANNUAL' ? '2 à 3' : '1';
 
-    // Adresse de l'utilisateur
-    const address = user.address || 'Non renseignée';
+    // Champ manquant : ligne laissée vide pour rester remplissable à la main sur le papier
+    const address = user.address || '';
 
     // Extraire la ville depuis l'adresse (format attendu : "... XXXXX Ville")
-    let contractCity = 'Non renseignée';
+    let contractCity = '';
     if (user.address) {
       const cityMatch = user.address.match(/\d{5}\s+(.+)$/);
       if (cityMatch) {
@@ -241,7 +241,7 @@ class ContractService {
       firstName: user.firstName,
       lastName: user.lastName,
       email: user.email,
-      phone: user.phone || 'Non renseigné',
+      phone: user.phone || '',
       address: address,
 
       // Informations abonnement
