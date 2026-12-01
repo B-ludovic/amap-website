@@ -137,7 +137,7 @@ function LoginPage() {
             <div className="login-visual-row">
               <dt className="login-visual-label">Lieu</dt>
               <dd className="login-visual-value">
-                Paroisse Saint François de Sales, Clamart
+                Paroisse Saint-François de Sales, Clamart
               </dd>
             </div>
             <div className="login-visual-row">

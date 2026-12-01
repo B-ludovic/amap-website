@@ -285,7 +285,7 @@ export default function ContactPage() {
               <div className="side-block">
                 <div className="side-block-label">Sur place</div>
                 <p className="contact-address">
-                  Paroisse Saint François de Sales<br />
+                  Paroisse Saint-François de Sales<br />
                   340 avenue du Général de Gaulle<br />
                   92140 Clamart
                 </p>

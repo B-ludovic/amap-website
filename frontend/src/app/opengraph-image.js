@@ -14,9 +14,9 @@ const asset = name => readFile(path.join(process.cwd(), 'public', name));
 const dataUri = (buffer, mime) => `data:${mime};base64,${buffer.toString('base64')}`;
 
 const STATS = [
-  { value: '0', label: 'intermédiaire entre la ferme et le panier' },
-  { value: '49', label: 'semaines de distribution par an' },
-  { value: '−80 %', label: 'tarif solidaire avec le Secours Catholique' },
+  { value: '0', label: 'intermédiaire de la ferme au panier' },
+  { value: 'Producteurs', label: 'bio' },
+  { value: 'Solidaire', label: 'en partenariat avec le Secours Catholique' },
 ];
 
 export default async function OpengraphImage() {
@@ -123,7 +123,7 @@ export default async function OpengraphImage() {
                   borderLeft: index === 0 ? 'none' : '1px solid #E7DFD3',
                 }}
               >
-                <span style={{ fontFamily: 'GeistMono', fontSize: 30, color: '#8F5F37' }}>
+                <span style={{ fontFamily: 'GeistMono', fontSize: 27, color: '#8F5F37' }}>
                   {stat.value}
                 </span>
                 <span

@@ -55,7 +55,7 @@ export const pickupPlaceJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Place',
   '@id': `${SITE_URL}/#point-de-retrait`,
-  name: 'Point de retrait AMAP — Paroisse Saint François de Sales',
+  name: 'Point de retrait AMAP — Paroisse Saint-François de Sales',
   description: "Lieu de distribution hebdomadaire des paniers de l'AMAP Aux P'tits Pois, chaque mercredi de 18h15 à 19h15.",
   address: PICKUP_ADDRESS,
   geo: PICKUP_GEO,

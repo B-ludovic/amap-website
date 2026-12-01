@@ -438,7 +438,7 @@ function SubscriptionRequestPage() {
             <p className="subrequest-info-text">Chaque mercredi, de 18h15 à 19h15.</p>
             <p className="subrequest-info-text">
               Vous composez vous-même votre panier parmi les légumes disponibles selon
-              votre formule, à la Paroisse Saint François de Sales, à Clamart.
+              votre formule, à la Paroisse Saint-François de Sales, à Clamart.
             </p>
           </div>
 
