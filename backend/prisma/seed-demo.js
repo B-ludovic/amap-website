@@ -44,18 +44,32 @@ const CATALOG_PRODUCER = {
   isExample: false,
 };
 
+/* Chaque produit est rangé sous sa saison principale, légumes de base en tête.
+   L'ordre compte : le panier de démonstration prend les huit premiers produits
+   de la saison en cours, dans l'ordre du tableau. */
 const PRODUCTS = [
   // ---------- Printemps ----------
-  { name: 'Roquette', category: 'VEGETABLES', seasons: ['SPRING'] },
-  { name: 'Oseille', category: 'VEGETABLES', seasons: ['SPRING'] },
-  { name: 'Cerfeuil', category: 'VEGETABLES', seasons: ['SPRING'] },
-  { name: 'Ciboule', category: 'VEGETABLES', seasons: ['SPRING'] },
+  { name: 'Radis rose', category: 'VEGETABLES', seasons: ['SPRING', 'AUTUMN'] },
+  { name: 'Épinard', category: 'VEGETABLES', seasons: ['SPRING', 'AUTUMN'] },
+  { name: 'Laitue', category: 'VEGETABLES', seasons: ['SPRING', 'SUMMER', 'AUTUMN'] },
+  { name: 'Oignon blanc', category: 'VEGETABLES', seasons: ['SPRING', 'SUMMER'] },
   {
-    name: 'Cresson de fontaine',
+    name: 'Asperge',
     category: 'VEGETABLES',
     seasons: ['SPRING'],
-    description: "La grande spécialité de l'Essonne, cultivée en fosse dans l'eau de source autour de Méréville.",
+    description: "La variété d'Argenteuil, blanche à pointe teintée, fait la réputation du Val-d'Oise depuis le XIXᵉ siècle.",
   },
+  { name: 'Fève', category: 'VEGETABLES', seasons: ['SPRING', 'SUMMER'] },
+  {
+    name: 'Petit pois',
+    category: 'VEGETABLES',
+    seasons: ['SPRING', 'SUMMER'],
+    description: "Clamart en fut l'un des grands terroirs, avant que la ville ne s'étende sur les champs dans les années 1960.",
+  },
+  { name: 'Roquette', category: 'VEGETABLES', seasons: ['SPRING', 'AUTUMN'] },
+  { name: 'Oseille', category: 'VEGETABLES', seasons: ['SPRING', 'SUMMER', 'AUTUMN'] },
+  { name: 'Cerfeuil', category: 'VEGETABLES', seasons: ['SPRING', 'AUTUMN'] },
+  { name: 'Ciboule', category: 'VEGETABLES', seasons: ['SPRING', 'SUMMER', 'AUTUMN'] },
   {
     name: 'Pissenlit blanc',
     category: 'VEGETABLES',
@@ -68,19 +82,46 @@ const PRODUCTS = [
     seasons: ['SPRING'],
     description: 'Récolté en vert, avant que la tête ne se divise en gousses sèches.',
   },
-  { name: 'Échalote nouvelle', category: 'VEGETABLES', seasons: ['SPRING'] },
+  { name: 'Rhubarbe', category: 'FRUITS', seasons: ['SPRING', 'SUMMER'] },
+  { name: 'Fraise', category: 'FRUITS', seasons: ['SPRING', 'SUMMER'] },
 
   // ---------- Été ----------
+  { name: 'Tomate', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN'] },
+  { name: 'Courgette', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN'] },
+  { name: 'Haricot vert', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN'] },
+  { name: 'Concombre', category: 'VEGETABLES', seasons: ['SUMMER'] },
+  { name: 'Aubergine', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN'] },
+  { name: 'Carotte', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN', 'WINTER'] },
+  { name: 'Pomme de terre', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN', 'WINTER'] },
+  { name: 'Oignon jaune', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN', 'WINTER'] },
+  { name: 'Ail', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN', 'WINTER'] },
+  { name: 'Betterave', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN', 'WINTER'] },
+  { name: 'Chou-fleur', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN'] },
+  { name: 'Brocoli', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN'] },
+  { name: 'Blette', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN'] },
+  { name: 'Fenouil', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN'] },
+  { name: 'Céleri branche', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN'] },
+  { name: 'Échalote nouvelle', category: 'VEGETABLES', seasons: ['SUMMER'] },
   { name: 'Pourpier', category: 'VEGETABLES', seasons: ['SUMMER'] },
-  { name: 'Poivron corne de bœuf', category: 'VEGETABLES', seasons: ['SUMMER'] },
+  { name: 'Poivron corne de bœuf', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN'] },
   {
     name: 'Tétragone',
     category: 'VEGETABLES',
     seasons: ['SUMMER'],
     description: "L'épinard d'été : il tient la chaleur là où l'épinard commun monte en graine.",
   },
-  { name: 'Haricot plat', category: 'VEGETABLES', seasons: ['SUMMER'] },
-  { name: 'Haricot beurre', category: 'VEGETABLES', seasons: ['SUMMER'] },
+  { name: 'Haricot plat', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN'] },
+  { name: 'Haricot beurre', category: 'VEGETABLES', seasons: ['SUMMER', 'AUTUMN'] },
+  {
+    name: 'Cerise',
+    category: 'FRUITS',
+    seasons: ['SUMMER'],
+    description: 'La vallée de Montmorency en tirait sa réputation dès le XVIIᵉ siècle.',
+  },
+  { name: 'Framboise', category: 'FRUITS', seasons: ['SUMMER', 'AUTUMN'] },
+  { name: 'Groseille', category: 'FRUITS', seasons: ['SUMMER'] },
+  { name: 'Cassis', category: 'FRUITS', seasons: ['SUMMER'] },
+  { name: 'Prune', category: 'FRUITS', seasons: ['SUMMER', 'AUTUMN'] },
   { name: 'Groseille à maquereau', category: 'FRUITS', seasons: ['SUMMER'] },
   {
     name: 'Figue',
@@ -96,17 +137,35 @@ const PRODUCTS = [
   },
 
   // ---------- Automne ----------
-  { name: 'Cerfeuil tubéreux', category: 'VEGETABLES', seasons: ['AUTUMN'] },
-  { name: 'Héliantis', category: 'VEGETABLES', seasons: ['AUTUMN'] },
-  { name: 'Chou-rave', category: 'VEGETABLES', seasons: ['AUTUMN'] },
-  { name: 'Rutabaga', category: 'VEGETABLES', seasons: ['AUTUMN'] },
-  { name: 'Scorsonère', category: 'VEGETABLES', seasons: ['AUTUMN'] },
+  { name: 'Poireau', category: 'VEGETABLES', seasons: ['SPRING', 'AUTUMN', 'WINTER'] },
+  { name: 'Potimarron', category: 'VEGETABLES', seasons: ['AUTUMN', 'WINTER'] },
+  { name: 'Courge butternut', category: 'VEGETABLES', seasons: ['AUTUMN', 'WINTER'] },
+  { name: 'Céleri-rave', category: 'VEGETABLES', seasons: ['AUTUMN', 'WINTER'] },
+  { name: 'Chou de Milan', category: 'VEGETABLES', seasons: ['AUTUMN', 'WINTER'] },
+  { name: 'Chou rouge', category: 'VEGETABLES', seasons: ['AUTUMN', 'WINTER'] },
+  { name: 'Chou de Bruxelles', category: 'VEGETABLES', seasons: ['AUTUMN', 'WINTER'] },
+  { name: 'Chou kale', category: 'VEGETABLES', seasons: ['AUTUMN', 'WINTER'] },
+  { name: 'Navet', category: 'VEGETABLES', seasons: ['SPRING', 'AUTUMN', 'WINTER'] },
+  { name: 'Radis noir', category: 'VEGETABLES', seasons: ['AUTUMN', 'WINTER'] },
+  { name: 'Topinambour', category: 'VEGETABLES', seasons: ['AUTUMN', 'WINTER'] },
+  { name: 'Mâche', category: 'VEGETABLES', seasons: ['SPRING', 'AUTUMN', 'WINTER'] },
+  {
+    name: 'Cresson de fontaine',
+    category: 'VEGETABLES',
+    seasons: ['SPRING', 'AUTUMN', 'WINTER'],
+    description: "La grande spécialité de l'Essonne, cultivée en fosse dans l'eau de source autour de Méréville.",
+  },
+  { name: 'Cerfeuil tubéreux', category: 'VEGETABLES', seasons: ['AUTUMN', 'WINTER'] },
+  { name: 'Héliantis', category: 'VEGETABLES', seasons: ['AUTUMN', 'WINTER'] },
+  { name: 'Chou-rave', category: 'VEGETABLES', seasons: ['SPRING', 'SUMMER', 'AUTUMN'] },
+  { name: 'Rutabaga', category: 'VEGETABLES', seasons: ['AUTUMN', 'WINTER'] },
+  { name: 'Scorsonère', category: 'VEGETABLES', seasons: ['AUTUMN', 'WINTER'] },
   { name: 'Chicorée frisée', category: 'VEGETABLES', seasons: ['AUTUMN'] },
   { name: 'Scarole', category: 'VEGETABLES', seasons: ['AUTUMN'] },
   {
     name: 'Trévise',
     category: 'VEGETABLES',
-    seasons: ['AUTUMN'],
+    seasons: ['AUTUMN', 'WINTER'],
     description: 'La chicorée rouge, amère et ferme, qui supporte la poêle autant que la salade.',
   },
   {
@@ -121,15 +180,18 @@ const PRODUCTS = [
     seasons: ['AUTUMN'],
     description: 'Cueillie encore humide, à consommer dans la quinzaine.',
   },
+  { name: 'Pomme', category: 'FRUITS', seasons: ['SPRING', 'AUTUMN', 'WINTER'] },
+  { name: 'Poire', category: 'FRUITS', seasons: ['SUMMER', 'AUTUMN', 'WINTER'] },
+  { name: 'Noix', category: 'FRUITS', seasons: ['AUTUMN', 'WINTER'] },
 
   // ---------- Hiver ----------
   {
     name: 'Crosne',
     category: 'VEGETABLES',
-    seasons: ['WINTER'],
+    seasons: ['AUTUMN', 'WINTER'],
     description: "Le tubercule qui doit son nom à Crosne, en Essonne, d'où il fut diffusé en 1882.",
   },
-  { name: 'Panais rond', category: 'VEGETABLES', seasons: ['WINTER'] },
+  { name: 'Panais rond', category: 'VEGETABLES', seasons: ['AUTUMN', 'WINTER'] },
   {
     name: 'Chou cabus de garde',
     category: 'VEGETABLES',
@@ -145,11 +207,13 @@ const PRODUCTS = [
   {
     name: "Pourpier d'hiver",
     category: 'VEGETABLES',
-    seasons: ['WINTER'],
+    seasons: ['SPRING', 'WINTER'],
     description: 'Aussi appelé claytone de Cuba : une salade charnue qui ne craint pas le gel.',
   },
 
   // ---------- Aromatiques de pleine terre ----------
+  { name: 'Persil', category: 'VEGETABLES', seasons: ['SPRING', 'SUMMER', 'AUTUMN'] },
+  { name: 'Basilic', category: 'VEGETABLES', seasons: ['SUMMER'] },
   { name: 'Menthe poivrée', category: 'VEGETABLES', seasons: ['SPRING', 'SUMMER', 'AUTUMN'] },
   { name: 'Estragon', category: 'VEGETABLES', seasons: ['SPRING', 'SUMMER'] },
   { name: 'Mélisse', category: 'VEGETABLES', seasons: ['SPRING', 'SUMMER', 'AUTUMN'] },
@@ -164,6 +228,12 @@ const PRODUCTS = [
   { name: 'Laurier-sauce', category: 'VEGETABLES', seasons: TOUTE_ANNEE },
 
   // ---------- Sans saison ----------
+  {
+    name: 'Champignon de Paris',
+    category: 'VEGETABLES',
+    seasons: TOUTE_ANNEE,
+    description: "Cultivé dans les anciennes carrières du Val-d'Oise, où il ne reste qu'une poignée de champignonnistes.",
+  },
   { name: 'Œufs (boîte de 6)', category: 'EGGS', seasons: TOUTE_ANNEE },
   /* Ces trois-là se conservent : aucune saison, et ils complètent le panier
      quand la saison en cours n'offre pas assez de produits. */
