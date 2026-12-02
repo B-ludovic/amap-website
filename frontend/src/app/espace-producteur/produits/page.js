@@ -4,53 +4,70 @@ import { useCallback, useEffect, useState } from 'react';
 import { useModal } from '../../../contexts/ModalContext';
 import api from '../../../lib/api';
 import { dayMonthYearLong } from '../../../lib/format';
-import { CATEGORIES, SEASONS, BASKET_SIZES, labelOf } from '../../../lib/productLabels';
-import ProductForm, { nounOf } from '../../../components/producer/ProductForm';
+import { CATEGORIES, SEASONS, labelOf } from '../../../lib/productLabels';
 import { notYetOwned } from '../../../lib/catalogue';
+import { groupBySeason } from '../../../lib/productSeasons';
+import { getCurrentSeason } from '../../../constants/recipes';
+import ProductForm from '../../../components/producer/ProductForm';
 
-const listOf = (list, values) => values.map((value) => labelOf(list, value)).join(', ');
+const SEASON_TITLES = { SPRING: 'Au printemps', SUMMER: 'En été', AUTUMN: 'En automne', WINTER: 'En hiver' };
 
-function ProductCard({ product, onEdit, onRequestDeletion, onCancelDeletion, busy }) {
+const SIZES_TEXT = {
+  'LARGE,SMALL': 'Petit et grand panier',
+  SMALL: 'Petit panier seulement',
+  LARGE: 'Grand panier seulement',
+};
+
+const seasonsText = (seasons) => {
+  const text = seasons.map((season) => labelOf(SEASONS, season).toLowerCase()).join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+const factsOf = (product) => [
+  !product.isActive && 'Hors des paniers',
+  product.category && labelOf(CATEGORIES, product.category),
+  seasonsText(product.seasons),
+  SIZES_TEXT[[...product.basketSizes].sort().join(',')],
+].filter(Boolean).join(' · ');
+
+function ProductRow({ product, saving, onToggle, onEdit, onCancelDeletion }) {
   const pending = Boolean(product.deletionRequestedAt);
+  const factsId = `${product.id}-faits`;
 
   return (
-    <article className="pspace-product">
-      <div className="pspace-product-head">
-        <h2 className="pspace-product-name">{product.name}</h2>
-        {product.category && <span className="pspace-product-category">{labelOf(CATEGORIES, product.category)}</span>}
-      </div>
+    <li className={`pspace-row ${product.isActive ? '' : 'is-off'}`}>
+      <label className="pspace-row-check">
+        <input
+          type="checkbox"
+          checked={product.isActive}
+          disabled={saving || pending}
+          onChange={onToggle}
+          aria-describedby={factsId}
+        />
+        <span className="pspace-row-name">{product.name}</span>
+      </label>
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        onClick={onEdit}
+        disabled={saving}
+        aria-label={`Modifier ${product.name}`}
+      >
+        Modifier
+      </button>
+      <p id={factsId} className="pspace-row-facts">{factsOf(product)}</p>
 
-      <dl className="pspace-product-facts">
-        <div><dt>Saisons</dt><dd>{listOf(SEASONS, product.seasons)}</dd></div>
-        <div><dt>Paniers</dt><dd>{listOf(BASKET_SIZES, product.basketSizes)}</dd></div>
-      </dl>
-
-      {pending ? (
-        <p className="pspace-product-status is-pending">
-          Suppression demandée le {dayMonthYearLong(product.deletionRequestedAt)}. En attendant l&apos;AMAP,
-          ce produit n&apos;entre plus dans les paniers.
-        </p>
-      ) : !product.isActive && (
-        <p className="pspace-product-status">
-          Vous ne produisez plus {nounOf(product.category)}. Le produit n&apos;entre plus dans les paniers.
-        </p>
-      )}
-
-      <div className="pspace-actions">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onEdit} disabled={busy}>
-          Modifier
-        </button>
-        {pending ? (
-          <button type="button" className="btn btn-outline btn-sm" onClick={onCancelDeletion} disabled={busy}>
+      {pending && (
+        <div className="pspace-row-pending">
+          <p className="pspace-product-status is-pending">
+            Suppression demandée le {dayMonthYearLong(product.deletionRequestedAt)}, en attente de l&apos;AMAP.
+          </p>
+          <button type="button" className="btn btn-outline btn-sm" onClick={onCancelDeletion} disabled={saving}>
             Annuler la demande
           </button>
-        ) : (
-          <button type="button" className="btn btn-outline btn-sm" onClick={onRequestDeletion} disabled={busy}>
-            Demander la suppression
-          </button>
-        )}
-      </div>
-    </article>
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -61,7 +78,8 @@ export default function ProducerProductsPage() {
   const [catalogue, setCatalogue] = useState([]);
   const [loadError, setLoadError] = useState('');
   const [editing, setEditing] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [savingId, setSavingId] = useState(null);
+  const [announce, setAnnounce] = useState('');
 
   const load = useCallback(() => api.producerSpace.getProducts()
     .then((response) => {
@@ -81,6 +99,8 @@ export default function ProducerProductsPage() {
       .catch(() => {});
   }, []);
 
+  const replace = (product) => setProducts((prev) => prev.map((p) => (p.id === product.id ? product : p)));
+
   const save = async (action) => {
     try {
       const response = await action();
@@ -92,16 +112,34 @@ export default function ProducerProductsPage() {
     }
   };
 
-  const run = async (action) => {
-    setBusy(true);
+  const run = async (product, action) => {
+    setSavingId(product.id);
     try {
       const response = await action();
       showSuccess('Produit', response.message);
+      setEditing(null);
       await load();
     } catch (error) {
       showError('Erreur', error.message);
     } finally {
-      setBusy(false);
+      setSavingId(null);
+    }
+  };
+
+  // La case s'enregistre d'elle-même ; un refus du serveur la remet en place.
+  const toggle = async (product) => {
+    const isActive = !product.isActive;
+    setSavingId(product.id);
+    replace({ ...product, isActive });
+    try {
+      const response = await api.producerSpace.updateProduct(product.id, { isActive });
+      replace(response.data.product);
+      setAnnounce(isActive ? `${product.name} revient dans les paniers.` : `${product.name} sort des paniers.`);
+    } catch (error) {
+      replace(product);
+      showError('Erreur', error.message);
+    } finally {
+      setSavingId(null);
     }
   };
 
@@ -109,9 +147,34 @@ export default function ProducerProductsPage() {
     showConfirm(
       'Demander la suppression',
       `La suppression de « ${product.name} » est faite par l'AMAP. En attendant, ce produit n'entre plus dans les paniers.`,
-      () => run(() => api.producerSpace.requestProductDeletion(product.id))
+      () => run(product, () => api.producerSpace.requestProductDeletion(product.id))
     );
   };
+
+  const renderProduct = (product) => (editing === product.id ? (
+    <li key={product.id} className="pspace-product is-editing" aria-label={`Modifier ${product.name}`}>
+      <ProductForm
+        product={product}
+        submitLabel="Enregistrer"
+        onCancel={() => setEditing(null)}
+        onSubmit={(data) => save(() => api.producerSpace.updateProduct(product.id, data))}
+      />
+      {!product.deletionRequestedAt && (
+        <button type="button" className="btn btn-outline btn-sm pspace-row-delete" onClick={() => requestDeletion(product)}>
+          Demander la suppression de ce produit
+        </button>
+      )}
+    </li>
+  ) : (
+    <ProductRow
+      key={product.id}
+      product={product}
+      saving={savingId === product.id}
+      onToggle={() => toggle(product)}
+      onEdit={() => setEditing(product.id)}
+      onCancelDeletion={() => run(product, () => api.producerSpace.cancelProductDeletion(product.id))}
+    />
+  ));
 
   if (loadError) {
     return (
@@ -122,13 +185,17 @@ export default function ProducerProductsPage() {
     );
   }
 
+  const currentSeason = getCurrentSeason().toUpperCase();
+  const [current, ...later] = products ? groupBySeason(products, currentSeason) : [];
+  const activeNow = current?.products.filter((product) => product.isActive).length ?? 0;
+
   return (
     <>
       <header className="pspace-head">
         <div className="eyebrow">Espace producteur</div>
         <h1 className="pspace-title">Mes produits</h1>
         <p className="pspace-lede">
-          Le panier de la semaine est tiré au hasard parmi vos produits actifs de la saison.
+          Cochez ce que vous produisez. Le panier de la semaine est tiré au hasard parmi les produits cochés de la saison.
         </p>
       </header>
 
@@ -147,34 +214,38 @@ export default function ProducerProductsPage() {
         </button>
       )}
 
+      <p className="sr-only" role="status" aria-live="polite">{announce}</p>
+
       {products === null ? (
         <p className="pspace-loading">Chargement…</p>
       ) : products.length === 0 ? (
         <p className="pspace-lede">Aucun produit pour l&apos;instant.</p>
       ) : (
-        <div className="pspace-product-list">
-          {products.map((product) => (
-            editing === product.id ? (
-              <section key={product.id} className="pspace-product is-editing" aria-label={`Modifier ${product.name}`}>
-                <ProductForm
-                  product={product}
-                  submitLabel="Enregistrer"
-                  onCancel={() => setEditing(null)}
-                  onSubmit={(data) => save(() => api.producerSpace.updateProduct(product.id, data))}
-                />
-              </section>
+        <>
+          <section className="pspace-season is-current" aria-labelledby="saison-en-cours">
+            <h2 id="saison-en-cours" className="pspace-season-title">
+              En ce moment : {labelOf(SEASONS, currentSeason).toLowerCase()}
+              <span className="pspace-season-count">
+                {current.products.length > 0 && `${activeNow} sur ${current.products.length} dans les paniers`}
+              </span>
+            </h2>
+            {current.products.length > 0 ? (
+              <ul className="pspace-rows">{current.products.map(renderProduct)}</ul>
             ) : (
-              <ProductCard
-                key={product.id}
-                product={product}
-                busy={busy}
-                onEdit={() => setEditing(product.id)}
-                onRequestDeletion={() => requestDeletion(product)}
-                onCancelDeletion={() => run(() => api.producerSpace.cancelProductDeletion(product.id))}
-              />
-            )
+              <p className="pspace-lede">Aucun de vos produits n&apos;est de saison en ce moment.</p>
+            )}
+          </section>
+
+          {later.filter((group) => group.products.length > 0).map((group) => (
+            <details key={group.season ?? 'sans-saison'} className="pspace-season">
+              <summary className="pspace-season-title">
+                {group.season ? SEASON_TITLES[group.season] : 'Sans saison'}
+                <span className="pspace-season-count">{group.products.length}</span>
+              </summary>
+              <ul className="pspace-rows">{group.products.map(renderProduct)}</ul>
+            </details>
           ))}
-        </div>
+        </>
       )}
     </>
   );

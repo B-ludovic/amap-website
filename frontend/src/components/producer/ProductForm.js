@@ -4,11 +4,7 @@ import { useState } from 'react';
 import { CATEGORIES, SEASONS, BASKET_SIZES } from '../../lib/productLabels';
 import { findInCatalogue } from '../../lib/catalogue';
 
-// « Je ne produis plus ce légume » : le mot suit la catégorie choisie.
-export const NOUN = { VEGETABLES: 'ce légume', FRUITS: 'ce fruit', EGGS: 'ces œufs' };
-export const nounOf = (category) => NOUN[category] ?? 'ce produit';
-
-const EMPTY = { name: '', category: '', description: '', seasons: [], basketSizes: ['SMALL', 'LARGE'], isActive: true };
+const EMPTY = { name: '', category: '', description: '', seasons: [], basketSizes: ['SMALL', 'LARGE'] };
 
 const formOf = (product) => (product ? {
   name: product.name,
@@ -16,7 +12,6 @@ const formOf = (product) => (product ? {
   description: product.description ?? '',
   seasons: product.seasons,
   basketSizes: product.basketSizes,
-  isActive: product.isActive,
 } : EMPTY);
 
 function validate(form) {
@@ -27,8 +22,7 @@ function validate(form) {
   return errors;
 }
 
-/* Création et modification. Pendant une demande de suppression, la case reste
-   cochée et figée : le serveur refuse la réactivation tant que la demande court.
+/* Création et modification ; la case « dans les paniers » vit dans la liste.
    À la création, un nom du catalogue préremplit le reste, une seule fois par culture. */
 export default function ProductForm({ product, catalogue = [], onSubmit, onCancel, submitLabel }) {
   const [form, setForm] = useState(() => formOf(product));
@@ -37,10 +31,9 @@ export default function ProductForm({ product, catalogue = [], onSubmit, onCance
   const [prefilledFrom, setPrefilledFrom] = useState(null);
 
   const idOf = (name) => `${product?.id ?? 'nouveau'}-${name}`;
-  const deletionPending = Boolean(product?.deletionRequestedAt);
 
   const setField = (name) => (event) => {
-    const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
+    const { value } = event.target;
     setForm((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: '' }));
   };
@@ -95,7 +88,6 @@ export default function ProductForm({ product, catalogue = [], onSubmit, onCance
         description: form.description.trim(),
         seasons: form.seasons,
         basketSizes: form.basketSizes,
-        isActive: form.isActive,
       });
     } finally {
       setSaving(false);
@@ -176,24 +168,6 @@ export default function ProductForm({ product, catalogue = [], onSubmit, onCance
         </div>
         {errors.basketSizes && <span id={idOf('sizes-error')} className="field-error">{errors.basketSizes}</span>}
       </fieldset>
-
-      <div className="field">
-        <label className="pspace-choice pspace-choice-wide">
-          <input
-            type="checkbox"
-            checked={!form.isActive}
-            disabled={deletionPending}
-            onChange={(event) => setForm((prev) => ({ ...prev, isActive: !event.target.checked }))}
-            aria-describedby={idOf('active-hint')}
-          />
-          <span>Je ne produis plus {nounOf(form.category)}</span>
-        </label>
-        <span id={idOf('active-hint')} className="field-hint">
-          {deletionPending
-            ? 'Suppression demandée : annulez la demande pour proposer de nouveau ce produit.'
-            : 'Coché, le produit n’entre plus dans les paniers.'}
-        </span>
-      </div>
 
       <div className="pspace-actions">
         <button type="submit" className="btn btn-primary" disabled={saving}>
