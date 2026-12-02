@@ -35,7 +35,10 @@ vi.mock('../../src/config/database.js', () => {
     },
     product: {
       findMany: async ({ where }) => base.produits
-        .filter((p) => p.producerId === where.producerId && p.deletedAt === null)
+        .filter((p) => (where.producer
+          ? ficheDe(p.producerId)?.email === where.producer.email && p.isExample === where.isExample
+          : p.producerId === where.producerId))
+        .filter((p) => p.deletedAt === null)
         .map((p) => ({ ...p })),
       findFirst: async ({ where }) => base.produits.find((p) => p.name === where.name
         && p.producerId === where.producerId
@@ -159,6 +162,7 @@ describe('Routeur de l\'espace producteur', () => {
     expect(routes.map((couche) => `${Object.keys(couche.route.methods)[0].toUpperCase()} ${couche.route.path}`)).toEqual([
       'GET /farm',
       'PUT /farm',
+      'GET /catalogue',
       'GET /products',
       'POST /products',
       'PUT /products/:id',
@@ -315,6 +319,36 @@ describe('Fiche de la ferme', () => {
 
     expect(erreur.message).toBe('connexion perdue');
     expect(journal).toEqual([echec(FERME, 'ERREUR_TECHNIQUE', 'MODIFIER_FICHE')]);
+  });
+});
+
+describe('Catalogue de l\'AMAP', () => {
+  beforeEach(() => {
+    base.fiches.push({ id: 'porteur', name: 'Producteurs partenaires', email: 'catalogue@auxptitspois.invalid', isActive: false, isExample: false });
+    base.produits.push(
+      produit({ id: 'gabarit-poireau', producerId: 'porteur', name: 'Poireau', seasons: ['AUTUMN', 'WINTER'] }),
+      produit({ id: 'gabarit-retire', producerId: 'porteur', name: 'Panais', deletedAt: new Date('2026-01-01') }),
+      produit({ id: 'gabarit-exemple', producerId: 'porteur', name: 'Courge', isExample: true }),
+    );
+  });
+
+  it('liste les seuls gabarits du porteur, retirés et exemples exclus', async () => {
+    const lecture = vi.spyOn(prisma.product, 'findMany');
+    const { corps } = await appel(espace.getCatalogue, { method: 'GET' });
+
+    expect(corps.data.products.map((p) => p.name)).toEqual(['Poireau']);
+    expect(lecture.mock.calls[0][0].select).toEqual({ name: true, category: true, description: true, seasons: true, basketSizes: true });
+  });
+
+  it('ne déplace pas le gabarit quand la ferme crée le même produit', async () => {
+    const { statut, corps } = await appel(espace.createOwnProduct, {
+      method: 'POST',
+      body: { name: 'Poireau', seasons: ['AUTUMN', 'WINTER'], basketSizes: ['SMALL', 'LARGE'] },
+    });
+
+    expect(statut).toBe(201);
+    expect(corps.data.product.id).not.toBe('gabarit-poireau');
+    expect(produitDe('gabarit-poireau').producerId).toBe('porteur');
   });
 });
 

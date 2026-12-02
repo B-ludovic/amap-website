@@ -4,6 +4,7 @@ import { producerOnly } from '../middlewares/role.middleware.js';
 import {
   getOwnFarm,
   updateOwnFarm,
+  getCatalogue,
   getOwnProducts,
   createOwnProduct,
   updateOwnProduct,
@@ -21,6 +22,8 @@ router.use(authMiddleware, producerOnly);
 
 router.get('/farm', getOwnFarm);
 router.put('/farm', updateOwnFarm);
+
+router.get('/catalogue', getCatalogue);
 
 router.get('/products', getOwnProducts);
 router.post('/products', createOwnProduct);

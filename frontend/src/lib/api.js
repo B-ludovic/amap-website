@@ -1000,6 +1000,12 @@ const api = {
       });
     },
 
+    getCatalogue: async () => {
+      return fetchAPI('/producer/catalogue', {
+        requiresAuth: true,
+      });
+    },
+
     getProducts: async () => {
       return fetchAPI('/producer/products', {
         requiresAuth: true,

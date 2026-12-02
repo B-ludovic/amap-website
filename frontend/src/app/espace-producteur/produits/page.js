@@ -6,6 +6,7 @@ import api from '../../../lib/api';
 import { dayMonthYearLong } from '../../../lib/format';
 import { CATEGORIES, SEASONS, BASKET_SIZES, labelOf } from '../../../lib/productLabels';
 import ProductForm, { nounOf } from '../../../components/producer/ProductForm';
+import { notYetOwned } from '../../../lib/catalogue';
 
 const listOf = (list, values) => values.map((value) => labelOf(list, value)).join(', ');
 
@@ -57,6 +58,7 @@ export default function ProducerProductsPage() {
   const { showConfirm, showSuccess, showError } = useModal();
 
   const [products, setProducts] = useState(null);
+  const [catalogue, setCatalogue] = useState([]);
   const [loadError, setLoadError] = useState('');
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -71,6 +73,13 @@ export default function ProducerProductsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Sans catalogue, la saisie libre suffit.
+  useEffect(() => {
+    api.producerSpace.getCatalogue()
+      .then((response) => setCatalogue(response.data.products))
+      .catch(() => {});
+  }, []);
 
   const save = async (action) => {
     try {
@@ -126,6 +135,7 @@ export default function ProducerProductsPage() {
       {editing === 'new' ? (
         <section className="pspace-product is-editing" aria-label="Nouveau produit">
           <ProductForm
+            catalogue={notYetOwned(catalogue, products ?? [])}
             submitLabel="Ajouter le produit"
             onCancel={() => setEditing(null)}
             onSubmit={(data) => save(() => api.producerSpace.createProduct(data))}

@@ -2,6 +2,7 @@ import { prisma } from '../config/database.js';
 import { asyncHandler } from '../middlewares/error.middleware.js';
 import { HttpBadRequestError, HttpConflictError, HttpNotFoundError, httpStatusCodes } from '../utils/httpErrors.js';
 import { logAudit } from '../services/audit.service.js';
+import { CATALOG_PRODUCER_EMAIL } from '../config/catalogue.js';
 import { validateAbsencePeriod, absenceSelect, describeAbsence } from '../services/producerAbsence.service.js';
 import {
   OwnFarmSchema,
@@ -191,6 +192,19 @@ export const getOwnProducts = asyncHandler(async (req, res) => {
   const products = await prisma.product.findMany({
     where: { producerId: req.producerId, deletedAt: null },
     select: produitSelect,
+    orderBy: { name: 'asc' },
+  });
+
+  res.json({ success: true, data: { products, count: products.length } });
+});
+
+const catalogueSelect = { name: true, category: true, description: true, seasons: true, basketSizes: true };
+
+// Gabarits que la ferme copie à la création : la ligne du porteur ne change jamais de ferme.
+export const getCatalogue = asyncHandler(async (req, res) => {
+  const products = await prisma.product.findMany({
+    where: { producer: { email: CATALOG_PRODUCER_EMAIL }, deletedAt: null, isExample: false },
+    select: catalogueSelect,
     orderBy: { name: 'asc' },
   });
 

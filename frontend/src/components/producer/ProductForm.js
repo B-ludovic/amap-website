@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { CATEGORIES, SEASONS, BASKET_SIZES } from '../../lib/productLabels';
+import { findInCatalogue } from '../../lib/catalogue';
 
 // « Je ne produis plus ce légume » : le mot suit la catégorie choisie.
 export const NOUN = { VEGETABLES: 'ce légume', FRUITS: 'ce fruit', EGGS: 'ces œufs' };
@@ -27,11 +28,13 @@ function validate(form) {
 }
 
 /* Création et modification. Pendant une demande de suppression, la case reste
-   cochée et figée : le serveur refuse la réactivation tant que la demande court. */
-export default function ProductForm({ product, onSubmit, onCancel, submitLabel }) {
+   cochée et figée : le serveur refuse la réactivation tant que la demande court.
+   À la création, un nom du catalogue préremplit le reste, une seule fois par culture. */
+export default function ProductForm({ product, catalogue = [], onSubmit, onCancel, submitLabel }) {
   const [form, setForm] = useState(() => formOf(product));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [prefilledFrom, setPrefilledFrom] = useState(null);
 
   const idOf = (name) => `${product?.id ?? 'nouveau'}-${name}`;
   const deletionPending = Boolean(product?.deletionRequestedAt);
@@ -41,6 +44,34 @@ export default function ProductForm({ product, onSubmit, onCancel, submitLabel }
     setForm((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: '' }));
   };
+
+  const changeName = (event) => {
+    const name = event.target.value;
+    const match = findInCatalogue(catalogue, name);
+
+    if (match && match.name !== prefilledFrom) {
+      setForm((prev) => ({
+        ...prev,
+        name: match.name,
+        category: match.category ?? '',
+        description: match.description ?? '',
+        seasons: match.seasons,
+        basketSizes: match.basketSizes,
+      }));
+      setPrefilledFrom(match.name);
+      setErrors({});
+      return;
+    }
+
+    setForm((prev) => ({ ...prev, name }));
+    if (errors.name) setErrors((prev) => ({ ...prev, name: '' }));
+  };
+
+  const fromCatalogue = prefilledFrom !== null && findInCatalogue(catalogue, form.name)?.name === prefilledFrom;
+  const nameHint = fromCatalogue
+    ? 'Repris du catalogue de l’AMAP : vérifiez les saisons et les paniers.'
+    : catalogue.length > 0 && 'Dès les premières lettres, le catalogue de l’AMAP vous propose ses cultures.';
+  const nameDescribedBy = [nameHint && idOf('name-hint'), errors.name && idOf('name-error')].filter(Boolean).join(' ');
 
   const toggle = (name, value) => () => {
     setForm((prev) => ({
@@ -83,10 +114,18 @@ export default function ProductForm({ product, onSubmit, onCancel, submitLabel }
           maxLength={200}
           className={`input ${errors.name ? 'input-error' : ''}`}
           value={form.name}
-          onChange={setField('name')}
+          onChange={changeName}
+          list={catalogue.length > 0 ? idOf('catalogue') : undefined}
+          autoComplete="off"
           aria-invalid={errors.name ? 'true' : undefined}
-          aria-describedby={errors.name ? idOf('name-error') : undefined}
+          aria-describedby={nameDescribedBy || undefined}
         />
+        {catalogue.length > 0 && (
+          <datalist id={idOf('catalogue')}>
+            {catalogue.map((item) => <option key={item.name} value={item.name} />)}
+          </datalist>
+        )}
+        {nameHint && <span id={idOf('name-hint')} className="field-hint">{nameHint}</span>}
         {errors.name && <span id={idOf('name-error')} className="field-error">{errors.name}</span>}
       </div>
 

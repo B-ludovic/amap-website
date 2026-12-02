@@ -25,6 +25,7 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
+import { CATALOG_PRODUCER_EMAIL } from '../src/config/catalogue.js';
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -35,7 +36,7 @@ const TOUTE_ANNEE = ['SPRING', 'SUMMER', 'AUTUMN', 'WINTER'];
 /* Le TLD .invalid est réservé par la RFC 2606 aux adresses qui ne doivent
    jamais exister : rien ne partira jamais vers cette boîte. */
 const CATALOG_PRODUCER = {
-  email: 'catalogue@auxptitspois.invalid',
+  email: CATALOG_PRODUCER_EMAIL,
   name: 'Producteurs partenaires',
   specialty: 'Cultures de saison en Île-de-France',
   description:
