@@ -64,6 +64,19 @@ export function getSeasonFromDate(date) {
   return 'WINTER';
 }
 
+const nameKey = (name) => name.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr');
+
+/* « Radis rose » tenu par deux fermes n'entre qu'une fois dans la semaine :
+   l'ordre mélangé tire au sort la ferme qui le fournit. */
+function onePerName(products) {
+  const byName = new Map();
+  for (const product of shuffleArray(products)) {
+    const key = nameKey(product.name);
+    if (!byName.has(key)) byName.set(key, product);
+  }
+  return [...byName.values()];
+}
+
 function createItemsByBasketSize(products) {
   const selectedProducts = new Map();
 
@@ -114,14 +127,14 @@ export async function generateWeeklyBasket({ distributionDate, season, notes = n
       producer: { isActive: true },
       ...(absentProducerIds.length > 0 && { producerId: { notIn: absentProducerIds } })
     },
-    select: { id: true, basketSizes: true }
+    select: { id: true, name: true, basketSizes: true }
   });
 
   /* Le tirage prend ce qu'il trouve : un panier de trois variétés au lieu de
      cinq reste un panier, et l'écart se voit sur l'écran d'administration. Seul
      l'étal complètement vide arrête la génération, parce qu'il n'y a alors plus
      rien à annoncer. */
-  const items = createItemsByBasketSize(products);
+  const items = createItemsByBasketSize(onePerName(products));
   if (items.length === 0) {
     const cause = absentProducerIds.length > 0
       ? ` (${absentProducerIds.length} ferme(s) absente(s) cette semaine)`

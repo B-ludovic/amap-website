@@ -31,7 +31,7 @@ vi.mock('../../src/config/database.js', () => ({
         .filter(produit => produit.isActive)
         .filter(produit => produit.seasons.includes(where.seasons.has))
         .filter(produit => !where.producerId?.notIn?.includes(produit.producerId))
-        .map(({ id, basketSizes }) => ({ id, basketSizes })),
+        .map(({ id, name, basketSizes }) => ({ id, name, basketSizes })),
     },
   },
 }));
@@ -41,7 +41,7 @@ const { generateWeeklyBasket } = await import('../../src/services/weeklyBasketGe
 const MERCREDI = new Date(Date.UTC(2026, 7, 19, 12));
 
 function produit(id, producerId) {
-  return { id, producerId, isActive: true, seasons: ['SUMMER'], basketSizes: ['SMALL', 'LARGE'] };
+  return { id, name: id, producerId, isActive: true, seasons: ['SUMMER'], basketSizes: ['SMALL', 'LARGE'] };
 }
 
 /* La requête d'absence compare des bornes de jour : on stocke les périodes
