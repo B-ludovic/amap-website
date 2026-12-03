@@ -17,6 +17,7 @@ import { computeRemainingPickups } from '../utils/subscriptionSchedule.js';
 import { findGridInForce } from '../services/pricingGrid.service.js';
 import {
   getPricingGrid,
+  installmentsFor,
   splitPayment,
   computeDueDates,
   PAYMENT_TYPES
@@ -352,7 +353,9 @@ const getSubscriptionById = asyncHandler(async (req, res) => {
         startDate: subscription.startDate,
         endDate: subscription.endDate,
         pickupsDone
-      })
+      }),
+      // Chèques que la remise écrira : découpés depuis le prix du contrat, pas depuis une grille.
+      installments: installmentsFor(subscription.price)
     }
   });
 });
