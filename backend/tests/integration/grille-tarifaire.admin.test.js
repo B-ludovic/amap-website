@@ -130,20 +130,21 @@ describe('Ajout d\'une grille', () => {
   });
 
   it('enregistre une grille à venir, à minuit heure de Paris, et la consigne', async () => {
-    const { statut } = await appel('POST', '/pricing-grids', { ...nouvelle, password: MDP_ADMIN });
+    const { statut, json } = await appel('POST', '/pricing-grids', { ...nouvelle, password: MDP_ADMIN });
 
     expect(statut).toBe(201);
+    expect(json.message).toBe('Nouveaux prix enregistrés : ils s\'appliquent aux contrats commençant à partir du 1er janvier 2091');
     const grille = await grilleDuTest();
     expect(grille).toMatchObject({ smallWeeklyPrice: 21, largeWeeklyPrice: 32 });
     const [trace] = await journal('CREATE_PRICING_GRID');
-    expect(trace).toMatchObject({ severity: 'CRITICAL', targetId: grille.id, targetLabel: '01/01/2091' });
+    expect(trace).toMatchObject({ severity: 'CRITICAL', targetId: grille.id, targetLabel: '1er janvier 2091' });
   });
 
   it('refuse une seconde grille le même jour', async () => {
     const { statut, json } = await appel('POST', '/pricing-grids', { ...nouvelle, largeWeeklyPrice: 33, password: MDP_ADMIN });
 
     expect(statut).toBe(409);
-    expect(json.error.message).toBe('Une grille prend déjà effet le 01/01/2091');
+    expect(json.error.message).toBe('Une grille prend déjà effet le 1er janvier 2091');
     expect((await grilleDuTest()).largeWeeklyPrice).toBe(32);
   });
 });
@@ -210,7 +211,9 @@ describe('Retrait d\'une grille', () => {
     const grille = await grilleDuTest();
 
     expect((await appel('DELETE', `/pricing-grids/${grille.id}`, {})).statut).toBe(403);
-    expect((await appel('DELETE', `/pricing-grids/${grille.id}`, { password: MDP_ADMIN })).statut).toBe(200);
+    const { statut, json } = await appel('DELETE', `/pricing-grids/${grille.id}`, { password: MDP_ADMIN });
+    expect(statut).toBe(200);
+    expect(json.message).toBe('La grille du 1er janvier 2091 est retirée');
 
     expect(await grilleDuTest()).toBeNull();
     const [trace] = await journal('DELETE_PRICING_GRID');

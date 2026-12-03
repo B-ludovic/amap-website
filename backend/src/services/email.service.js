@@ -8,6 +8,7 @@ import { unsubscribePageUrl, unsubscribeHeaders } from '../utils/unsubscribeToke
 import { estSupprimee } from './emailSuppression.service.js';
 import { renderEmail, emailButton, emailToText } from './emailTheme.js';
 import { safeMessage } from '../utils/safeMessage.js';
+import { parisLongDate } from '../utils/parisDate.js';
 
 /* Pool : sans lui chaque message rouvrait une connexion TCP + TLS + auth.
    Délais de garde : le défaut de nodemailer est de dix minutes sur un socket
@@ -53,30 +54,6 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
   '"': '&quot;',
   "'": '&#39;',
 }[character]));
-
-/* « 1er juillet 2026 ».
-   toLocaleDateString écrit « 1 juillet » : le détail passe inaperçu sur une
-   date quelconque, mais toutes les échéances de chèques tombent au premier du
-   mois, la faute serait donc sur chaque ligne de chaque rappel. Même règle que
-   dayMonthYearLong côté frontend, pour que l'email et l'espace adhérent
-   disent la même chose de la même façon. */
-const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-
-// Jour, mois et année lus à l'heure de Paris, pas à celle de l'hébergeur.
-const partiesParis = new Intl.DateTimeFormat('fr-FR', {
-  timeZone: 'Europe/Paris',
-  day: 'numeric',
-  month: 'numeric',
-  year: 'numeric',
-});
-
-const longDate = (value) => {
-  const parties = Object.fromEntries(
-    partiesParis.formatToParts(new Date(value)).map(({ type, value: texte }) => [type, texte])
-  );
-  const jour = Number(parties.day);
-  return `${jour === 1 ? '1er' : jour} ${MOIS[Number(parties.month) - 1]} ${parties.year}`;
-};
 
 /* Fuseau nommé plutôt qu'hérité : l'hébergeur tourne en UTC, où 23 h 30 à Paris
    est encore la veille — dans un message qui sert à reconnaître son propre
@@ -329,7 +306,7 @@ class EmailService {
               : ''}
             <div class="info-box">
               <h3>Ce que deviennent vos données</h3>
-              <p>Vos contrats, règlements, retraits de panier et demandes d'abonnement seront <strong>effacés définitivement le ${longDate(effaceLe)}</strong>.</p>
+              <p>Vos contrats, règlements, retraits de panier et demandes d'abonnement seront <strong>effacés définitivement le ${parisLongDate(effaceLe)}</strong>.</p>
               <p>Les recettes et lettres d'information que vous avez rédigées pour l'association restent en ligne : elles appartiennent à l'AMAP, et ne portent plus votre nom.</p>
             </div>
             <div class="warning">Cette suppression n'est pas ce que vous vouliez ? Écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a> avant cette date : passé ce délai, plus rien ne pourra être rétabli.</div>
@@ -721,7 +698,7 @@ class EmailService {
      qui lui dit combien il en reste après celui-là. */
   async sendChequeDepositNotice({ payment, subscription, user, rang, total }) {
     const montant = euroAmount(payment.amount);
-    const echeance = longDate(payment.dueDate);
+    const echeance = parisLongDate(payment.dueDate);
     const rangTexte = rang === total
       ? 'Dernier chèque de votre contrat'
       : `${rang}${rang === 1 ? 'er' : 'e'} chèque sur ${total}`;
@@ -779,7 +756,7 @@ class EmailService {
             <strong>${euroAmount(ligne.amount)}</strong>
           </td>
           <td style="white-space:nowrap;">
-            ${longDate(ligne.dueDate)}
+            ${parisLongDate(ligne.dueDate)}
             ${ligne.enRetard ? '<br><span class="tag-late">en retard</span>' : ''}
           </td>
           <td class="cell-muted">
@@ -1017,7 +994,7 @@ class EmailService {
         title: 'Votre pause est enregistrée',
         content: `
             <p>Bonjour ${escapeHtml(user.firstName)},</p>
-            <p>Vos paniers sont suspendus <strong>du ${longDate(startDate)} au ${longDate(endDate)}</strong>. Aucun panier ne sera préparé pendant cette période, vous n'avez rien à faire.</p>
+            <p>Vos paniers sont suspendus <strong>du ${parisLongDate(startDate)} au ${parisLongDate(endDate)}</strong>. Aucun panier ne sera préparé pendant cette période, vous n'avez rien à faire.</p>
             <p>Votre abonnement reprend ensuite tout seul, sans démarche de votre part : vous recevrez un message le jour venu.</p>
             <div class="info-box">
               <h3>Votre abonnement</h3>
@@ -1067,7 +1044,7 @@ class EmailService {
         title: 'Votre abonnement est arrivé à échéance',
         content: `
             <p>Bonjour ${escapeHtml(user.firstName)},</p>
-            <p>Votre abonnement Aux P'tits Pois s'est achevé le ${longDate(subscription.endDate)}. Il est désormais clos, et aucun panier ne vous est plus préparé.</p>
+            <p>Votre abonnement Aux P'tits Pois s'est achevé le ${parisLongDate(subscription.endDate)}. Il est désormais clos, et aucun panier ne vous est plus préparé.</p>
             <div class="info-box">
               <h3>Abonnement clos</h3>
               <p><strong>N° :</strong> ${escapeHtml(subscription.subscriptionNumber)}</p>

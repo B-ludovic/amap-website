@@ -9,12 +9,10 @@ import {
 import { logAudit } from '../services/audit.service.js';
 import { confirmPassword } from '../services/reauth.service.js';
 import { PricingGridSchema, PricingGridPricesSchema } from '../utils/validation.schemas.js';
-import { parisMidnight } from '../utils/parisDate.js';
+import { parisMidnight, parisLongDate } from '../utils/parisDate.js';
 import { getPricingGrid } from '../utils/subscriptionPricing.js';
 
-const jourParis = (date) => new Date(date).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
-
-const cibleDe = (grid) => ({ type: 'PRICING_GRID', id: grid.id, label: jourParis(grid.effectiveFrom) });
+const cibleDe = (grid) => ({ type: 'PRICING_GRID', id: grid.id, label: parisLongDate(grid.effectiveFrom) });
 
 const valider = (schema, body) => {
   const parsed = schema.safeParse(body);
@@ -68,7 +66,7 @@ export const previewPricingGrid = asyncHandler(async (req, res) => {
 export const createPricingGrid = asyncHandler(async (req, res) => {
   const { smallWeeklyPrice, largeWeeklyPrice, effectiveFrom: jour } = valider(PricingGridSchema, req.body);
   const effectiveFrom = parisMidnight(jour);
-  const cible = { type: 'PRICING_GRID', label: jourParis(effectiveFrom) };
+  const cible = { type: 'PRICING_GRID', label: parisLongDate(effectiveFrom) };
   const geste = 'CREATE_PRICING_GRID';
 
   await confirmPassword(req, req.body?.password, {

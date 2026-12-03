@@ -1,5 +1,6 @@
 import { prisma } from '../config/database.js';
 import { HttpBadRequestError } from '../utils/httpErrors.js';
+import { parisLongDate } from '../utils/parisDate.js';
 
 // Grille en vigueur à une date : début du contrat saisi par l'admin, jour de la demande sinon.
 export async function findGridInForce(at) {
@@ -11,8 +12,7 @@ export async function findGridInForce(at) {
   });
 
   if (!grid) {
-    const day = date.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
-    throw new HttpBadRequestError(`Aucune grille tarifaire n'est en vigueur au ${day}`);
+    throw new HttpBadRequestError(`Aucune grille tarifaire n'est en vigueur au ${parisLongDate(date)}`);
   }
 
   return grid;

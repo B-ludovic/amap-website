@@ -14,7 +14,7 @@ process.env.TZ = 'UTC';
 
 const { formatDateFR } = await import('../../src/services/closure.service.js');
 const emails = (await import('../../src/services/email.service.js')).default;
-const { parisYear } = await import('../../src/utils/parisDate.js');
+const { parisYear, parisLongDate } = await import('../../src/utils/parisDate.js');
 
 beforeAll(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -31,6 +31,17 @@ describe('formatDateFR', () => {
     ['une date du calendrier, minuit UTC', '2026-12-21', '21 décembre 2026'],
   ])('%s', (_cas, valeur, attendu) => {
     expect(formatDateFR(valeur)).toBe(attendu);
+  });
+});
+
+describe('parisLongDate', () => {
+  it.each([
+    ['le premier du mois s\'écrit « 1er »', '2091-01-01T12:00:00Z', '1er janvier 2091'],
+    ['22 h 30 UTC en été, déjà le 1er à Paris', '2026-07-31T22:30:00Z', '1er août 2026'],
+    ['minuit à Paris en hiver, 23 h UTC la veille', '2090-12-31T23:00:00Z', '1er janvier 2091'],
+    ['les autres jours en chiffres', '2026-12-20T23:30:00Z', '21 décembre 2026'],
+  ])('%s', (_cas, valeur, attendu) => {
+    expect(parisLongDate(valeur)).toBe(attendu);
   });
 });
 
