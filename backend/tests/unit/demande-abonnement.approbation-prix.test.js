@@ -101,9 +101,9 @@ vi.mock('../../src/config/database.js', () => ({
 
 const { approveAndCreateSubscription } = await import('../../src/controllers/subscription-requests.controller.js');
 
-const approuver = () => appeler(approveAndCreateSubscription, {
+const approuver = (corps = {}) => appeler(approveAndCreateSubscription, {
   params: { id: 'demande-0001' },
-  body: {},
+  body: corps,
   user: { id: 'admin-0001' },
 });
 
@@ -165,6 +165,33 @@ describe('Contrat créé par l\'approbation', () => {
       endDate: FIN_2027,
       deliveredWeeks: 39,
     });
+  });
+});
+
+describe('Tarif choisi à l\'approbation', () => {
+  it('reprend le tarif de la demande quand l\'administration n\'en choisit pas', async () => {
+    await approuver();
+
+    expect(base.creations[0].data.pricingType).toBe('NORMAL');
+    expect(base.approbations[0].pricingType).toBe('NORMAL');
+  });
+
+  it('crée le contrat au tarif solidaire choisi, et la demande le prend aussi', async () => {
+    const { statut } = await approuver({ pricingType: 'SOLIDARITY' });
+
+    expect(statut).toBe(201);
+    expect(base.creations[0].data.pricingType).toBe('SOLIDARITY');
+    expect(base.creations[0].grid).toBe(GRILLE_DE_L_ENVOI);
+    expect(base.approbations[0].pricingType).toBe('SOLIDARITY');
+  });
+
+  it('refuse un tarif inconnu, sans rien créer', async () => {
+    const { statut, message } = await approuver({ pricingType: 'GRATUIT' });
+
+    expect(statut).toBe(400);
+    expect(message).toBe('Type de tarification invalide');
+    expect(base.creations).toEqual([]);
+    expect(base.approbations).toEqual([]);
   });
 });
 

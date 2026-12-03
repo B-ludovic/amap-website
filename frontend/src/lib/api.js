@@ -910,10 +910,10 @@ const api = {
       });
     },
 
-    approve: async (id, adminNotes = '') => {
+    approve: async (id, adminNotes = '', pricingType) => {
       return fetchAPI(`/subscription-requests/${id}/approve`, {
         method: 'POST',
-        body: { adminNotes },
+        body: { adminNotes, pricingType },
         requiresAuth: true,
       });
     },

@@ -174,14 +174,6 @@
   color: var(--text-light);
 }
 
-/* La carte forêt suit immédiatement le récapitulatif : elle répond au prix
-   qu'on vient de lire. Le lien y reste cerclé plutôt que plein terracotta —
-   c'est une porte de sortie offerte, pas l'action principale de la page, qui
-   demeure l'envoi du formulaire. */
-.subrequest-solidarity .forest-card-link {
-  margin-top: 2px;
-}
-
 .subrequest-note {
   font-size: 13px;
   line-height: 1.55;

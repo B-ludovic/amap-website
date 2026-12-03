@@ -21,13 +21,18 @@ import { parisLongDate } from '../utils/parisDate.js';
 /* Le prix n'est pas stocké sur la demande : il découle de la formule choisie,
    des paniers et de la grille fixés à l'envoi. On le calcule à la lecture pour
    que l'administration annonce le montant exact du contrat qui sera créé, sans
-   recopier la grille côté navigateur. */
+   recopier la grille côté navigateur. `prices` donne les deux tarifs, entre
+   lesquels l'administration choisit à l'approbation. */
 const withPrice = ({ pricingGrid, ...request }) => ({
   ...request,
-  price: computeSubscriptionPrice(request, pricingGrid)
+  price: computeSubscriptionPrice(request, pricingGrid),
+  prices: Object.fromEntries(PRICING_TYPES.map((pricingType) => (
+    [pricingType, computeSubscriptionPrice({ ...request, pricingType }, pricingGrid)]
+  )))
 });
 
 const SUBSCRIPTION_TYPES = ['ANNUAL', 'DISCOVERY'];
+const PRICING_TYPES = ['NORMAL', 'SOLIDARITY'];
 
 const offerAt = async (type, sentAt) => subscriptionOffer(type, sentAt, await findUpcomingClosures(sentAt));
 
@@ -256,7 +261,12 @@ export const updateRequestStatus = asyncHandler(async (req, res) => {
 // APPROUVER ET CRÉER L'ABONNEMENT (ADMIN)
 export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { adminNotes } = req.body;
+  const { adminNotes, pricingType: chosenPricing } = req.body;
+
+  // Le tarif solidaire ne se demande pas en ligne : l'administration l'attribue ici.
+  if (chosenPricing !== undefined && !PRICING_TYPES.includes(chosenPricing)) {
+    throw new HttpBadRequestError('Type de tarification invalide');
+  }
 
   // 1. Récupérer la demande
   const request = await prisma.subscriptionRequest.findUnique({
@@ -302,14 +312,16 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
   }
 
   // 5. Créer l'abonnement — le numéro lui est attribué à l'insertion. Période,
-  // paniers et grille sont ceux que la demande a fixés à son envoi.
+  // paniers et grille sont ceux que la demande a fixés à son envoi ; le tarif,
+  // celui que l'administration choisit, et la demande le prend aussi.
+  const pricingType = chosenPricing ?? request.pricingType;
   const subscription = await createSubscriptionWithNumber({
     data: {
       userId: user.id,
       requestId: request.id,
       type: request.type,
       basketSize: request.basketSize,
-      pricingType: request.pricingType,
+      pricingType,
       status: 'PENDING', // En attente de paiement
       startDate: request.contractStart,
       endDate: request.contractEnd,
@@ -344,6 +356,7 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
         where: { id, status: { not: 'APPROVED' } },
         data: {
           status: 'APPROVED',
+          pricingType,
           adminNotes: adminNotes || '',
           processedAt: new Date(),
           processedBy: req.user.id
@@ -372,7 +385,11 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
   // contrat ne la porte pas : c'est elle qui dit combien de chèques préparer.
   await emailService.sendSubscriptionConfirmation(subscription, user, { paymentType: request.paymentType });
 
-  await logAudit(req, 'APPROVE_SUBSCRIPTION_REQUEST', 'IMPORTANT', { type: 'SUBSCRIPTION_REQUEST', id, label: user.email }, { subscriptionNumber: subscription.subscriptionNumber });
+  await logAudit(req, 'APPROVE_SUBSCRIPTION_REQUEST', 'IMPORTANT', { type: 'SUBSCRIPTION_REQUEST', id, label: user.email }, {
+    subscriptionNumber: subscription.subscriptionNumber,
+    pricingType,
+    ...(pricingType !== request.pricingType && { requestedPricingType: request.pricingType })
+  });
 
   res.status(httpStatusCodes.CREATED).json({
     success: true,

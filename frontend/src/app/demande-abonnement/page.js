@@ -454,7 +454,7 @@ function SubscriptionRequestPage() {
                       </span>
                     </div>
                     <div className="split-row subrequest-price-row">
-                      <span className="split-label">Tarif normal</span>
+                      <span className="split-label">Prix</span>
                       <span className="split-value">
                         {displayedPrice !== null ? euro(displayedPrice) : '—'}
                       </span>
