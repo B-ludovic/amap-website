@@ -35,6 +35,31 @@ const itemsInclude = {
   }
 };
 
+// Page publique : ni les compteurs d'envoi, ni les champs internes du produit.
+const publicBasketSelect = {
+  id: true,
+  weekNumber: true,
+  year: true,
+  distributionDate: true,
+  items: {
+    select: {
+      id: true,
+      customProductName: true,
+      basketSizes: true,
+      product: {
+        select: {
+          name: true,
+          category: true,
+          producer: { select: { id: true, name: true, specialty: true } }
+        }
+      }
+    },
+    orderBy: { id: 'asc' }
+  }
+};
+
+const PREVIOUS_BASKETS_SHOWN = 2;
+
 const filterItemsByBasketSize = (basket, basketSize) => {
   if (!basketSize) return basket;
   return {
@@ -140,6 +165,32 @@ const getCurrentWeeklyBasket = asyncHandler(async (req, res) => {
   }
 
   res.json({ success: true, data: filterItemsByBasketSize(basket, basketSize) });
+});
+
+// RÉCUPÉRER LES DERNIERS PANIERS DISTRIBUÉS, POUR L'EXEMPLE (PUBLIC)
+const getPreviousWeeklyBaskets = asyncHandler(async (req, res) => {
+  const { basketSize } = req.query;
+  if (basketSize && !['SMALL', 'LARGE'].includes(basketSize)) {
+    throw new HttpBadRequestError('Format de panier invalide');
+  }
+  // Même bascule que getCurrentWeeklyBasket : le panier du jour reste le courant.
+  const { start: today } = getUtcDayBounds(new Date());
+
+  const baskets = await prisma.weeklyBasket.findMany({
+    where: {
+      isPublished: true,
+      distributionDate: { lt: today }
+    },
+    select: publicBasketSelect,
+    orderBy: { distributionDate: 'desc' },
+    take: PREVIOUS_BASKETS_SHOWN
+  });
+
+  const shown = baskets
+    .map(basket => filterItemsByBasketSize(basket, basketSize))
+    .filter(basket => basket.items.length > 0);
+
+  res.json({ success: true, data: shown });
 });
 
 // CRÉER UN PANIER HEBDOMADAIRE
@@ -468,6 +519,7 @@ export {
   getAllWeeklyBaskets,
   getWeeklyBasketById,
   getCurrentWeeklyBasket,
+  getPreviousWeeklyBaskets,
   createWeeklyBasket,
   updateWeeklyBasket,
   deleteWeeklyBasket,

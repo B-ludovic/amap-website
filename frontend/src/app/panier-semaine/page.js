@@ -75,6 +75,7 @@ function groupByProducer(items) {
 
 export default function WeeklyBasketPublicPage() {
   const [basket, setBasket] = useState(null);
+  const [previousBaskets, setPreviousBaskets] = useState([]);
   const [hasSubscription, setHasSubscription] = useState(false);
   const [loading, setLoading] = useState(true);
   const [recipes, setRecipes] = useState([]);
@@ -96,11 +97,18 @@ export default function WeeklyBasketPublicPage() {
       } catch {
         subscription = null;
       }
-      const response = await api.weeklyBaskets.getCurrent(
-        subscription?.basketSize ? { basketSize: subscription.basketSize } : {}
-      );
+      const sizeParams = subscription?.basketSize ? { basketSize: subscription.basketSize } : {};
+      const [response, previous] = await Promise.all([
+        api.weeklyBaskets.getCurrent(sizeParams),
+        // Des exemples : leur absence ne doit pas priver la page du panier courant.
+        api.weeklyBaskets.getPrevious(sizeParams).catch(error => {
+          logger.error('Erreur paniers précédents:', error);
+          return { data: [] };
+        })
+      ]);
       setHasSubscription(Boolean(subscription));
       setBasket(response.data);
+      setPreviousBaskets(previous.data ?? []);
     } catch (error) {
       showError('Erreur', 'Erreur lors du chargement du panier');
     } finally {
@@ -309,6 +317,44 @@ export default function WeeklyBasketPublicPage() {
               disposition.
             </p>
             <Link href="/" className="btn-cta btn-cta-primary">Retour à l&apos;accueil</Link>
+          </div>
+        </section>
+      )}
+
+      {previousBaskets.length > 0 && (
+        <section className="basket-previous">
+          <div className="eyebrow">Pour l&apos;exemple</div>
+          <h2 className="basket-section-title">Les paniers des semaines passées.</h2>
+          <div className="basket-previous-list">
+            {previousBaskets.map(previous => {
+              const products = groupByProducer(previous.items).flatMap(group => group.items);
+              return (
+                <article key={previous.id} className="basket-previous-card">
+                  <div className="basket-previous-head">
+                    <h3 className="basket-previous-title">
+                      Semaine {previous.weekNumber} — {previous.year}
+                    </h3>
+                    <span className="basket-group-count">
+                      {products.length} produit{products.length > 1 ? 's' : ''}
+                    </span>
+                  </div>
+                  <p className="basket-previous-date">
+                    Distribué le {longDate(previous.distributionDate)}
+                  </p>
+                  <ul className="basket-items">
+                    {products.map(item => (
+                      <li key={item.id} className="basket-item">
+                        <span className="basket-item-tile" aria-hidden="true">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- pictogramme affiché en petit, SVG presque toujours : l'optimiseur n'y gagnerait presque rien. */}
+                          {item.icon && <img src={item.icon} alt="" />}
+                        </span>
+                        <span className="basket-item-name">{item.name}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              );
+            })}
           </div>
         </section>
       )}

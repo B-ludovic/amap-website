@@ -624,6 +624,11 @@ const api = {
       });
     },
 
+    getPrevious: async (params = {}) => {
+      const queryString = new URLSearchParams(params).toString();
+      return fetchAPI(`/weekly-baskets/previous${queryString ? `?${queryString}` : ''}`);
+    },
+
     getById: async (id) => {
       return fetchAPI(`/weekly-baskets/${id}`, {
         requiresAuth: true,

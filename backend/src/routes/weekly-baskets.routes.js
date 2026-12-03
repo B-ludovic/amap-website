@@ -3,6 +3,7 @@ import {
   getAllWeeklyBaskets,
   getWeeklyBasketById,
   getCurrentWeeklyBasket,
+  getPreviousWeeklyBaskets,
   createWeeklyBasket,
   updateWeeklyBasket,
   deleteWeeklyBasket,
@@ -20,6 +21,7 @@ const router = express.Router();
 
 // Routes publiques
 router.get('/current', getCurrentWeeklyBasket); // Panier de la semaine en cours
+router.get('/previous', getPreviousWeeklyBaskets); // Derniers paniers distribués, pour l'exemple
 
 // Routes authentifiées
 router.get('/', authMiddleware, getAllWeeklyBaskets);
