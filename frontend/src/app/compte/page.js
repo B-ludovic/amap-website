@@ -130,6 +130,7 @@ export default function ComptePage() {
   const { showError } = useModal();
 
   const [subscription, setSubscription] = useState(null);
+  const [upcoming, setUpcoming] = useState(null);
   const [basket, setBasket] = useState(null);
   const [nextShift, setNextShift] = useState(null);
   const [dataLoading, setDataLoading] = useState(true);
@@ -166,7 +167,10 @@ export default function ComptePage() {
       if (cancelled) return;
 
       setLoadedAt(Date.now());
-      if (subRes.status === 'fulfilled') setSubscription(subRes.value?.data ?? null);
+      if (subRes.status === 'fulfilled') {
+        setSubscription(subRes.value?.data?.current ?? null);
+        setUpcoming(subRes.value?.data?.upcoming ?? null);
+      }
       if (basketRes.status === 'fulfilled') setBasket(basketRes.value?.data ?? null);
 
       if (shiftsRes.status === 'fulfilled') {
@@ -207,14 +211,14 @@ export default function ComptePage() {
     }
   }, []);
 
-  const handleContract = useCallback(async () => {
-    if (!subscription) return;
+  const handleContract = useCallback(async (contract) => {
+    if (!contract) return;
     setContractStatus('working');
     try {
-      const url = await api.subscriptions.getContractBlobUrl(subscription.id);
+      const url = await api.subscriptions.getContractBlobUrl(contract.id);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `contrat-${subscription.subscriptionNumber}.pdf`;
+      link.download = `contrat-${contract.subscriptionNumber}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
     } catch {
@@ -222,7 +226,7 @@ export default function ComptePage() {
     } finally {
       setContractStatus('idle');
     }
-  }, [subscription, showError]);
+  }, [showError]);
 
   /* Le même réglage que la page /desabonnement, atteint par l'autre porte : ici
      la session dit qui parle, là-bas c'est le sceau du lien reçu par email. La
@@ -284,7 +288,8 @@ export default function ComptePage() {
   }
 
   /* ---------- Dérivés de l'abonnement ---------- */
-  const status = STATUS[subscription?.status] ?? { label: 'Aucun', tone: ' is-off' };
+  const status = STATUS[subscription?.status]
+    ?? (upcoming ? { label: 'À venir', tone: ' is-soon' } : { label: 'Aucun', tone: ' is-off' });
   const start = toDate(subscription?.startDate);
   const end = toDate(subscription?.endDate);
   const totalWeeks = start && end ? Math.max(1, Math.round((end - start) / WEEK_MS)) : null;
@@ -306,6 +311,9 @@ export default function ComptePage() {
   );
   const pauseWeeksUsed = Math.ceil(pauseDaysUsed / 7);
   const pausesLeft = Math.max(0, PAUSE_WEEKS_ALLOWED - pauseWeeksUsed);
+
+  const upcomingCheques = upcoming?.payments ?? [];
+  const upcomingNextCheque = upcomingCheques.find((cheque) => cheque.status === 'RECEIVED') ?? null;
 
   const pickup = subscription?.pickupLocation;
   const nextPickupDate = basket?.distributionDate ?? null;
@@ -573,7 +581,7 @@ export default function ComptePage() {
                   <button
                     type="button"
                     className="btn btn-secondary account-btn"
-                    onClick={handleContract}
+                    onClick={() => handleContract(subscription)}
                     disabled={contractStatus === 'working'}
                   >
                     {contractStatus === 'working' ? 'Préparation du PDF…' : 'Télécharger mon contrat'}
@@ -592,8 +600,64 @@ export default function ComptePage() {
             />
           )}
 
+          {/* Contrat déjà signé qui n'a pas commencé : un renouvellement, ou un premier contrat */}
+          {!dataLoading && upcoming && (
+            <article className="account-card">
+              <div className="account-card-head">
+                <h2 className="account-card-title">{subscription ? 'Mon prochain contrat' : 'Mon abonnement'}</h2>
+                <span className="account-card-note">Commence le {dayMonthYearLong(upcoming.startDate)}</span>
+              </div>
+              <div className="account-sub-body">
+                <div className="account-sub-stats">
+                  <div className="account-sub-stat">
+                    <div className="account-label">Formule</div>
+                    <div className="account-sub-formula">
+                      {TYPE_LABEL[upcoming.type]} · {SIZE_LABEL[upcoming.basketSize]}
+                    </div>
+                    <div className="account-sub-hint">
+                      du {dayMonthYearLong(upcoming.startDate)} au {dayMonthYearLong(upcoming.endDate)}
+                      {' · '}{upcoming.deliveredWeeks} distributions
+                      {upcoming.pricingType === 'SOLIDARITY' ? ' · tarif solidaire' : ''}
+                    </div>
+                  </div>
+                  <div className="account-sub-stat">
+                    <div className="account-label">Montant</div>
+                    <div className="account-sub-amount">{euro(upcoming.price)}</div>
+                    <div className="account-sub-hint">soit {euro(upcoming.price / upcoming.deliveredWeeks)} par panier</div>
+                  </div>
+                  <div className="account-sub-stat">
+                    <div className="account-label">Règlement</div>
+                    <div className="account-sub-amount">
+                      {upcomingCheques.length > 0
+                        ? `${upcomingCheques.length} ${plural(upcomingCheques.length, 'chèque', 'chèques')}`
+                        : 'En attente'}
+                    </div>
+                    <div className="account-sub-hint">
+                      {upcomingCheques.length === 0
+                        ? 'à remettre lors d’une permanence'
+                        : upcomingNextCheque
+                          ? `prochain encaissement le ${dayMonthYearLong(upcomingNextCheque.dueDate)}`
+                          : 'tous encaissés'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="account-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary account-btn"
+                    onClick={() => handleContract(upcoming)}
+                    disabled={contractStatus === 'working'}
+                  >
+                    {contractStatus === 'working' ? 'Préparation du PDF…' : 'Télécharger ce contrat'}
+                  </button>
+                </div>
+              </div>
+            </article>
+          )}
+
           {/* Aucun abonnement en cours */}
-          {!dataLoading && !subscription && (
+          {!dataLoading && !subscription && !upcoming && (
             <article className="account-card">
               <div className="account-card-head">
                 <h2 className="account-card-title">Mon abonnement</h2>

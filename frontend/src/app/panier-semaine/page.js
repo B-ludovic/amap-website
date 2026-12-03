@@ -90,8 +90,9 @@ export default function WeeklyBasketPublicPage() {
       setLoading(true);
       let subscription = null;
       try {
-        const response = await api.subscriptions.getMySubscription();
-        subscription = response.data;
+        // Un contrat déjà signé pour la suite fait aussi de lui un adhérent.
+        const { current, upcoming } = (await api.subscriptions.getMySubscription()).data ?? {};
+        subscription = current ?? upcoming ?? null;
       } catch {
         subscription = null;
       }

@@ -60,14 +60,20 @@ export async function reserverNotification(id) {
    Une trace FAILED ne compte pas comme servie : le message a été refusé, la
    personne n'a rien reçu, et une nouvelle tentative est exactement ce qu'il
    faut. */
-export async function destinatairesRestants(basketId) {
+export async function destinatairesRestants(basket) {
   const [abonnements, dejaServis] = await Promise.all([
+    // Le contrat doit couvrir la distribution : un renouvellement réglé en
+    // décembre ne reçoit pas les paniers de l'année qui finit.
     prisma.subscription.findMany({
-      where: { status: 'ACTIVE' },
+      where: {
+        status: 'ACTIVE',
+        startDate: { lte: basket.distributionDate },
+        endDate: { gte: basket.distributionDate },
+      },
       include: { user: { select: { firstName: true, email: true } } },
     }),
     prisma.emailLog.findMany({
-      where: { kind: 'WEEKLY_BASKET', status: 'SENT', ref: basketId },
+      where: { kind: 'WEEKLY_BASKET', status: 'SENT', ref: basket.id },
       select: { to: true },
       distinct: ['to'],
     }),
@@ -75,9 +81,13 @@ export async function destinatairesRestants(basketId) {
 
   const servis = new Set(dejaServis.map((ligne) => ligne.to));
 
-  const attendus = abonnements
-    .map((abonnement) => abonnement.user)
-    .filter((user) => user?.email && !servis.has(user.email));
+  // Un message par adresse, même si deux contrats la portent.
+  const parAdresse = new Map();
+  for (const { user } of abonnements) {
+    const cle = user?.email && normaliserAdresse(user.email);
+    if (cle && !servis.has(user.email) && !parAdresse.has(cle)) parAdresse.set(cle, user);
+  }
+  const attendus = [...parAdresse.values()];
 
   /* Les adresses mortes sortent d'ici, sans quoi la reprise ne s'arrêterait
      jamais : elles ne peuvent pas obtenir de trace SENT, donc elles figureraient

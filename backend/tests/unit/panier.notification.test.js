@@ -70,7 +70,9 @@ vi.mock('../../src/config/database.js', () => ({
     },
 
     subscription: {
-      findMany: async () => base.abonnements,
+      findMany: async ({ where }) => base.abonnements.filter((a) => a.status === where.status
+        && a.startDate <= where.startDate.lte
+        && a.endDate >= where.endDate.gte),
     },
 
     emailLog: {
@@ -101,6 +103,8 @@ const dans = (ms) => new Date(Date.now() + ms);
 
 const abonnes = (nombre) => Array.from({ length: nombre }, (_, i) => ({
   status: 'ACTIVE',
+  startDate: ilYA(30 * 24 * HEURES),
+  endDate: dans(300 * 24 * HEURES),
   user: { firstName: 'Adhérent', email: `adherent${i}@example.org` },
 }));
 
@@ -143,13 +147,13 @@ beforeEach(() => {
 
 describe('Qui reste à prévenir', () => {
   it('tout le monde quand rien n\'est parti', async () => {
-    expect(await destinatairesRestants('panier-0001')).toHaveLength(5);
+    expect(await destinatairesRestants(base.paniers[0])).toHaveLength(5);
   });
 
   it('personne de ceux qui ont déjà leur trace', async () => {
     poserBase({ traces: [traceSent(0), traceSent(1)] });
 
-    const restants = await destinatairesRestants('panier-0001');
+    const restants = await destinatairesRestants(base.paniers[0]);
 
     expect(restants.map((r) => r.email)).toEqual([
       'adherent2@example.org', 'adherent3@example.org', 'adherent4@example.org',
@@ -162,7 +166,7 @@ describe('Qui reste à prévenir', () => {
   it('écarte l\'abonné dont l\'adresse a rebondi pour de bon', async () => {
     poserBase({ adressesEcartees: ['adherent2@example.org'] });
 
-    const restants = await destinatairesRestants('panier-0001');
+    const restants = await destinatairesRestants(base.paniers[0]);
 
     expect(restants.map((r) => r.email)).toEqual([
       'adherent0@example.org', 'adherent1@example.org', 'adherent3@example.org', 'adherent4@example.org',
@@ -174,16 +178,42 @@ describe('Qui reste à prévenir', () => {
   it('garde celui dont l\'envoi a été refusé', async () => {
     poserBase({ traces: [traceSent(0), traceFailed(1)] });
 
-    const restants = await destinatairesRestants('panier-0001');
+    const restants = await destinatairesRestants(base.paniers[0]);
 
     expect(restants.map((r) => r.email)).toContain('adherent1@example.org');
+  });
+
+  /* Un renouvellement réglé en décembre est ACTIVE avant d'avoir commencé : il
+     ne reçoit pas les paniers de l'année qui finit. */
+  it('écarte le contrat qui n\'a pas encore commencé', async () => {
+    base.abonnements[0] = { ...base.abonnements[0], startDate: dans(30 * 24 * HEURES) };
+
+    const restants = await destinatairesRestants(base.paniers[0]);
+
+    expect(restants.map((r) => r.email)).not.toContain('adherent0@example.org');
+    expect(restants).toHaveLength(4);
+  });
+
+  it('écarte le contrat fini avant la distribution', async () => {
+    base.abonnements[1] = { ...base.abonnements[1], endDate: dans(2 * HEURES) };
+
+    expect((await destinatairesRestants(base.paniers[0])).map((r) => r.email)).not.toContain('adherent1@example.org');
+  });
+
+  it('n\'écrit qu\'une fois à une adresse portée par deux contrats', async () => {
+    base.abonnements.push({ ...base.abonnements[2], user: { firstName: 'Adhérent', email: 'Adherent2@example.org ' } });
+
+    const restants = await destinatairesRestants(base.paniers[0]);
+
+    expect(restants).toHaveLength(5);
+    expect(restants.filter((r) => r.email.trim().toLowerCase() === 'adherent2@example.org')).toHaveLength(1);
   });
 
   // La trace d'un autre panier ne dit rien de celui-ci.
   it('ne confond pas deux paniers', async () => {
     poserBase({ traces: [{ kind: 'WEEKLY_BASKET', status: 'SENT', ref: 'panier-9999', to: 'adherent0@example.org' }] });
 
-    expect(await destinatairesRestants('panier-0001')).toHaveLength(5);
+    expect(await destinatairesRestants(base.paniers[0])).toHaveLength(5);
   });
 });
 
@@ -191,7 +221,7 @@ describe('La diffusion écrit son résultat là où l\'écran le lit', () => {
   it('recompte depuis EmailLog plutôt que d\'additionner', async () => {
     poserBase({ traces: [traceSent(0), traceFailed(4)] });
 
-    const restants = await destinatairesRestants('panier-0001');
+    const restants = await destinatairesRestants(base.paniers[0]);
     await diffuserPanier({ basket: base.paniers[0], recipients: restants });
 
     /* Ce passage n'a écrit qu'à quatre personnes — le cinquième avait déjà sa
@@ -207,7 +237,7 @@ describe('La diffusion écrit son résultat là où l\'écran le lit', () => {
     await reserverNotification('panier-0001');
     expect(base.paniers[0].notifyingSince).toBeInstanceOf(Date);
 
-    await diffuserPanier({ basket: base.paniers[0], recipients: await destinatairesRestants('panier-0001') });
+    await diffuserPanier({ basket: base.paniers[0], recipients: await destinatairesRestants(base.paniers[0]) });
 
     expect(base.paniers[0].notifyingSince).toBeNull();
   });
