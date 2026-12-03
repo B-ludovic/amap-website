@@ -11,6 +11,7 @@ import { confirmPassword } from '../services/reauth.service.js';
 import { PricingGridSchema, PricingGridPricesSchema } from '../utils/validation.schemas.js';
 import { parisMidnight, parisLongDate } from '../utils/parisDate.js';
 import { getPricingGrid } from '../utils/subscriptionPricing.js';
+import { latestInForce } from '../services/pricingGrid.service.js';
 
 const cibleDe = (grid) => ({ type: 'PRICING_GRID', id: grid.id, label: parisLongDate(grid.effectiveFrom) });
 
@@ -37,7 +38,7 @@ export const listPricingGrids = asyncHandler(async (_req, res) => {
     include: { _count: { select: { subscriptions: true } } }
   });
 
-  const enVigueur = grids.find((grid) => grid.effectiveFrom <= now);
+  const enVigueur = latestInForce(grids, now);
 
   res.json({
     success: true,

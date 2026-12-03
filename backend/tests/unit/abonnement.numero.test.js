@@ -6,9 +6,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const { essais } = vi.hoisted(() => ({ essais: { issues: [], appels: 0 } }));
 
+vi.mock('../../src/services/pricingGrid.service.js', () => ({ findGridInForce: async () => ({ id: 'grille-1' }) }));
+
 vi.mock('../../src/config/database.js', () => ({
   prisma: {
-    pricingGrid: { findFirst: async () => ({ id: 'grille-1' }) },
     $transaction: async (travail) => {
       const issue = essais.issues[essais.appels];
       essais.appels += 1;

@@ -28,10 +28,7 @@ vi.mock('../../src/services/contract.service.js', () => ({ default: {} }));
 
 vi.mock('../../src/config/database.js', () => ({
   prisma: {
-    pricingGrid: {
-      findMany: async () => [...GRILLES],
-      findFirst: async ({ where }) => GRILLES.find((grille) => grille.effectiveFrom <= where.effectiveFrom.lte) ?? null,
-    },
+    pricingGrid: { findMany: async () => [...GRILLES] },
     subscriptionRequest: {
       findMany: async () => [...DEMANDES],
       count: async () => DEMANDES.length,
