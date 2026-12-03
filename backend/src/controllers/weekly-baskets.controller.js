@@ -58,6 +58,8 @@ const publicBasketSelect = {
   }
 };
 
+const currentBasketSelect = { ...publicBasketSelect, notes: true };
+
 const PREVIOUS_BASKETS_SHOWN = 2;
 
 const filterItemsByBasketSize = (basket, basketSize) => {
@@ -152,7 +154,7 @@ const getCurrentWeeklyBasket = asyncHandler(async (req, res) => {
       isPublished: true,
       distributionDate: { gte: today }
     },
-    include: itemsInclude,
+    select: currentBasketSelect,
     orderBy: { distributionDate: 'asc' }
   });
 
