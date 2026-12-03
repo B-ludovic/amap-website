@@ -20,6 +20,7 @@ const FIN = new Date('2091-12-31T22:59:59.999Z');
 
 let membre;
 let point;
+let grille;
 
 const demande = () => prisma.subscriptionRequest.create({
   data: {
@@ -33,6 +34,7 @@ const demande = () => prisma.subscriptionRequest.create({
     contractStart: DEBUT,
     contractEnd: FIN,
     deliveredWeeks: 49,
+    pricingGridId: grille.id,
   },
 });
 
@@ -70,6 +72,7 @@ beforeAll(async () => {
   point = await prisma.pickupLocation.create({
     data: { name: `Point ${MARQUE}`, address: '1 rue du Test', city: 'Paris', postalCode: '75001' },
   });
+  grille = await prisma.pricingGrid.findFirst({ orderBy: { effectiveFrom: 'asc' } });
 });
 
 afterEach(async () => {

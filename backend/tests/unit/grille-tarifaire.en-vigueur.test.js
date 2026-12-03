@@ -6,15 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { appeler } from '../helpers/expressFactice.js';
 import { HttpBadRequestError } from '../../src/utils/httpErrors.js';
 
-const { registre, DEMANDE_1999 } = vi.hoisted(() => ({
-  registre: { grilles: [] },
-  DEMANDE_1999: {
-    id: 'demande-1999', status: 'PENDING', type: 'ANNUAL', basketSize: 'SMALL', pricingType: 'NORMAL',
-    createdAt: new Date('1999-12-31T12:00:00Z'),
-    contractStart: new Date('1999-12-31T12:00:00Z'),
-    deliveredWeeks: 49,
-  },
-}));
+const { registre } = vi.hoisted(() => ({ registre: { grilles: [], demandes: [] } }));
 
 vi.mock('../../src/services/email.service.js', () => ({ default: {} }));
 vi.mock('../../src/services/audit.service.js', () => ({ logAudit: async () => {} }));
@@ -26,19 +18,27 @@ vi.mock('../../src/config/database.js', () => ({
     pricingGrid: {
       findMany: async ({ include } = {}) => registre.grilles.map((grille) => ({
         ...grille,
-        ...(include?._count && { _count: { subscriptions: 0 } }),
+        ...(include?._count && { _count: { subscriptions: 0, subscriptionRequests: 0 } }),
       })),
     },
-    subscriptionRequest: {
-      findMany: async () => [DEMANDE_1999],
-      count: async () => 1,
-      findUnique: async () => DEMANDE_1999,
+    user: {
+      findUnique: async () => ({ id: 'adherente-0001', firstName: 'Camille', lastName: 'RENARD', email: 'camille@example.org', phone: '' }),
+      update: async ({ data }) => data,
     },
+    amapClosure: { findMany: async () => [] },
+    subscriptionRequest: {
+      findFirst: async () => null,
+      create: async ({ data }) => {
+        registre.demandes.push(data);
+        return data;
+      },
+    },
+    $transaction: (operations) => Promise.all(operations),
   },
 }));
 
 const { gridAt, latestInForce, findGridInForce } = await import('../../src/services/pricingGrid.service.js');
-const { getAllRequests, getRequestById } = await import('../../src/controllers/subscription-requests.controller.js');
+const { submitRequest } = await import('../../src/controllers/subscription-requests.controller.js');
 const { listPricingGrids } = await import('../../src/controllers/pricing-grids.controller.js');
 
 // Minuit à Paris le 1er janvier 2027, en UTC.
@@ -50,6 +50,7 @@ const REGISTRE = [GRILLE_2027, ORIGINE];
 
 beforeEach(() => {
   registre.grilles = [...REGISTRE];
+  registre.demandes = [];
 });
 
 describe('La grille en vigueur à une date', () => {
@@ -83,15 +84,21 @@ describe('La grille en vigueur à une date', () => {
   });
 });
 
-describe('Une demande antérieure à toutes les grilles', () => {
-  it.each([
-    ['la liste', getAllRequests, { query: {} }],
-    ['le détail', getRequestById, { params: { id: DEMANDE_1999.id } }],
-  ])('%s répond 400, pas 500', async (_cas, controleur, req) => {
-    const { erreur, statut } = await appeler(controleur, req);
+describe('Une demande dont le contrat commence avant toute grille', () => {
+  it('est refusée à l\'envoi en 400, sans rien écrire', async () => {
+    registre.grilles = [GRILLE_2027];
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-03T10:00:00Z'));
+
+    const { erreur, statut } = await appeler(submitRequest, {
+      body: { type: 'ANNUAL', basketSize: 'SMALL', pricingType: 'NORMAL', paymentType: '1', street: '1 rue des Lilas', postalCode: '92140', city: 'Clamart' },
+      user: { id: 'adherente-0001' },
+    });
+    vi.useRealTimers();
 
     expect(erreur).toBeInstanceOf(HttpBadRequestError);
     expect(statut).toBe(400);
+    expect(registre.demandes).toEqual([]);
   });
 });
 

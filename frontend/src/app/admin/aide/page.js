@@ -74,7 +74,7 @@ const FAMILIES = [
         purpose: 'Tous les comptes créés sur le site : adhérents, bénévoles, producteurs, administrateurs.',
         abilities: [
           'Rechercher quelqu’un par nom, email ou téléphone.',
-          'Changer le rôle d’un compte : adhérent, bénévole ou administrateur. Le rôle producteur ne s’attribue pas ici : il vient d’une demande d’accès accordée, et se retire depuis Demandes d’accès.',
+          'Changer le rôle d’un compte : adhérent, bénévole ou administrateur. Le rôle producteur ne s’attribue pas ici : il vient d’une demande d’accès accordée, et se retire depuis Accès espace producteur.',
           'Renvoyer l’email de confirmation à qui n’a jamais validé son adresse.',
           'Supprimer un compte : ses permanences à venir sont libérées et les autres administrateurs prévenus par email. Un compte producteur perd son accès avec.'
         ],
@@ -91,7 +91,7 @@ const FAMILIES = [
           'Accepter : le contrat est créé pour la période de la demande, en attente de règlement, et l’adhérent reçoit son email de confirmation.',
           'Refuser une demande, en gardant la trace de la décision.'
         ],
-        hint: 'La période d’un contrat est fixée le jour où la demande est envoyée, et son prix est celui des tarifs en vigueur à son premier jour. L’abonnement annuel suit l’année civile : envoyé en décembre, il couvre toute l’année suivante, du 1er janvier au 31 décembre ; envoyé de janvier à novembre, il court du premier mercredi qui suit l’envoi jusqu’au 31 décembre, au prorata des distributions restantes, fermetures déjà déclarées déduites. La Découverte ne se demande que du 1er au 30 septembre, pour une distribution d’octobre à décembre. Le 1er décembre, chaque adhérent dont le contrat finit le 31 décembre reçoit un email qui lui propose de continuer l’année suivante, sauf s’il a déjà renouvelé. Accepter est refusé quand l’adhérent a déjà un contrat sur la même période, ou quand la période de la demande est terminée : il faut alors une nouvelle demande.'
+        hint: 'La période d’un contrat est fixée le jour où la demande est envoyée, et son prix est celui des tarifs en vigueur à son premier jour, lus ce même jour d’envoi : des prix programmés ensuite ne changent plus une demande déjà envoyée. L’abonnement annuel suit l’année civile : envoyé en décembre, il couvre toute l’année suivante, du 1er janvier au 31 décembre ; envoyé de janvier à novembre, il court du premier mercredi qui suit l’envoi jusqu’au 31 décembre, au prorata des distributions restantes, fermetures déjà déclarées déduites. La Découverte ne se demande que du 1er au 30 septembre, pour une distribution d’octobre à décembre. Le 1er décembre, chaque adhérent dont le contrat finit le 31 décembre reçoit un email qui lui propose de continuer l’année suivante, sauf s’il a déjà renouvelé. Accepter est refusé quand l’adhérent a déjà un contrat sur la même période, ou quand la période de la demande est terminée : il faut alors une nouvelle demande.'
       },
       {
         title: 'Abonnements',
@@ -124,10 +124,10 @@ const FAMILIES = [
         abilities: [
           'Voir les prix en vigueur, le total de chaque formule — annuelle ou découverte, tarif normal ou solidaire — et le nombre de contrats créés à ces prix.',
           'Programmer de nouveaux prix à partir d’une date d’effet, au plus tôt le lendemain : l’aperçu montre chaque formule avant et après.',
-          'Retirer des prix programmés tant qu’aucun contrat ne les utilise.',
+          'Retirer des prix programmés tant qu’aucun contrat ni aucune demande d’abonnement ne les utilise.',
           'Retrouver dans l’historique les prix des périodes passées et le nombre de contrats de chacune.'
         ],
-        hint: 'Un contrat garde le prix avec lequel il a été créé, même quand de nouveaux prix entrent en vigueur. Une demande d’abonnement prend les prix en vigueur au premier jour de son contrat : envoyée en décembre, elle prend ceux du 1er janvier. Programmer ou retirer des prix demande votre mot de passe.'
+        hint: 'Un contrat garde le prix avec lequel il a été créé, même quand de nouveaux prix entrent en vigueur. Une demande d’abonnement prend les prix en vigueur au premier jour de son contrat, tels que programmés le jour de son envoi, et les garde ensuite : envoyée en décembre, elle prend ceux du 1er janvier. Programmer ou retirer des prix demande votre mot de passe.'
       }
     ]
   },
@@ -137,7 +137,7 @@ const FAMILIES = [
     lead: 'Ce qui alimente les paniers, ce que le site public montre des producteurs, et l’accès des fermes à leur espace.',
     screens: [
       {
-        title: 'Demandes producteurs',
+        title: 'Candidatures de fermes',
         path: '/admin/demandes-producteurs',
         purpose: 'Les fermes qui proposent de rejoindre l’AMAP.',
         abilities: [
@@ -149,7 +149,7 @@ const FAMILIES = [
         hint: 'La fiche créée reprend le nom, l’email, le téléphone, les produits et le message de la candidature : complétez-la ensuite dans Producteurs. Si une fiche porte déjà cet email, elle est reprise au lieu d’être créée une seconde fois.'
       },
       {
-        title: 'Demandes d’accès',
+        title: 'Accès espace producteur',
         path: '/admin/acces-producteurs',
         purpose: 'Les comptes qui demandent à tenir eux-mêmes la fiche, les produits et les absences d’une ferme, depuis l’espace producteur.',
         abilities: [
@@ -172,7 +172,7 @@ const FAMILIES = [
           'Déclarer une absence sur une période (congés, récolte manquée), avec son motif.',
           'Retrouver ici ce qu’une ferme qui a un compte producteur règle elle-même depuis son espace : sa description, sa spécialité, son détail, son téléphone, sa photo et ses absences.'
         ],
-        hint: 'Pendant une absence, les produits de cette ferme sont écartés du tirage : le panier n’annonce que ce qui peut vraiment arriver. Une fiche à laquelle un compte producteur est rattaché ne se masque ni ne se supprime : retirez d’abord l’accès dans Demandes d’accès.'
+        hint: 'Pendant une absence, les produits de cette ferme sont écartés du tirage : le panier n’annonce que ce qui peut vraiment arriver. Une fiche à laquelle un compte producteur est rattaché ne se masque ni ne se supprime : retirez d’abord l’accès dans Accès espace producteur.'
       },
       {
         title: 'Produits',

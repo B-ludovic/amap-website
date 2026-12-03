@@ -184,7 +184,7 @@ function AdminProducerAccess() {
     <div className="admin-access">
       <div className="admin-page-head">
         <div>
-          <h1 className="admin-title">Demandes d&apos;accès</h1>
+          <h1 className="admin-title">Accès espace producteur</h1>
           <p className="admin-title-lead">
             {pagination.total} {plural(pagination.total, 'demande', 'demandes')}
             {filter === 'PENDING' ? ' à étudier' : ' avec ce filtre'} — des comptes qui demandent à tenir

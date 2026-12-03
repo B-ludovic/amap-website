@@ -28,6 +28,15 @@ async function refuser(req, cible, geste, motif, erreur) {
 }
 
 const contrats = (n) => `${n} contrat${n > 1 ? 's' : ''}`;
+const demandes = (n) => `${n} demande${n > 1 ? 's' : ''} d'abonnement`;
+
+// « 2 contrats et 1 demande d'abonnement l'utilisent »
+function usages(subscriptions, requests) {
+  const parts = [subscriptions && contrats(subscriptions), requests && demandes(requests)].filter(Boolean);
+  return `${parts.join(' et ')} l'utilise${subscriptions + requests > 1 ? 'nt' : ''}`;
+}
+
+const USAGES = { _count: { select: { subscriptions: true, subscriptionRequests: true } } };
 
 // LISTE (ADMIN) : de la plus récente à l'origine, avec les formules de chacune.
 export const listPricingGrids = asyncHandler(async (_req, res) => {
@@ -35,7 +44,7 @@ export const listPricingGrids = asyncHandler(async (_req, res) => {
 
   const grids = await prisma.pricingGrid.findMany({
     orderBy: { effectiveFrom: 'desc' },
-    include: { _count: { select: { subscriptions: true } } }
+    include: USAGES
   });
 
   const enVigueur = latestInForce(grids, now);
@@ -47,6 +56,7 @@ export const listPricingGrids = asyncHandler(async (_req, res) => {
         ...grid,
         status: grid.effectiveFrom > now ? 'UPCOMING' : grid.id === enVigueur?.id ? 'CURRENT' : 'PAST',
         subscriptionsCount: _count.subscriptions,
+        requestsCount: _count.subscriptionRequests,
         formulas: getPricingGrid(grid)
       }))
     }
@@ -101,16 +111,16 @@ export const createPricingGrid = asyncHandler(async (req, res) => {
 
   res.status(httpStatusCodes.CREATED).json({
     success: true,
-    message: `Nouveaux prix enregistrés : ils s'appliquent aux demandes d'abonnement envoyées à partir du ${cible.label}`,
+    message: `Nouveaux prix enregistrés : ils s'appliquent aux contrats qui commencent à partir du ${cible.label}, y compris ceux demandés dès aujourd'hui. Une demande déjà envoyée garde ses prix.`,
     data: grid
   });
 });
 
-// RETRAIT (ADMIN) : seulement une grille à venir qu'aucun contrat n'utilise.
+// RETRAIT (ADMIN) : seulement une grille à venir qu'aucun contrat ni aucune demande n'utilise.
 export const deletePricingGrid = asyncHandler(async (req, res) => {
   const grid = await prisma.pricingGrid.findUnique({
     where: { id: req.params.id },
-    include: { _count: { select: { subscriptions: true } } }
+    include: USAGES
   });
 
   if (!grid) {
@@ -131,19 +141,19 @@ export const deletePricingGrid = asyncHandler(async (req, res) => {
       new HttpConflictError('Cette grille est déjà entrée en vigueur : elle reste dans l\'historique'));
   }
 
-  const refusRattachee = (n) => refuser(req, cible, geste, 'GRILLE_RATTACHEE',
-    new HttpConflictError(`Cette grille ne peut plus être retirée : ${contrats(n)} l'utilise${n > 1 ? 'nt' : ''}`));
+  const refusRattachee = ({ subscriptions, subscriptionRequests }) => refuser(req, cible, geste, 'GRILLE_RATTACHEE',
+    new HttpConflictError(`Cette grille ne peut plus être retirée : ${usages(subscriptions, subscriptionRequests)}`));
 
-  if (grid._count.subscriptions > 0) {
-    await refusRattachee(grid._count.subscriptions);
+  if (grid._count.subscriptions + grid._count.subscriptionRequests > 0) {
+    await refusRattachee(grid._count);
   }
 
   try {
     await prisma.pricingGrid.delete({ where: { id: grid.id } });
   } catch (erreur) {
-    // Contrat rattaché entre la lecture et la suppression : la clé étrangère tranche.
+    // Contrat ou demande rattachés entre la lecture et la suppression : la clé étrangère tranche.
     if (erreur?.code !== 'P2003') throw erreur;
-    await refusRattachee(await prisma.subscription.count({ where: { pricingGridId: grid.id } }));
+    await refusRattachee((await prisma.pricingGrid.findUnique({ where: { id: grid.id }, include: USAGES }))._count);
   }
 
   await logAudit(req, geste, 'CRITICAL', cible, {

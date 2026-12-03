@@ -110,6 +110,10 @@ model SubscriptionRequest {
   contractEnd    DateTime
   deliveredWeeks Int
 
+  // Grille du premier jour du contrat, lue à l'envoi : des prix programmés ensuite ne changent plus la demande.
+  pricingGridId  String
+  pricingGrid    PricingGrid @relation(fields: [pricingGridId], references: [id], onDelete: Restrict)
+
   message       String?  @db.Text
   
   status        RequestStatus @default(PENDING)
@@ -127,6 +131,7 @@ model SubscriptionRequest {
   @@index([status])
   @@index([email])
   @@index([createdAt])
+  @@index([pricingGridId])
 }
 
 enum RequestStatus {
@@ -275,7 +280,8 @@ model PricingGrid {
   largeWeeklyPrice Float
   effectiveFrom    DateTime @unique
 
-  subscriptions    Subscription[]
+  subscriptions        Subscription[]
+  subscriptionRequests SubscriptionRequest[]
 
   createdAt        DateTime @default(now())
 }

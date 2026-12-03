@@ -262,8 +262,8 @@ export default function AdminUsersPage() {
               <span className="admin-field-label">Rôle</span>
               <p className="admin-fact-value">Producteur · {selected.producer?.name ?? 'fiche introuvable'}</p>
               <p className="admin-user-password-hint">
-                Ce rôle se retire avec l&apos;accès, depuis les{' '}
-                <Link href="/admin/acces-producteurs?statut=APPROVED">demandes d&apos;accès accordées</Link>.
+                Ce rôle se retire avec l&apos;accès, depuis les accès accordés de l&apos;écran{' '}
+                <Link href="/admin/acces-producteurs?statut=APPROVED">Accès espace producteur</Link>.
               </p>
             </div>
           ) : (

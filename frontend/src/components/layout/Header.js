@@ -251,12 +251,12 @@ function Header() {
                     </Link>
                     <Link href="/admin/demandes-producteurs" className="mobile-nav-link" onClick={closeMenu}>
                       <Sprout size={18} aria-hidden="true" />
-                      Demandes producteurs
-                      {notifs.producers > 0 && <span className="mobile-nav-badge" aria-label={`${notifs.producers} demande(s) producteur en attente`}>{notifs.producers}</span>}
+                      Candidatures de fermes
+                      {notifs.producers > 0 && <span className="mobile-nav-badge" aria-label={`${notifs.producers} candidature(s) de ferme en attente`}>{notifs.producers}</span>}
                     </Link>
                     <Link href="/admin/acces-producteurs" className="mobile-nav-link" onClick={closeMenu}>
                       <KeyRound size={18} aria-hidden="true" />
-                      Demandes d&apos;accès
+                      Accès espace producteur
                       {notifs.access > 0 && <span className="mobile-nav-badge" aria-label={`${notifs.access} demande(s) d'accès en attente`}>{notifs.access}</span>}
                     </Link>
                     <Link href="/admin/producteurs" className="mobile-nav-link" onClick={closeMenu}>
