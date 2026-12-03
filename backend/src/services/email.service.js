@@ -8,7 +8,7 @@ import { unsubscribePageUrl, unsubscribeHeaders } from '../utils/unsubscribeToke
 import { estSupprimee } from './emailSuppression.service.js';
 import { renderEmail, emailButton, emailToText } from './emailTheme.js';
 import { safeMessage } from '../utils/safeMessage.js';
-import { parisLongDate } from '../utils/parisDate.js';
+import { parisLongDate, parisYear } from '../utils/parisDate.js';
 
 /* Pool : sans lui chaque message rouvrait une connexion TCP + TLS + auth.
    Délais de garde : le défaut de nodemailer est de dix minutes sur un socket
@@ -660,28 +660,39 @@ class EmailService {
     }, { kind: 'SUBSCRIPTION_CONFIRMATION', ref: subscription.id });
   }
 
-  /* Envoie un rappel de renouvellement */
+  /* Proposition de continuer l'année suivante, en décembre. Le lien pré-remplit
+     la demande d'un annuel : même taille, même tarif, et la modalité de la
+     demande qui a créé ce contrat, s'il en vient d'une. */
   async sendRenewalReminderEmail(subscription, user) {
     const type = subscription.type === 'ANNUAL' ? 'Annuel' : 'Découverte';
+    const nextYear = parisYear(subscription.endDate) + 1;
+    const prefill = new URLSearchParams({
+      type: 'ANNUAL',
+      size: subscription.basketSize,
+      pricing: subscription.pricingType,
+      ...(subscription.request?.paymentType && { payment: subscription.request.paymentType }),
+    });
 
     return this.#send({
       from: EMAIL_FROM,
       to: user.email,
-      subject: 'Votre abonnement expire bientôt',
+      subject: `Continuer avec Aux P'tits Pois en ${nextYear}`,
       html: renderEmail({
-        title: 'Votre abonnement expire bientôt',
+        title: `On continue en ${nextYear} ?`,
         content: `
             <p>Bonjour ${escapeHtml(user.firstName)},</p>
-            <p>Votre abonnement Aux P'tits Pois arrive à échéance dans <strong>30 jours</strong>.</p>
+            <p>Votre abonnement Aux P'tits Pois se termine le <strong>${parisLongDate(subscription.endDate)}</strong>. Les adhésions pour ${nextYear} sont ouvertes : l'abonnement annuel couvre du 1er janvier au 31 décembre ${nextYear}.</p>
             <div class="info-box">
               <h3>Votre abonnement actuel</h3>
               <p><strong>N° :</strong> ${escapeHtml(subscription.subscriptionNumber)}</p>
               <p><strong>Type :</strong> ${type}</p>
+              <p><strong>Panier :</strong> ${subscription.basketSize === 'SMALL' ? 'Petit panier (2-4 kg)' : 'Grand panier (6-8 kg)'}</p>
             </div>
+            <p>Le bouton ci-dessous ouvre une demande d'abonnement annuel pour ${nextYear} avec votre formule actuelle ; vous pourrez la modifier avant de l'envoyer.</p>
             <div class="warning">
-              Sans renouvellement, votre abonnement sera automatiquement clôturé à l'échéance et vous ne recevrez plus de paniers.
+              Sans nouvelle demande, votre abonnement sera clos le ${parisLongDate(subscription.endDate)} et vous ne recevrez plus de paniers.
             </div>
-            ${emailButton(`${process.env.FRONTEND_URL}/nos-abonnements`, 'Renouveler mon abonnement')}
+            ${emailButton(escapeHtml(`${process.env.FRONTEND_URL}/demande-abonnement?${prefill}`), `Continuer en ${nextYear}`)}
             <p>À bientôt,<br>L'équipe Aux P'tits Pois</p>`,
         footerNote: rgpdNote(user.email, 'parce que votre contrat arrive à échéance'),
       }),

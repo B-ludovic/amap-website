@@ -54,6 +54,32 @@ describe('La période du contrat', () => {
   });
 });
 
+describe('La proposition de continuer l\'année suivante', () => {
+  it('annonce l\'année qui suit la fin du contrat', async () => {
+    await emails.sendRenewalReminderEmail(contrat, adherente);
+    const { subject, html } = dernierMessage();
+
+    expect(subject).toBe('Continuer avec Aux P\'tits Pois en 2027');
+    expect(html).toContain('se termine le <strong>31 décembre 2026</strong>');
+  });
+
+  it('pré-remplit une demande d\'annuel avec la formule et la modalité du contrat', async () => {
+    const decouverteSolidaire = { ...contrat, type: 'DISCOVERY', basketSize: 'LARGE', pricingType: 'SOLIDARITY', request: { paymentType: '4' } };
+
+    await emails.sendRenewalReminderEmail(decouverteSolidaire, adherente);
+
+    expect(dernierMessage().html).toContain(
+      'href="https://auxptitspois.test/demande-abonnement?type=ANNUAL&amp;size=LARGE&amp;pricing=SOLIDARITY&amp;payment=4"'
+    );
+  });
+
+  it('laisse la modalité au choix quand le contrat ne vient pas d\'une demande', async () => {
+    await emails.sendRenewalReminderEmail(contrat, adherente);
+
+    expect(dernierMessage().html).toContain('href="https://auxptitspois.test/demande-abonnement?type=ANNUAL&amp;size=SMALL&amp;pricing=NORMAL"');
+  });
+});
+
 describe('Un contrat en attente de règlement ne s\'annonce pas activé', () => {
   it('change de sujet et de promesse', async () => {
     await emails.sendSubscriptionConfirmation(contratEnAttente, adherente, { paymentType: '4' });

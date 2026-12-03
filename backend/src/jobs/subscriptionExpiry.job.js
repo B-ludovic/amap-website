@@ -20,6 +20,15 @@ const CLOTURABLES = ['ACTIVE', 'PAUSED'];
    d'apprendre la fin d'un abonnement de l'an dernier. */
 const AVIS_MAX_MS = 7 * 24 * 60 * 60 * 1000;
 
+const hasNextContract = async (subscription) => Boolean(await prisma.subscription.findFirst({
+  where: {
+    userId: subscription.user.id,
+    status: { in: ['PENDING', 'ACTIVE', 'PAUSED'] },
+    startDate: { gt: subscription.endDate },
+  },
+  select: { id: true },
+}));
+
 export async function expireEndedSubscriptions() {
   const now = new Date();
 
@@ -58,7 +67,8 @@ export async function expireEndedSubscriptions() {
       { from: subscription.status, to: 'EXPIRED', reason: 'Échéance atteinte' }
     );
 
-    if (now - subscription.endDate <= AVIS_MAX_MS) {
+    // Pas d'avis de fin à qui a déjà signé la suite : son abonnement continue.
+    if (now - subscription.endDate <= AVIS_MAX_MS && !await hasNextContract(subscription)) {
       await emailService.sendSubscriptionExpired(subscription, subscription.user);
     }
 
