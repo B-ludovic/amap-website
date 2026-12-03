@@ -13,13 +13,15 @@ import { createSubscriptionWithNumber } from '../services/subscriptionNumber.ser
 import { SubscriptionRequestSchema } from '../utils/validation.schemas.js';
 import { normalizeTitleCase } from '../utils/normalize.js';
 import { computeSubscriptionPrice, computeEndDate } from '../utils/subscriptionPricing.js';
+import { findGridInForce } from '../services/pricingGrid.service.js';
 
 /* Le prix n'est pas stocké sur la demande : il découle de la formule choisie.
    On le calcule à la lecture pour que l'administration annonce le montant exact
-   du contrat qui sera créé, sans recopier la grille côté navigateur. */
-const withPrice = (request) => ({
+   du contrat qui sera créé, sans recopier la grille côté navigateur. Grille du
+   jour : un contrat approuvé commence le jour de son approbation. */
+const withPrice = (request, grid) => ({
   ...request,
-  price: computeSubscriptionPrice(request)
+  price: computeSubscriptionPrice(request, grid)
 });
 
 // SOUMETTRE UNE DEMANDE D'ABONNEMENT (UTILISATEUR CONNECTÉ)
@@ -110,7 +112,7 @@ export const getAllRequests = asyncHandler(async (req, res) => {
     where.status = status;
   }
 
-  const [requests, total] = await Promise.all([
+  const [requests, total, grid] = await Promise.all([
     prisma.subscriptionRequest.findMany({
       where,
       skip,
@@ -119,13 +121,14 @@ export const getAllRequests = asyncHandler(async (req, res) => {
         createdAt: 'desc'
       }
     }),
-    prisma.subscriptionRequest.count({ where })
+    prisma.subscriptionRequest.count({ where }),
+    findGridInForce(new Date())
   ]);
 
   res.json({
     success: true,
     data: {
-      requests: requests.map(withPrice),
+      requests: requests.map((request) => withPrice(request, grid)),
       pagination: {
         total,
         page: parsedPage,
@@ -150,7 +153,7 @@ export const getRequestById = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    data: withPrice(request)
+    data: withPrice(request, await findGridInForce(new Date()))
   });
 });
 
@@ -258,10 +261,9 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
     throw new HttpConflictError('Cet utilisateur a déjà un abonnement actif');
   }
 
-  // 4. Calculer les dates et le prix
+  // 4. Calculer les dates — le prix suit la grille en vigueur à startDate
   const startDate = new Date();
   const endDate = computeEndDate(request.type, startDate);
-  const price = computeSubscriptionPrice(request);
 
   // 5. Récupérer le point de retrait par défaut
   const pickupLocation = await prisma.pickupLocation.findFirst({
@@ -282,7 +284,6 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
       status: 'PENDING', // En attente de paiement
       startDate,
       endDate,
-      price,
       paidAmount: 0,
       pickupLocationId: pickupLocation.id
     },
@@ -368,7 +369,8 @@ export const generateContract = asyncHandler(async (req, res) => {
           phone: true
         }
       },
-      pickupLocation: true
+      pickupLocation: true,
+      pricingGrid: true
     },
     orderBy: {
       createdAt: 'desc'

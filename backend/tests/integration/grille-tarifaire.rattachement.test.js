@@ -1,11 +1,10 @@
-/* Chaque contrat est rattaché à la grille en vigueur à sa date de début, et une
-   grille rattachée ne peut plus disparaître. */
+/* Chaque contrat est rattaché à la grille en vigueur à sa date de début, son
+   prix en découle, et une grille rattachée ne peut plus disparaître. */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../src/config/database.js';
 import { createSubscriptionWithNumber } from '../../src/services/subscriptionNumber.service.js';
-import { WEEKLY_PRICE } from '../../src/utils/subscriptionPricing.js';
 
 const MARQUE = `grille-${randomUUID()}`;
 const DATE_D_EFFET = new Date('2090-01-01T00:00:00Z');
@@ -23,7 +22,6 @@ const contrat = (startDate) => createSubscriptionWithNumber({
     status: 'PENDING',
     startDate,
     endDate: new Date(startDate.getTime() + 365 * 24 * 3600 * 1000),
-    price: 100,
     paidAmount: 0,
     pickupLocationId: point.id,
   },
@@ -62,14 +60,15 @@ describe('Grille tarifaire d\'un contrat', () => {
   it('la grille d\'origine porte les prix des contrats déjà signés', async () => {
     const origine = await prisma.pricingGrid.findFirst({ orderBy: { effectiveFrom: 'asc' } });
 
-    expect(origine.smallWeeklyPrice).toBe(WEEKLY_PRICE.SMALL);
-    expect(origine.largeWeeklyPrice).toBe(WEEKLY_PRICE.LARGE);
+    expect(origine.smallWeeklyPrice).toBe(19);
+    expect(origine.largeWeeklyPrice).toBe(29.8);
   });
 
-  it('un contrat qui commence le jour d\'effet prend la nouvelle grille', async () => {
+  it('un contrat qui commence le jour d\'effet prend la nouvelle grille et son prix', async () => {
     const abonnement = await contrat(DATE_D_EFFET);
 
     expect(abonnement.pricingGridId).toBe(grille.id);
+    expect(abonnement.price).toBe(21 * 49);
   });
 
   it('un contrat qui commence la veille garde la grille précédente', async () => {
@@ -77,6 +76,7 @@ describe('Grille tarifaire d\'un contrat', () => {
 
     expect(abonnement.pricingGridId).not.toBe(grille.id);
     expect(abonnement.pricingGrid.effectiveFrom.getTime()).toBeLessThan(DATE_D_EFFET.getTime());
+    expect(abonnement.price).toBe(Number((abonnement.pricingGrid.smallWeeklyPrice * 49).toFixed(2)));
   });
 
   it('une grille rattachée à un contrat ne peut pas être supprimée', async () => {

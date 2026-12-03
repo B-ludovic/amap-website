@@ -4,14 +4,17 @@
    déduit : prix d'un panier × nombre de livraisons de la formule. Écrire les
    totaux à la main invite chaque copie à dériver, et c'est exactement ce qui
    s'est produit — trois totaux différents circulaient pour le même contrat, dont
-   un imprimé sur le PDF signé par les deux parties. On ne garde donc en dur que
-   les deux nombres qui font foi, le prix hebdomadaire et le nombre de semaines
-   livrées ; tout le reste est calculé, ici et nulle part ailleurs.
+   un imprimé sur le PDF signé par les deux parties. Seuls deux nombres font
+   foi : le prix hebdomadaire, lu dans une grille du registre PricingGrid, et le
+   nombre de semaines livrées, en dur ci-dessous ; tout le reste est calculé, ici
+   et nulle part ailleurs.
 
    Le tarif solidaire correspond à la part de l'adhérent (20 %), les 80 %
    restants étant pris en charge par le Secours Catholique. */
 
-export const WEEKLY_PRICE = { SMALL: 19, LARGE: 29.80 };
+export const weeklyPrice = (grid, basketSize) => (
+  { SMALL: grid.smallWeeklyPrice, LARGE: grid.largeWeeklyPrice }[basketSize]
+);
 
 /* Semaines effectivement livrées, fermetures de l'AMAP déduites : on ne facture
    que les paniers distribués, d'où 49 et non 52 sur l'année. */
@@ -84,8 +87,8 @@ export function formatInstallments(amounts) {
     .join(' et ');
 }
 
-export function computeSubscriptionPrice({ type, basketSize, pricingType = 'NORMAL' }) {
-  const weekly = WEEKLY_PRICE[basketSize];
+export function computeSubscriptionPrice({ type, basketSize, pricingType = 'NORMAL' }, grid) {
+  const weekly = weeklyPrice(grid, basketSize);
   const weeks = DELIVERED_WEEKS[type];
 
   if (weekly === undefined || weeks === undefined) return 0;
@@ -181,21 +184,21 @@ const installmentsFor = (price) => Object.fromEntries(
    navigateur ; il tombait juste, mais rien ne le garantissait — deux règles
    d'arrondi vivant chacune de leur côté finissent toujours par diverger, et
    celle-ci est imprimée sur un contrat signé par les deux parties. */
-export function getPricingGrid() {
+export function getPricingGrid(pricingGrid) {
   const grid = {};
 
   for (const type of Object.keys(DELIVERED_WEEKS)) {
     grid[type] = {};
 
-    for (const basketSize of Object.keys(WEEKLY_PRICE)) {
-      const price = computeSubscriptionPrice({ type, basketSize });
-      const priceSolidarity = computeSubscriptionPrice({ type, basketSize, pricingType: 'SOLIDARITY' });
+    for (const basketSize of Object.keys(BASKET_LABEL)) {
+      const price = computeSubscriptionPrice({ type, basketSize }, pricingGrid);
+      const priceSolidarity = computeSubscriptionPrice({ type, basketSize, pricingType: 'SOLIDARITY' }, pricingGrid);
 
       grid[type][basketSize] = {
         name: `${TYPE_LABEL[type]} - ${BASKET_LABEL[basketSize]}`,
         weight: BASKET_WEIGHT[basketSize],
         weeks: DELIVERED_WEEKS[type],
-        weeklyPrice: WEEKLY_PRICE[basketSize],
+        weeklyPrice: weeklyPrice(pricingGrid, basketSize),
         price,
         priceSolidarity,
         installments: installmentsFor(price),

@@ -19,6 +19,7 @@ const ABONNEMENT = {
   basketSize: 'SMALL',
   pricingType: 'NORMAL',
   price: 931,
+  pricingGrid: { smallWeeklyPrice: 19, largeWeeklyPrice: 29.8 },
   subscriptionNumber: 'SUB-2026-001',
   startDate: new Date('2026-01-07T12:00:00Z'),
   endDate: new Date('2026-12-30T12:00:00Z'),
@@ -31,8 +32,8 @@ const ABONNEMENT = {
   },
 };
 
-const rendre = (utilisateur) =>
-  gabarit(contractService.prepareContractData(ABONNEMENT, utilisateur, '1'));
+const rendre = (utilisateur, abonnement = ABONNEMENT) =>
+  gabarit(contractService.prepareContractData(abonnement, utilisateur, '1'));
 
 const lignesDe = (html, titreSection) => {
   const debut = html.indexOf(titreSection);
@@ -95,5 +96,30 @@ describe('Contrat — lignes à remplir à la main', () => {
     });
 
     expect(html).toMatch(/<span>Fait à<\/span>\s*<span class="signature-field">Clamart<\/span>/);
+  });
+});
+
+describe('Contrat — prix du panier', () => {
+  const ESPACE = '\u00A0';
+  const camille = { firstName: 'Camille', lastName: 'Martin', email: 'camille@example.fr' };
+
+  it('imprime les prix de la grille d\'origine', () => {
+    const html = rendre(camille);
+
+    expect(html).toContain('petit panier / 19,00 €');
+    expect(html).toContain('grand panier / 29,80 €');
+  });
+
+  it('imprime la grille rattachée au contrat, totaux compris', () => {
+    const html = rendre(camille, {
+      ...ABONNEMENT,
+      price: 1029,
+      pricingGrid: { smallWeeklyPrice: 21, largeWeeklyPrice: 32 },
+    });
+
+    expect(html).toContain('petit panier / 21,00 €');
+    expect(html).toContain('grand panier / 32,00 €');
+    expect(html).toContain(`1 chèque de 1${ESPACE}029,00${ESPACE}€`);
+    expect(html).toContain(`1 chèque de 1${ESPACE}568,00${ESPACE}€`);
   });
 });

@@ -10,7 +10,6 @@ import { fileURLToPath } from 'url';
    fabrique le PDF, elles ne pouvaient donc pas servir au navigateur, qui en
    tenait forcément sa propre version. */
 import {
-  WEEKLY_PRICE,
   DELIVERED_WEEKS,
   splitPayment,
   formatEuro,
@@ -156,12 +155,11 @@ class ContractService {
       ? 'Tarif solidaire (20%)'
       : 'Tarif normal (100%)';
 
-    // Semaines livrées et prix du panier : lus dans la grille tarifaire, jamais
-    // recopiés ici. Le PDF est le document que les deux parties signent, il ne
-    // peut pas annoncer d'autres montants que ceux qui créent le contrat en base.
+    // Prix du panier lus dans la grille du contrat, pas dans celle du jour : un
+    // contrat réimprimé après un changement de tarif garde les prix signés.
     const numberOfWeeks = DELIVERED_WEEKS[subscription.type];
-    const smallBasketPrice = WEEKLY_PRICE.SMALL;
-    const largeBasketPrice = WEEKLY_PRICE.LARGE;
+    const smallBasketPrice = subscription.pricingGrid.smallWeeklyPrice;
+    const largeBasketPrice = subscription.pricingGrid.largeWeeklyPrice;
 
     // Calculs des prix totaux
     const totalSmall = smallBasketPrice * numberOfWeeks;
