@@ -690,7 +690,7 @@ class EmailService {
               <p><strong>Panier :</strong> ${subscription.basketSize === 'SMALL' ? 'Petit panier (2-4 kg)' : 'Grand panier (6-8 kg)'}</p>
             </div>
             <p>Le bouton ci-dessous ouvre une demande d'abonnement annuel pour ${nextYear} avec votre formule actuelle ; vous pourrez la modifier avant de l'envoyer.</p>
-            ${subscription.pricingType === 'SOLIDARITY' ? `<p>Le formulaire affiche le plein tarif : le tarif solidaire ne se choisit pas en ligne, l'équipe l'applique en acceptant votre demande.</p>` : ''}
+            ${subscription.pricingType === 'SOLIDARITY' ? `<p>Le formulaire affiche le plein tarif : le tarif solidaire ne se choisit pas en ligne. L'équipe fait le point avec vous avant d'accepter votre demande.</p>` : ''}
             <div class="warning">
               Sans nouvelle demande, votre abonnement sera clos le ${parisLongDate(subscription.endDate)} et vous ne recevrez plus de paniers.
             </div>

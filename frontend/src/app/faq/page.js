@@ -15,10 +15,6 @@ const FAQ_CATEGORIES = [
         answer: "En rejoignant Aux P'tits Pois, vous vous engagez sur une année à recevoir chaque semaine un panier de légumes frais et de saison, cultivés par nos producteurs locaux. Vous venez récupérer votre panier chaque mercredi de 18h15 à 19h15 au point de retrait. C'est un engagement mutuel : vous soutenez le producteur en avance, et il vous garantit des produits de qualité tout au long de l'année."
       },
       {
-        question: "Qu'est-ce que le tarif solidaire ?",
-        answer: "Le tarif solidaire est une formule à prix réduit destinée aux personnes en situation de précarité financière (bénéficiaires de minima sociaux, étudiants boursiers, etc.). Il permet à tous d'accéder à des produits locaux et bio sans contrainte de budget. Ce tarif est basé sur la confiance — si vous pensez y avoir droit, n'hésitez pas à le sélectionner lors de votre demande d'abonnement."
-      },
-      {
         question: "Combien de paniers vais-je recevoir par an ?",
         answer: "Vous recevrez 49 paniers par an. L'AMAP ferme 3 semaines dans l'année (congés, jours fériés, etc.), ce qui correspond à 52 semaines moins 3 semaines de fermeture. Vous serez prévenu(e) à l'avance par email et newsletter lors de chaque période de fermeture. Si vous nous rejoignez en cours d'année, votre abonnement annuel court jusqu'au 31 décembre : vous recevez les paniers qui restent d'ici là, et vous ne payez que ceux-là."
       },
