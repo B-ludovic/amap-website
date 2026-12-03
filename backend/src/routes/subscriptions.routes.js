@@ -13,7 +13,9 @@ import {
   getPricing,
   getSubscriptionRequests,
   getSubscriptionStats,
-  generateContractFromSubscription
+  generateContractFromSubscription,
+  exportSubscriptions,
+  exportSubscription
 } from '../controllers/subscriptions.controller.js';
 import { authMiddleware } from '../middlewares/auth.middleware.js';
 import { adminOnly } from '../middlewares/role.middleware.js';
@@ -48,10 +50,12 @@ router.get('/:id/contract', authMiddleware, generateContractFromSubscription);
 router.get('/', authMiddleware, adminOnly, adminLimiter, getAllSubscriptions);
 router.get('/stats', authMiddleware, adminOnly, adminLimiter, getSubscriptionStats);
 router.get('/requests', authMiddleware, adminOnly, adminLimiter, getSubscriptionRequests);
-// Comme '/pricing' plus haut : avant '/:id', qui prendrait « cheques » pour un
-// identifiant d'abonnement et répondrait 404.
+// Comme '/pricing' plus haut : avant '/:id', qui prendrait « cheques » ou
+// « export » pour un identifiant d'abonnement et répondrait 404.
 router.get('/cheques', authMiddleware, adminOnly, adminLimiter, getTreasuryCheques);
+router.get('/export', authMiddleware, adminOnly, adminLimiter, exportSubscriptions);
 router.get('/:id', authMiddleware, adminOnly, adminLimiter, getSubscriptionById);
+router.get('/:id/export', authMiddleware, adminOnly, adminLimiter, exportSubscription);
 router.post('/', authMiddleware, adminOnly, adminLimiter, createSubscription);
 router.post('/:id/cheques', authMiddleware, adminOnly, adminLimiter, recordChequesReceived);
 router.patch('/:id/cheques/:paymentId', paymentLimiter, authMiddleware, adminOnly, adminLimiter, updatePayment);

@@ -866,6 +866,7 @@ enum AuditAction {
   DELETE_CLOSURE
   UPDATE_WEEKLY_PICKUP
   EXPORT_DISTRIBUTION_LIST
+  EXPORT_SUBSCRIPTIONS
   // Remettre en circulation une adresse que le relais avait déclarée morte :
   // le geste se retourne contre la réputation du domaine s'il est répété à tort.
   LIFT_EMAIL_SUPPRESSION

@@ -157,6 +157,22 @@ export default function AdminSubscriptionsPage() {
     }
   };
 
+  const handleExportList = async () => {
+    try {
+      await api.subscriptions.exportList({ status, type, search: search.trim() });
+    } catch (error) {
+      showError('Erreur', error.message);
+    }
+  };
+
+  const handleExportOne = async () => {
+    try {
+      await api.subscriptions.exportOne(selected.id);
+    } catch (error) {
+      showError('Erreur', error.message);
+    }
+  };
+
   const handlePause = () => {
     const startDate = new Date();
     const endDate = new Date();
@@ -242,6 +258,15 @@ export default function AdminSubscriptionsPage() {
             {pagination.total} {plural(pagination.total, 'contrat', 'contrats')} enregistrés.
           </p>
         </div>
+        {/* Suit les filtres affichés, sans la pagination. */}
+        <button
+          type="button"
+          className="admin-btn-ghost"
+          onClick={handleExportList}
+          disabled={loading || pagination.total === 0}
+        >
+          Exporter la liste
+        </button>
       </div>
 
       <div className="admin-toolbar-da">
@@ -460,6 +485,9 @@ export default function AdminSubscriptionsPage() {
             )}
             <button type="button" className="admin-btn-ghost" onClick={handleContract}>
               Générer le contrat PDF
+            </button>
+            <button type="button" className="admin-btn-ghost" onClick={handleExportOne}>
+              Exporter en CSV
             </button>
             {selected.status === 'ACTIVE' && (
               <button type="button" className="admin-btn-ghost" onClick={handlePause} disabled={busy}>

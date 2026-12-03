@@ -106,6 +106,27 @@ async function downloadResponse(response, { mimeType, fallbackName }) {
   }, 100);
 }
 
+async function downloadCsv(endpoint, fallbackName) {
+  const response = await safeFetch(`${API_URL}${endpoint}`, {
+    method: 'GET',
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    const error = new ApiError(
+      payload.error?.message || payload.message || 'Erreur lors de l\'export',
+      response.status
+    );
+    if (response.status === 401) {
+      redirectToExpiredSessionLogin();
+    }
+    throw error;
+  }
+
+  await downloadResponse(response, { mimeType: 'text/csv;charset=utf-8;', fallbackName });
+}
+
 export const admin = {
   // Producteurs
   producers: {
@@ -837,6 +858,20 @@ const api = {
       return fetchAPI('/subscriptions/me', {
         requiresAuth: true,
       });
+    },
+
+    // Même chemin que l'export de distribution : le serveur fabrique et journalise.
+    exportList: async ({ status, type, search } = {}) => {
+      const params = new URLSearchParams({
+        ...(status && { status }),
+        ...(type && { type }),
+        ...(search && { search }),
+      }).toString();
+      await downloadCsv(`/subscriptions/export${params ? `?${params}` : ''}`, 'abonnements.csv');
+    },
+
+    exportOne: async (id) => {
+      await downloadCsv(`/subscriptions/${id}/export`, 'abonnement.csv');
     },
 
     getContractBlobUrl: async (id) => {
