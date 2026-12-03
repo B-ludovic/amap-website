@@ -1,5 +1,5 @@
 /* La liste et le détail des demandes annoncent le prix de la grille en vigueur
-   le jour de chaque demande : celui que l'approbation produira, ou a produit. */
+   au premier jour du contrat, pour les paniers fixés à l'envoi. */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { appeler } from '../helpers/expressFactice.js';
@@ -11,12 +11,26 @@ const { GRILLES, DEMANDES } = vi.hoisted(() => ({
     { id: 'grille-origine', smallWeeklyPrice: 19, largeWeeklyPrice: 29.8, effectiveFrom: new Date('2000-01-01T00:00:00Z') },
   ],
   DEMANDES: [
-    { id: 'demande-janvier', status: 'PENDING', createdAt: new Date('2027-01-03T10:00:00Z') },
-    { id: 'demande-decembre', status: 'PENDING', createdAt: new Date('2026-12-20T10:00:00Z') },
+    {
+      id: 'renouvellement-decembre',
+      status: 'PENDING',
+      createdAt: new Date('2026-12-20T10:00:00Z'),
+      contractStart: new Date('2026-12-31T23:00:00Z'),
+      deliveredWeeks: 49,
+    },
+    {
+      id: 'prorata-mars',
+      status: 'PENDING',
+      createdAt: new Date('2027-03-09T22:30:00Z'),
+      contractStart: new Date('2027-03-09T23:00:00Z'),
+      deliveredWeeks: 43,
+    },
     {
       id: 'demande-approuvee',
       status: 'APPROVED',
-      createdAt: new Date('2026-12-10T10:00:00Z'),
+      createdAt: new Date('2026-11-10T10:00:00Z'),
+      contractStart: new Date('2026-11-10T10:00:00Z'),
+      deliveredWeeks: 49,
       processedAt: new Date('2027-01-05T10:00:00Z'),
     },
   ].map((demande) => ({ type: 'ANNUAL', basketSize: 'SMALL', pricingType: 'NORMAL', ...demande })),
@@ -50,13 +64,15 @@ afterAll(() => {
 });
 
 const ATTENDU = {
-  'demande-janvier': 21 * 49,
-  'demande-decembre': 19 * 49,
+  // Envoyée en décembre, au prix de janvier voté d'avance.
+  'renouvellement-decembre': 21 * 49,
+  'prorata-mars': 21 * 43,
+  // Demande antérieure, période remplie par la migration : la grille de son envoi.
   'demande-approuvee': 19 * 49,
 };
 
 describe('Prix affiché pour une demande d\'abonnement', () => {
-  it('la liste prend la grille du jour de chaque demande, approuvée ou non', async () => {
+  it('la liste prend la grille du premier jour de chaque contrat, approuvée ou non', async () => {
     const { statut, corps } = await appeler(getAllRequests, { query: {} });
 
     expect(statut).toBe(200);

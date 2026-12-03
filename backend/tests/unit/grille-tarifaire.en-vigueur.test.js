@@ -11,6 +11,8 @@ const { registre, DEMANDE_1999 } = vi.hoisted(() => ({
   DEMANDE_1999: {
     id: 'demande-1999', status: 'PENDING', type: 'ANNUAL', basketSize: 'SMALL', pricingType: 'NORMAL',
     createdAt: new Date('1999-12-31T12:00:00Z'),
+    contractStart: new Date('1999-12-31T12:00:00Z'),
+    deliveredWeeks: 49,
   },
 }));
 

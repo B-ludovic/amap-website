@@ -25,6 +25,13 @@ export function describeClosure(closure) {
    Deux appelants s'appuient dessus : le job de génération, qui refuse de tirer
    un panier pour une semaine fermée, et la création de permanence, qui refuse
    d'inscrire des bénévoles un jour sans distribution. */
+// Fermetures pas encore terminées à cette date : celles qu'un prorata doit déduire.
+export function findUpcomingClosures(from = new Date()) {
+  return prisma.amapClosure.findMany({
+    where: { endDate: { gte: getUtcDayBounds(from).start } }
+  });
+}
+
 export async function findClosureCovering(date) {
   const { start, end } = getUtcDayBounds(date);
 

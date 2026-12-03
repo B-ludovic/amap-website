@@ -6,8 +6,8 @@
    s'est produit — trois totaux différents circulaient pour le même contrat, dont
    un imprimé sur le PDF signé par les deux parties. Seuls deux nombres font
    foi : le prix hebdomadaire, lu dans une grille du registre PricingGrid, et le
-   nombre de semaines livrées, en dur ci-dessous ; tout le reste est calculé, ici
-   et nulle part ailleurs.
+   nombre de semaines livrées, porté par le contrat ; tout le reste est calculé,
+   ici et nulle part ailleurs.
 
    Le tarif solidaire correspond à la part de l'adhérent (20 %), les 80 %
    restants étant pris en charge par le Secours Catholique. */
@@ -17,7 +17,8 @@ export const weeklyPrice = (grid, basketSize) => (
 );
 
 /* Semaines effectivement livrées, fermetures de l'AMAP déduites : on ne facture
-   que les paniers distribués, d'où 49 et non 52 sur l'année. */
+   que les paniers distribués, d'où 49 et non 52 sur l'année. Ce sont les
+   formules pleines ; un prorata porte son propre nombre (subscriptionCalendar). */
 export const DELIVERED_WEEKS = { ANNUAL: 49, DISCOVERY: 12 };
 
 export const SOLIDARITY_SHARE = 0.20;
@@ -87,13 +88,15 @@ export function formatInstallments(amounts) {
     .join(' et ');
 }
 
-export function computeSubscriptionPrice({ type, basketSize, pricingType = 'NORMAL' }, grid) {
+export function computeSubscriptionPrice(
+  { type, basketSize, pricingType = 'NORMAL', deliveredWeeks = DELIVERED_WEEKS[type] },
+  grid
+) {
   const weekly = weeklyPrice(grid, basketSize);
-  const weeks = DELIVERED_WEEKS[type];
 
-  if (weekly === undefined || weeks === undefined) return 0;
+  if (weekly === undefined || deliveredWeeks === undefined) return 0;
 
-  const total = weekly * weeks;
+  const total = weekly * deliveredWeeks;
 
   return toCents(pricingType === 'SOLIDARITY' ? total * SOLIDARITY_SHARE : total);
 }
@@ -185,40 +188,29 @@ export const installmentsFor = (price) => Object.fromEntries(
    d'arrondi vivant chacune de leur côté finissent toujours par diverger, et
    celle-ci est imprimée sur un contrat signé par les deux parties. */
 export function getPricingGrid(pricingGrid) {
-  const grid = {};
-
-  for (const type of Object.keys(DELIVERED_WEEKS)) {
-    grid[type] = {};
-
-    for (const basketSize of Object.keys(BASKET_LABEL)) {
-      const price = computeSubscriptionPrice({ type, basketSize }, pricingGrid);
-      const priceSolidarity = computeSubscriptionPrice({ type, basketSize, pricingType: 'SOLIDARITY' }, pricingGrid);
-
-      grid[type][basketSize] = {
-        name: `${TYPE_LABEL[type]} - ${BASKET_LABEL[basketSize]}`,
-        weight: BASKET_WEIGHT[basketSize],
-        weeks: DELIVERED_WEEKS[type],
-        weeklyPrice: weeklyPrice(pricingGrid, basketSize),
-        price,
-        priceSolidarity,
-        installments: installmentsFor(price),
-        installmentsSolidarity: installmentsFor(priceSolidarity),
-      };
-    }
-  }
-
-  return grid;
+  return Object.fromEntries(
+    Object.keys(DELIVERED_WEEKS).map((type) => [type, pricingBySize(type, pricingGrid)])
+  );
 }
 
-/* Durée d'engagement : un an pour l'annuel, trois mois pour la découverte. */
-export function computeEndDate(type, startDate = new Date()) {
-  const endDate = new Date(startDate);
+// Les deux tailles d'une formule ; `deliveredWeeks` pour un prorata.
+export function pricingBySize(type, pricingGrid, deliveredWeeks = DELIVERED_WEEKS[type]) {
+  return Object.fromEntries(Object.keys(BASKET_LABEL).map((basketSize) => {
+    const price = computeSubscriptionPrice({ type, basketSize, deliveredWeeks }, pricingGrid);
+    const priceSolidarity = computeSubscriptionPrice(
+      { type, basketSize, pricingType: 'SOLIDARITY', deliveredWeeks },
+      pricingGrid
+    );
 
-  if (type === 'ANNUAL') {
-    endDate.setFullYear(endDate.getFullYear() + 1);
-  } else {
-    endDate.setMonth(endDate.getMonth() + 3);
-  }
-
-  return endDate;
+    return [basketSize, {
+      name: `${TYPE_LABEL[type]} - ${BASKET_LABEL[basketSize]}`,
+      weight: BASKET_WEIGHT[basketSize],
+      weeks: deliveredWeeks,
+      weeklyPrice: weeklyPrice(pricingGrid, basketSize),
+      price,
+      priceSolidarity,
+      installments: installmentsFor(price),
+      installmentsSolidarity: installmentsFor(priceSolidarity),
+    }];
+  }));
 }

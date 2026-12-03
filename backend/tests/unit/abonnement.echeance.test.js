@@ -36,6 +36,11 @@ vi.mock('../../src/config/database.js', () => ({
         .filter((c) => where.status.in.includes(c.status) && c.endDate < where.endDate.lt)
         .map((c) => ({ ...c })),
 
+      // Le contrat suivant du même adhérent, s'il en a signé un.
+      findFirst: async ({ where }) => base.contrats.find((c) => c.user.id === where.userId
+        && where.status.in.includes(c.status)
+        && c.startDate > where.startDate.gt) ?? null,
+
       updateMany: async ({ where, data }) => {
         const contrat = trouver(where.id);
         if (!contrat || !where.status.in.includes(contrat.status)) return { count: 0 };
@@ -53,11 +58,12 @@ const JOUR = 24 * 60 * 60 * 1000;
 const ilYA = (jours) => new Date(Date.now() - jours * JOUR);
 const dans = (jours) => new Date(Date.now() + jours * JOUR);
 
-const contrat = (statut, fin, id = 'contrat-0001') => ({
+const contrat = (statut, fin, id = 'contrat-0001', debut = ilYA(365)) => ({
   id,
   subscriptionNumber: `AMAP-2026-${id.slice(-4)}`,
   status: statut,
   type: 'ANNUAL',
+  startDate: debut,
   endDate: fin,
   user: { id: 'user-0001', email: 'camille@example.org', firstName: 'Camille' },
 });
@@ -107,6 +113,25 @@ describe('Un contrat arrivé à son terme se clôt', () => {
 
     expect(trouver('contrat-0001').status).toBe('CANCELLED');
     expect(messages).toHaveLength(0);
+  });
+});
+
+describe('Un adhérent qui a déjà signé la suite', () => {
+  it.each(['PENDING', 'ACTIVE'])('clôt sans avis de fin quand le contrat suivant est %s', async (statut) => {
+    base.contrats = [contrat('ACTIVE', ilYA(2)), contrat(statut, dans(364), 'contrat-0002', ilYA(1))];
+
+    await expireEndedSubscriptions();
+
+    expect(trouver('contrat-0001').status).toBe('EXPIRED');
+    expect(messages).toHaveLength(0);
+  });
+
+  it('reçoit l\'avis de fin quand le contrat suivant est annulé', async () => {
+    base.contrats = [contrat('ACTIVE', ilYA(2)), contrat('CANCELLED', dans(364), 'contrat-0002', ilYA(1))];
+
+    await expireEndedSubscriptions();
+
+    expect(messages).toEqual([{ id: 'contrat-0001', email: 'camille@example.org' }]);
   });
 });
 

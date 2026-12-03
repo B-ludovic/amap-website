@@ -105,6 +105,11 @@ model SubscriptionRequest {
   pricingType   PricingType  @default(NORMAL)
   paymentType   String       @default("1")
 
+  // Période et paniers du contrat, fixés à l'envoi (subscriptionCalendar)
+  contractStart  DateTime
+  contractEnd    DateTime
+  deliveredWeeks Int
+
   message       String?  @db.Text
   
   status        RequestStatus @default(PENDING)
@@ -113,6 +118,7 @@ model SubscriptionRequest {
   processedBy   String?
   
   user          User?    @relation(fields: [userId], references: [id])
+  subscription  Subscription?
   
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -288,14 +294,19 @@ model Subscription {
   endDate         DateTime
   
   price           Float
+  deliveredWeeks  Int      // Paniers que le prix paie : 49, 12 ou un prorata
   paidAmount      Float    @default(0)
   pricingGridId   String
 
   pickupLocationId String
 
+  // Demande dont l'approbation a créé ce contrat ; aucune pour un contrat saisi par l'admin
+  requestId       String?  @unique
+
   user            User            @relation(fields: [userId], references: [id])
   pickupLocation  PickupLocation  @relation(fields: [pickupLocationId], references: [id])
   pricingGrid     PricingGrid     @relation(fields: [pricingGridId], references: [id], onDelete: Restrict)
+  request         SubscriptionRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
 
   pickups         WeeklyPickup[]
   pauses          SubscriptionPause[]

@@ -5,7 +5,7 @@ import api from '../../../lib/api';
 import { useModal } from '../../../contexts/ModalContext';
 import AdminModal from '../../../components/admin/AdminModal';
 import AdminPagination from '../../../components/admin/AdminPagination';
-import { dayMonthYear, longDate, euro, phone, plural } from '../../../lib/format';
+import { dayMonthYear, dayMonthYearLong, longDate, euro, phone, plural } from '../../../lib/format';
 
 /* Les cinq statuts de l'enum RequestStatus. La maquette n'en montrait que
    trois ; « en cours » et « archivée » existent en base et doivent avoir leur
@@ -40,6 +40,14 @@ function formulaOf(request) {
 
 function pricingOf(request) {
   return `${PRICING_LABELS[request.pricingType] ?? request.pricingType} — ${euro(request.price)}`;
+}
+
+function periodOf(request) {
+  return `du ${dayMonthYearLong(request.contractStart)} au ${dayMonthYearLong(request.contractEnd)}`;
+}
+
+function distributionsOf(request) {
+  return `${request.deliveredWeeks} ${plural(request.deliveredWeeks, 'distribution', 'distributions')}`;
 }
 
 export default function AdminSubscriptionRequestsPage() {
@@ -85,8 +93,9 @@ export default function AdminSubscriptionRequestsPage() {
   };
 
   /* L'approbation crée le contrat : elle échoue si le demandeur n'a pas encore
-     de compte ou s'il a déjà un abonnement vivant. On laisse remonter le
-     message du serveur, qui dit précisément lequel des deux cas s'applique. */
+     de compte, s'il a déjà un contrat vivant sur la même période, ou si cette
+     période est finie. On laisse remonter le message du serveur, qui dit
+     précisément quel cas s'applique. */
   const handleApprove = () => {
     const request = selected;
     showConfirm(
@@ -193,6 +202,10 @@ export default function AdminSubscriptionRequestsPage() {
                       <dd className="def-value">{formulaOf(request)}</dd>
                     </div>
                     <div className="def-row">
+                      <dt className="def-label">Période</dt>
+                      <dd className="def-value">{periodOf(request)} · {distributionsOf(request)}</dd>
+                    </div>
+                    <div className="def-row">
                       <dt className="def-label">Tarif</dt>
                       <dd className="def-value">{pricingOf(request)}</dd>
                     </div>
@@ -260,6 +273,14 @@ export default function AdminSubscriptionRequestsPage() {
             <div>
               <span className="admin-field-label">Tarification</span>
               <div className="admin-fact-value admin-fact-value-mono">{pricingOf(selected)}</div>
+            </div>
+            <div>
+              <span className="admin-field-label">Période du contrat</span>
+              <div className="admin-fact-value">{periodOf(selected)}</div>
+            </div>
+            <div>
+              <span className="admin-field-label">Distributions</span>
+              <div className="admin-fact-value">{distributionsOf(selected)}</div>
             </div>
           </div>
 

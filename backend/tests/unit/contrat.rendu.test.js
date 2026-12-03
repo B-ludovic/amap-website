@@ -19,6 +19,7 @@ const ABONNEMENT = {
   basketSize: 'SMALL',
   pricingType: 'NORMAL',
   price: 931,
+  deliveredWeeks: 49,
   pricingGrid: { smallWeeklyPrice: 19, largeWeeklyPrice: 29.8 },
   subscriptionNumber: 'SUB-2026-001',
   startDate: new Date('2026-01-07T12:00:00Z'),
@@ -121,5 +122,15 @@ describe('Contrat — prix du panier', () => {
     expect(html).toContain('grand panier / 32,00 €');
     expect(html).toContain(`1 chèque de 1${ESPACE}029,00${ESPACE}€`);
     expect(html).toContain(`1 chèque de 1${ESPACE}568,00${ESPACE}€`);
+  });
+
+  it('imprime le nombre de paniers du contrat, pas celui de la formule pleine', () => {
+    const html = rendre(camille, { ...ABONNEMENT, price: 703, deliveredWeeks: 37 });
+
+    expect(html).toContain('comporte 37 paniers livrés');
+    expect(html).toContain(`1 chèque de 703,00${ESPACE}€`);
+    expect(html).toContain(`1 chèque de 1${ESPACE}102,60${ESPACE}€`);
+    expect(html).toMatch(/>37<\/td>/);
+    expect(html).not.toMatch(/>49<\/td>/);
   });
 });

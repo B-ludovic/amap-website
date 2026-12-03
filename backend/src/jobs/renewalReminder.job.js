@@ -1,23 +1,38 @@
 import { prisma } from '../config/database.js';
 import emailService from '../services/email.service.js';
 import { safeMessage } from '../utils/safeMessage.js';
+import { parisMidnight, parisYear } from '../utils/parisDate.js';
 
-const REMINDER_DAYS = 30;
+/* Les adhésions de l'année suivante ouvrent le 1er décembre, à Paris : chaque
+   contrat qui finit le 31 décembre reçoit alors une proposition de continuer,
+   une seule fois, sauf si la suite est déjà demandée ou signée. */
+export async function checkRenewalReminders(now = new Date()) {
+  const year = parisYear(now);
 
-export async function checkRenewalReminders() {
-  const now = new Date();
-  const reminderCutoff = new Date();
-  reminderCutoff.setDate(reminderCutoff.getDate() + REMINDER_DAYS);
+  if (now < parisMidnight(`${year}-12-01`)) {
+    console.log('[RenewalJob] Adhésions de l\'année suivante pas encore ouvertes');
+    return;
+  }
 
-  // Abonnements actifs expirant dans 30 jours dont le rappel n'a pas encore été envoyé
+  const nextYearStart = parisMidnight(`${year + 1}-01-01`);
+
   const subscriptions = await prisma.subscription.findMany({
     where: {
-      status: 'ACTIVE',
-      endDate: { gte: now, lte: reminderCutoff },
+      status: { in: ['ACTIVE', 'PAUSED'] },
+      endDate: { gte: parisMidnight(`${year}-12-31`), lt: nextYearStart },
       renewalReminderSentAt: null,
+      user: {
+        subscriptionRequests: {
+          none: { status: { in: ['PENDING', 'IN_PROGRESS', 'APPROVED'] }, contractStart: { gte: nextYearStart } },
+        },
+        subscriptions: {
+          none: { status: { in: ['PENDING', 'ACTIVE', 'PAUSED'] }, startDate: { gte: nextYearStart } },
+        },
+      },
     },
     include: {
       user: { select: { email: true, firstName: true, lastName: true } },
+      request: { select: { paymentType: true } },
     },
   });
 

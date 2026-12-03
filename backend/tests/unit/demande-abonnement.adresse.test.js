@@ -23,6 +23,7 @@ vi.mock('../../src/config/database.js', () => ({
         return data;
       },
     },
+    amapClosure: { findMany: async () => [] },
     subscriptionRequest: {
       findFirst: async () => base.enCours,
       create: async ({ data }) => {

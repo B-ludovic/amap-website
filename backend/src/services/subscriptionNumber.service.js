@@ -1,7 +1,7 @@
 import { prisma } from '../config/database.js';
 import { parisYear } from '../utils/parisDate.js';
 import { findGridInForce } from './pricingGrid.service.js';
-import { computeSubscriptionPrice } from '../utils/subscriptionPricing.js';
+import { computeSubscriptionPrice, DELIVERED_WEEKS } from '../utils/subscriptionPricing.js';
 
 /* NUMÉRO DE CONTRAT
 
@@ -79,17 +79,25 @@ const isNumberCollision = (error) => (
    est refusée — et le nouvel essai qui suit, lequel relit un maximum entre-temps
    augmenté et prend le numéro d'après. La transaction sert l'atomicité de
    l'ensemble, le rattrapage sert la concurrence. */
-export const createSubscriptionWithNumber = async ({ data, include, pricedAt = data.startDate }) => {
-  /* Prix et grille sortent de la même ligne : ils ne peuvent pas se contredire.
-     Lue hors transaction, une grille n'étant jamais modifiée. `pricedAt` : la date
-     de début par défaut, le jour de la demande pour une approbation. */
-  const grid = await findGridInForce(pricedAt);
-  const pricing = { pricingGridId: grid.id, price: computeSubscriptionPrice(data, grid) };
+export const createSubscriptionWithNumber = async ({ data, include, guard }) => {
+  /* Prix et grille sortent de la même ligne, prix et semaines du même nombre :
+     ils ne peuvent pas se contredire. Lue hors transaction, une grille n'étant
+     jamais modifiée. Sans `deliveredWeeks`, la formule pleine. */
+  const grid = await findGridInForce(data.startDate);
+  const deliveredWeeks = data.deliveredWeeks ?? DELIVERED_WEEKS[data.type];
+  const pricing = {
+    pricingGridId: grid.id,
+    deliveredWeeks,
+    price: computeSubscriptionPrice({ ...data, deliveredWeeks }, grid)
+  };
   let lastError;
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     try {
       return await prisma.$transaction(async (tx) => {
+        // Contrôles et écritures de l'appelant, annulés avec la création s'ils échouent.
+        if (guard) await guard(tx);
+
         const subscriptionNumber = await nextNumber(tx);
 
         return tx.subscription.create({

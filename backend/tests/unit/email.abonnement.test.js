@@ -38,6 +38,48 @@ describe('Un contrat actif s\'annonce comme tel', () => {
   });
 });
 
+describe('La période du contrat', () => {
+  it('donne les dates à Paris et le nombre de distributions', async () => {
+    await emails.sendSubscriptionConfirmation(contratEnAttente, adherente, { paymentType: '1' });
+
+    expect(dernierMessage().html).toContain('<strong>Période :</strong> du 1er janvier 2026 au 31 décembre 2026 (49 distributions)');
+  });
+
+  it('annonce un prorata avec ses propres dates et paniers', async () => {
+    const prorata = { ...contratEnAttente, startDate: new Date('2026-03-10T23:00:00.000Z'), deliveredWeeks: 39 };
+
+    await emails.sendSubscriptionConfirmation(prorata, adherente, { paymentType: '1' });
+
+    expect(dernierMessage().html).toContain('du 11 mars 2026 au 31 décembre 2026 (39 distributions)');
+  });
+});
+
+describe('La proposition de continuer l\'année suivante', () => {
+  it('annonce l\'année qui suit la fin du contrat', async () => {
+    await emails.sendRenewalReminderEmail(contrat, adherente);
+    const { subject, html } = dernierMessage();
+
+    expect(subject).toBe('Continuer avec Aux P\'tits Pois en 2027');
+    expect(html).toContain('se termine le <strong>31 décembre 2026</strong>');
+  });
+
+  it('pré-remplit une demande d\'annuel avec la formule et la modalité du contrat', async () => {
+    const decouverteSolidaire = { ...contrat, type: 'DISCOVERY', basketSize: 'LARGE', pricingType: 'SOLIDARITY', request: { paymentType: '4' } };
+
+    await emails.sendRenewalReminderEmail(decouverteSolidaire, adherente);
+
+    expect(dernierMessage().html).toContain(
+      'href="https://auxptitspois.test/demande-abonnement?type=ANNUAL&amp;size=LARGE&amp;pricing=SOLIDARITY&amp;payment=4"'
+    );
+  });
+
+  it('laisse la modalité au choix quand le contrat ne vient pas d\'une demande', async () => {
+    await emails.sendRenewalReminderEmail(contrat, adherente);
+
+    expect(dernierMessage().html).toContain('href="https://auxptitspois.test/demande-abonnement?type=ANNUAL&amp;size=SMALL&amp;pricing=NORMAL"');
+  });
+});
+
 describe('Un contrat en attente de règlement ne s\'annonce pas activé', () => {
   it('change de sujet et de promesse', async () => {
     await emails.sendSubscriptionConfirmation(contratEnAttente, adherente, { paymentType: '4' });

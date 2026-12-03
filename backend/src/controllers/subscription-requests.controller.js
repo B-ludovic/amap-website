@@ -12,16 +12,44 @@ import { logAudit } from '../services/audit.service.js';
 import { createSubscriptionWithNumber } from '../services/subscriptionNumber.service.js';
 import { SubscriptionRequestSchema } from '../utils/validation.schemas.js';
 import { normalizeTitleCase } from '../utils/normalize.js';
-import { computeSubscriptionPrice, computeEndDate } from '../utils/subscriptionPricing.js';
+import { computeSubscriptionPrice, pricingBySize } from '../utils/subscriptionPricing.js';
 import { findGridInForce, listGridsNewestFirst, gridAt } from '../services/pricingGrid.service.js';
+import { findUpcomingClosures } from '../services/closure.service.js';
+import { subscriptionOffer } from '../utils/subscriptionCalendar.js';
+import { parisLongDate } from '../utils/parisDate.js';
 
-/* Le prix n'est pas stocké sur la demande : il découle de la formule choisie.
-   On le calcule à la lecture pour que l'administration annonce le montant exact
-   du contrat qui sera créé, sans recopier la grille côté navigateur. Grille du
-   jour de la demande, comme à l'approbation. */
+/* Le prix n'est pas stocké sur la demande : il découle de la formule choisie et
+   des paniers fixés à l'envoi. On le calcule à la lecture pour que
+   l'administration annonce le montant exact du contrat qui sera créé, sans
+   recopier la grille côté navigateur. Grille du premier jour du contrat. */
 const withPrice = (request, grid) => ({
   ...request,
   price: computeSubscriptionPrice(request, grid)
+});
+
+const SUBSCRIPTION_TYPES = ['ANNUAL', 'DISCOVERY'];
+
+const offerAt = async (type, sentAt) => subscriptionOffer(type, sentAt, await findUpcomingClosures(sentAt));
+
+const closedOfferMessage = (offer) => (offer.type === 'DISCOVERY'
+  ? `L'abonnement Découverte se demande du 1er au 30 septembre. Prochaine ouverture : le ${parisLongDate(offer.opensAt)}.`
+  : `Plus aucune distribution n'est prévue d'ici la fin de l'année. Les adhésions pour l'année prochaine ouvrent le ${parisLongDate(offer.opensAt)}.`);
+
+// CALENDRIER DES ADHÉSIONS (PUBLIC) — formules ouvertes aujourd'hui, période et prix.
+export const getCalendar = asyncHandler(async (_req, res) => {
+  const now = new Date();
+  const closures = await findUpcomingClosures(now);
+  const offers = {};
+
+  for (const type of SUBSCRIPTION_TYPES) {
+    const offer = subscriptionOffer(type, now, closures);
+
+    offers[type] = offer.open
+      ? { ...offer, pricing: pricingBySize(type, await findGridInForce(offer.contractStart), offer.deliveredWeeks) }
+      : offer;
+  }
+
+  res.json({ success: true, data: { offers } });
 });
 
 // SOUMETTRE UNE DEMANDE D'ABONNEMENT (UTILISATEUR CONNECTÉ)
@@ -50,6 +78,9 @@ export const submitRequest = asyncHandler(async (req, res) => {
   const parsed = SubscriptionRequestSchema.safeParse({ type, basketSize, pricingType, paymentType, message, street, postalCode, city });
   if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
   const address = normalizeTitleCase(`${parsed.data.street}, ${parsed.data.postalCode} ${parsed.data.city}`);
+
+  const offer = await offerAt(type, new Date());
+  if (!offer.open) throw new HttpConflictError(closedOfferMessage(offer));
 
   // Vérifier qu'il n'a pas déjà une demande en attente
   const existingRequest = await prisma.subscriptionRequest.findFirst({
@@ -82,6 +113,9 @@ export const submitRequest = asyncHandler(async (req, res) => {
         basketSize,
         pricingType,
         paymentType,
+        contractStart: offer.contractStart,
+        contractEnd: offer.contractEnd,
+        deliveredWeeks: offer.deliveredWeeks,
         message,
         status: 'PENDING'
       }
@@ -128,7 +162,7 @@ export const getAllRequests = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     data: {
-      requests: requests.map((request) => withPrice(request, gridAt(grids, request.createdAt))),
+      requests: requests.map((request) => withPrice(request, gridAt(grids, request.contractStart))),
       pagination: {
         total,
         page: parsedPage,
@@ -153,7 +187,7 @@ export const getRequestById = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    data: withPrice(request, await findGridInForce(request.createdAt))
+    data: withPrice(request, await findGridInForce(request.contractStart))
   });
 });
 
@@ -247,25 +281,14 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
     throw new HttpBadRequestError('Le compte utilisateur associé à cette demande est invalide');
   }
 
-  // 3. Vérifier qu'il n'a pas déjà un abonnement actif
-  const existingSubscription = await prisma.subscription.findFirst({
-    where: {
-      userId: user.id,
-      status: {
-        in: ['ACTIVE', 'PENDING']
-      }
-    }
-  });
-
-  if (existingSubscription) {
-    throw new HttpConflictError('Cet utilisateur a déjà un abonnement actif');
+  // 3. Une période finie ne se rattrape pas : l'adhérent renvoie une demande.
+  if (request.contractEnd < new Date()) {
+    throw new HttpConflictError(
+      `La période de cette demande a pris fin le ${parisLongDate(request.contractEnd)} : l'adhérent doit envoyer une nouvelle demande.`
+    );
   }
 
-  // 4. Calculer les dates
-  const startDate = new Date();
-  const endDate = computeEndDate(request.type, startDate);
-
-  // 5. Récupérer le point de retrait par défaut
+  // 4. Récupérer le point de retrait par défaut
   const pickupLocation = await prisma.pickupLocation.findFirst({
     where: { isActive: true }
   });
@@ -274,20 +297,57 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
     throw new HttpBadRequestError('Aucun point de retrait actif trouvé');
   }
 
-  // 6. Créer l'abonnement — le numéro lui est attribué à l'insertion. Prix du
-  // jour de la demande : celui que le formulaire affichait.
+  // 5. Créer l'abonnement — le numéro lui est attribué à l'insertion. Période,
+  // paniers et grille sont ceux que la demande a fixés à son envoi.
   const subscription = await createSubscriptionWithNumber({
-    pricedAt: request.createdAt,
     data: {
       userId: user.id,
+      requestId: request.id,
       type: request.type,
       basketSize: request.basketSize,
       pricingType: request.pricingType,
       status: 'PENDING', // En attente de paiement
-      startDate,
-      endDate,
+      startDate: request.contractStart,
+      endDate: request.contractEnd,
+      deliveredWeeks: request.deliveredWeeks,
       paidAmount: 0,
       pickupLocationId: pickupLocation.id
+    },
+    // Dans la transaction de la création. Le verrou par adhérent fait attendre une
+    // seconde approbation simultanée, qui voit alors le contrat de la première.
+    guard: async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`;
+
+      // Un contrat vivant qui recouvre la période bloque ; celui de l'année qui
+      // finit ne bloque pas le renouvellement de décembre.
+      const overlapping = await tx.subscription.findFirst({
+        where: {
+          userId: user.id,
+          status: { in: ['ACTIVE', 'PENDING', 'PAUSED'] },
+          startDate: { lte: request.contractEnd },
+          endDate: { gte: request.contractStart }
+        }
+      });
+
+      if (overlapping) {
+        throw new HttpConflictError(
+          `Cet utilisateur a déjà un contrat sur cette période (n° ${overlapping.subscriptionNumber}, jusqu'au ${parisLongDate(overlapping.endDate)})`
+        );
+      }
+
+      const { count } = await tx.subscriptionRequest.updateMany({
+        where: { id, status: { not: 'APPROVED' } },
+        data: {
+          status: 'APPROVED',
+          adminNotes: adminNotes || '',
+          processedAt: new Date(),
+          processedBy: req.user.id
+        }
+      });
+
+      if (count === 0) {
+        throw new HttpConflictError('Cette demande a déjà été approuvée');
+      }
     },
     include: {
       user: {
@@ -303,18 +363,7 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
     }
   });
 
-  // 7. Mettre à jour le statut de la demande
-  await prisma.subscriptionRequest.update({
-    where: { id },
-    data: {
-      status: 'APPROVED',
-      adminNotes: adminNotes || '',
-      processedAt: new Date(),
-      processedBy: req.user.id
-    }
-  });
-
-  // 8. Envoyer email de confirmation — la modalité vient de la demande, le
+  // 6. Envoyer email de confirmation — la modalité vient de la demande, le
   // contrat ne la porte pas : c'est elle qui dit combien de chèques préparer.
   await emailService.sendSubscriptionConfirmation(subscription, user, { paymentType: request.paymentType });
 
@@ -352,15 +401,9 @@ export const generateContract = asyncHandler(async (req, res) => {
     throw new HttpBadRequestError('Le contrat ne peut être généré que pour les demandes approuvées');
   }
 
-  // 2. Récupérer l'abonnement créé
-  const subscription = await prisma.subscription.findFirst({
-    where: {
-      user: {
-        email: request.email
-      },
-      type: request.type,
-      basketSize: request.basketSize
-    },
+  // 2. Récupérer le contrat que son approbation a créé
+  const subscription = await prisma.subscription.findUnique({
+    where: { requestId: request.id },
     include: {
       user: {
         select: {
@@ -373,9 +416,6 @@ export const generateContract = asyncHandler(async (req, res) => {
       },
       pickupLocation: true,
       pricingGrid: true
-    },
-    orderBy: {
-      createdAt: 'desc'
     }
   });
 

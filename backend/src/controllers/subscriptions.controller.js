@@ -240,8 +240,7 @@ const getAllSubscriptions = asyncHandler(async (req, res) => {
   const subscriptionsWithRemaining = subscriptions.map(sub => ({
     ...sub,
     pickupsRemaining: computeRemainingPickups({
-      startDate: sub.startDate,
-      endDate: sub.endDate,
+      deliveredWeeks: sub.deliveredWeeks,
       pickupsDone: sub._count.pickups
     })
   }));
@@ -335,8 +334,7 @@ const getSubscriptionById = asyncHandler(async (req, res) => {
       ...subscription,
       pickupsDone,
       pickupsRemaining: computeRemainingPickups({
-        startDate: subscription.startDate,
-        endDate: subscription.endDate,
+        deliveredWeeks: subscription.deliveredWeeks,
         pickupsDone
       }),
       // Chèques que la remise écrira : découpés depuis le prix du contrat, pas depuis une grille.
@@ -884,73 +882,83 @@ const resumeSubscription = asyncHandler(async (req, res) => {
   });
 });
 
-// MON ABONNEMENT (ADHÉRENT)
+/* Les chèques de l'adhérent, dans l'ordre où ils partiront en banque.
+   C'est lui qui les a écrits : il a le droit de savoir ce que
+   l'association en a fait, et surtout quand le prochain sera encaissé.
+   Sans cela son espace lui annonce « reste 888 € » alors qu'il a remis
+   son enveloppe le mois dernier.
+
+   Champs choisis un par un : rien de ce qui relève de la tenue interne
+   des comptes n'a de raison de descendre jusqu'au navigateur. */
+const MEMBER_PAYMENTS = {
+  select: {
+    id: true,
+    amount: true,
+    status: true,
+    dueDate: true,
+    depositedAt: true,
+    paidAt: true,
+    checkNumber: true
+  },
+  orderBy: { dueDate: 'asc' }
+};
+
+// MES CONTRATS (ADHÉRENT) — celui qui court, et le suivant s'il est déjà signé.
 const getMySubscription = asyncHandler(async (req, res) => {
   const userId = req.user.id;
+  const now = new Date();
 
-  const subscription = await prisma.subscription.findFirst({
-    where: {
-      userId,
-      status: { in: ['ACTIVE', 'PAUSED'] }
-    },
-    include: {
-      pickupLocation: true,
-      pickups: {
-        include: {
-          weeklyBasket: {
-            select: {
-              weekNumber: true,
-              year: true,
-              distributionDate: true
+  const [current, upcoming] = await Promise.all([
+    prisma.subscription.findFirst({
+      where: {
+        userId,
+        status: { in: ['ACTIVE', 'PAUSED'] },
+        startDate: { lte: now },
+        endDate: { gte: now }
+      },
+      orderBy: { startDate: 'desc' },
+      include: {
+        pickupLocation: true,
+        pickups: {
+          include: {
+            weeklyBasket: {
+              select: {
+                weekNumber: true,
+                year: true,
+                distributionDate: true
+              }
             }
-          }
+          },
+          orderBy: {
+            pickupDate: 'desc'
+          },
+          take: 5
         },
-        orderBy: {
-          pickupDate: 'desc'
+        // Toutes les pauses de la saison, passées comprises : l'espace adhérent
+        // affiche le solde de semaines restantes, qui serait faux si les pauses
+        // déjà écoulées étaient filtrées.
+        pauses: {
+          orderBy: { startDate: 'asc' }
         },
-        take: 5
-      },
-      // Toutes les pauses de la saison, passées comprises : l'espace adhérent
-      // affiche le solde de semaines restantes, qui serait faux si les pauses
-      // déjà écoulées étaient filtrées.
-      pauses: {
-        orderBy: { startDate: 'asc' }
-      },
-
-      /* Les chèques de l'adhérent, dans l'ordre où ils partiront en banque.
-         C'est lui qui les a écrits : il a le droit de savoir ce que
-         l'association en a fait, et surtout quand le prochain sera encaissé.
-         Sans cela son espace lui annonce « reste 888 € » alors qu'il a remis
-         son enveloppe le mois dernier.
-
-         Champs choisis un par un : rien de ce qui relève de la tenue interne
-         des comptes n'a de raison de descendre jusqu'au navigateur. */
-      payments: {
-        select: {
-          id: true,
-          amount: true,
-          status: true,
-          dueDate: true,
-          depositedAt: true,
-          paidAt: true,
-          checkNumber: true
-        },
-        orderBy: { dueDate: 'asc' }
+        payments: MEMBER_PAYMENTS
       }
-    }
-  });
-
-  if (!subscription) {
-    return res.json({
-      success: true,
-      message: 'Aucun abonnement actif',
-      data: null
-    });
-  }
+    }),
+    // En attente de règlement compris : un renouvellement approuvé s'annonce aussi.
+    prisma.subscription.findFirst({
+      where: {
+        userId,
+        status: { in: ['ACTIVE', 'PAUSED', 'PENDING'] },
+        startDate: { gt: now }
+      },
+      orderBy: { startDate: 'asc' },
+      include: { payments: MEMBER_PAYMENTS }
+    })
+  ]);
 
   res.json({
     success: true,
-    data: subscription
+    ...(!current && !upcoming && { message: 'Aucun abonnement actif' }),
+    data: { current, upcoming }
   });
 });
 
@@ -1023,7 +1031,8 @@ const generateContractFromSubscription = asyncHandler(async (req, res) => {
         }
       },
       pickupLocation: true,
-      pricingGrid: true
+      pricingGrid: true,
+      request: { select: { paymentType: true } }
     }
   });
 
@@ -1036,18 +1045,8 @@ const generateContractFromSubscription = asyncHandler(async (req, res) => {
     throw new HttpForbiddenError('Accès refusé à ce contrat');
   }
 
-  // 2. Retrouver la demande associée pour récupérer le paymentType
-  const request = await prisma.subscriptionRequest.findFirst({
-    where: {
-      email: subscription.user.email,
-      type: subscription.type,
-      basketSize: subscription.basketSize,
-      status: 'APPROVED'
-    },
-    orderBy: { createdAt: 'desc' }
-  });
-
-  const paymentType = request?.paymentType ?? '1';
+  // 2. La modalité de paiement vient de la demande qui a créé le contrat
+  const paymentType = subscription.request?.paymentType ?? '1';
 
   // 3. Générer le PDF
   const pdfBuffer = await contractService.generateContract(subscription, subscription.user, paymentType);

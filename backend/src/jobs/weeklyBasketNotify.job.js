@@ -51,7 +51,7 @@ export async function reprendreNotificationsPaniers() {
   });
 
   for (const panier of candidats) {
-    const restants = await destinatairesRestants(panier.id);
+    const restants = await destinatairesRestants(panier);
 
     if (restants.length === 0) continue;
 

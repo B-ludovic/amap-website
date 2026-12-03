@@ -279,7 +279,7 @@ const publishWeeklyBasket = asyncHandler(async (req, res) => {
     include: itemsInclude
   });
 
-  const recipients = await destinatairesRestants(id);
+  const recipients = await destinatairesRestants(published);
 
   /* La boucle quitte la requête : deux cents abonnés demandent des minutes, et
      l'administratrice ne doit pas les attendre. Son avancement s'écrit sur la
