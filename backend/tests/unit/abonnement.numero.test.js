@@ -8,6 +8,7 @@ const { essais } = vi.hoisted(() => ({ essais: { issues: [], appels: 0 } }));
 
 vi.mock('../../src/config/database.js', () => ({
   prisma: {
+    pricingGrid: { findFirst: async () => ({ id: 'grille-1' }) },
     $transaction: async (travail) => {
       const issue = essais.issues[essais.appels];
       essais.appels += 1;

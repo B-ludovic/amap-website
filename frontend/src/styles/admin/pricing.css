@@ -1,0 +1,105 @@
+/* Tarifs — prix du panier en vigueur, prix programmés, historique. */
+
+.admin-pricing {
+  display: grid;
+  gap: 24px;
+}
+
+.admin-pricing .admin-page-head {
+  margin-bottom: 2px;
+}
+
+.admin-pricing-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* PRIX À LA SEMAINE — les deux nombres qui font foi, en tête de carte. */
+
+.admin-pricing-weekly {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 48px;
+  margin: 0;
+}
+
+.admin-pricing-weekly dd {
+  margin: 6px 0 0;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-normal);
+  font-size: 26px;
+  color: var(--text-primary);
+}
+
+.admin-pricing-unit {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* FORMULES — en-tête et lignes sont des grilles distinctes : largeurs fixes,
+   taillées pour « 1 460,20 € → 1 568,00 € » sans chevauchement. */
+
+.admin-pricing-formulas {
+  --admin-cols: minmax(0, 1fr) 72px 210px 180px;
+  --admin-col-gap: 16px;
+  border-top: 1px solid var(--border-card);
+}
+
+.admin-pricing-history {
+  --admin-cols: minmax(0, 1fr) 140px 140px 90px;
+  --admin-col-gap: 16px;
+}
+
+.admin-pricing-amount {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.admin-pricing-before {
+  color: var(--text-secondary);
+}
+
+.admin-pricing-arrow {
+  margin: 0 6px;
+  color: var(--terracotta);
+}
+
+/* MODALE — aperçu recalculé par le serveur pendant la saisie. */
+
+.admin-pricing-preview {
+  display: grid;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.admin-pricing-preview .admin-pricing-formulas {
+  border: 1px solid var(--border-card);
+  border-radius: var(--border-radius-md);
+}
+
+.admin-pricing-preview-note,
+.admin-pricing-remove-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 760px) {
+  .admin-pricing-formulas,
+  .admin-pricing-history {
+    overflow-x: auto;
+  }
+
+  .admin-pricing-formulas .admin-table-head,
+  .admin-pricing-formulas .admin-table-row,
+  .admin-pricing-history .admin-table-head,
+  .admin-pricing-history .admin-table-row {
+    min-width: 600px;
+  }
+}

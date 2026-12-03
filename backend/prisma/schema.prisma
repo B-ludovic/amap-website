@@ -261,6 +261,19 @@ model PickupLocation {
 
 // ABONNEMENTS //
 
+// Registre des prix du panier : on ajoute une ligne, on n'en modifie aucune. Un
+// contrat garde la sienne, et son PDF réimprime les prix qu'il a signés.
+model PricingGrid {
+  id               String   @id @default(uuid())
+  smallWeeklyPrice Float
+  largeWeeklyPrice Float
+  effectiveFrom    DateTime @unique
+
+  subscriptions    Subscription[]
+
+  createdAt        DateTime @default(now())
+}
+
 model Subscription {
   id              String   @id @default(uuid())
   userId          String
@@ -276,12 +289,14 @@ model Subscription {
   
   price           Float
   paidAmount      Float    @default(0)
-  
+  pricingGridId   String
+
   pickupLocationId String
-  
+
   user            User            @relation(fields: [userId], references: [id])
   pickupLocation  PickupLocation  @relation(fields: [pickupLocationId], references: [id])
-  
+  pricingGrid     PricingGrid     @relation(fields: [pricingGridId], references: [id], onDelete: Restrict)
+
   pickups         WeeklyPickup[]
   pauses          SubscriptionPause[]
   payments        Payment[]
@@ -296,6 +311,7 @@ model Subscription {
   @@index([type])
   @@index([pricingType])
   @@index([endDate])
+  @@index([pricingGridId])
 }
 
 enum SubscriptionType {
@@ -867,6 +883,10 @@ enum AuditAction {
   FAILED_PRODUCER_SPACE_WRITE
   // Geste admin refusé pour protéger un rattachement ou une demande de suppression
   FAILED_PRODUCER_ADMIN_WRITE
+  // Grille tarifaire : ajout, retrait d'une grille à venir, refus en code
+  CREATE_PRICING_GRID
+  DELETE_PRICING_GRID
+  FAILED_PRICING_GRID_WRITE
 }
 
 enum AuditSeverity {

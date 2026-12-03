@@ -51,7 +51,6 @@ const contrat = (membre) => ({
     status: 'PENDING',
     startDate: new Date('2027-01-06'),
     endDate: new Date('2027-12-29'),
-    price: 100,
     paidAmount: 0,
     pickupLocationId: point.id,
   },

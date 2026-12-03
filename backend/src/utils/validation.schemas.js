@@ -187,6 +187,33 @@ export const ClosureSchema = z.object({
   notify:    z.boolean({ error: 'Choix d\'annonce invalide' }).optional(),
 });
 
+// Plafond contre la faute de frappe : 298 tapé pour 29,80.
+const MAX_WEEKLY_PRICE = 100;
+
+const prixDuPanier = (libelle) => z
+  .number({ error: `${libelle} : montant requis` })
+  .positive(`${libelle} : montant positif requis`)
+  .max(MAX_WEEKLY_PRICE, `${libelle} : ${MAX_WEEKLY_PRICE} € maximum par semaine`)
+  .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-9, `${libelle} : au centime près`);
+
+const prixDeLaGrille = {
+  smallWeeklyPrice: prixDuPanier('Petit panier'),
+  largeWeeklyPrice: prixDuPanier('Grand panier'),
+};
+
+const grandPlusCher = [
+  (g) => g.largeWeeklyPrice > g.smallWeeklyPrice,
+  { message: 'Le grand panier doit coûter plus cher que le petit', path: ['largeWeeklyPrice'] },
+];
+
+// L'aperçu se passe de date : il montre les formules pendant la saisie.
+export const PricingGridPricesSchema = z.object(prixDeLaGrille).refine(...grandPlusCher);
+
+export const PricingGridSchema = z.object({
+  ...prixDeLaGrille,
+  effectiveFrom: z.iso.date({ error: (issue) => (issue.input ? 'Date d\'effet invalide' : 'Date d\'effet requise') }),
+}).refine(...grandPlusCher);
+
 export const ProducerAbsenceSchema = z.object({
   producerId: identifiant('Ferme requise'),
   startDate:  dateDuCalendrier('Date de début requise'),

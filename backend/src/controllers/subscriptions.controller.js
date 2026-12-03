@@ -14,8 +14,8 @@ import {
 import { logAudit } from '../services/audit.service.js';
 import { createSubscriptionWithNumber } from '../services/subscriptionNumber.service.js';
 import { computeRemainingPickups } from '../utils/subscriptionSchedule.js';
+import { findGridInForce } from '../services/pricingGrid.service.js';
 import {
-  computeSubscriptionPrice,
   getPricingGrid,
   splitPayment,
   computeDueDates,
@@ -120,11 +120,13 @@ const stampsFor = (status, payment, now) => ({
 // GRILLE TARIFAIRE (PUBLIC)
 // Le formulaire d'abonnement affichait sa propre copie des prix, qui a fini par
 // diverger de celle du serveur. Il la lit désormais ici : une seule table décide
-// à la fois de ce qu'on annonce et de ce qui est facturé.
+// à la fois de ce qu'on annonce et de ce qui est facturé. Grille du jour.
 const getPricing = asyncHandler(async (_req, res) => {
+  const grid = await findGridInForce(new Date());
+
   res.json({
     success: true,
-    data: { pricing: getPricingGrid() }
+    data: { pricing: getPricingGrid(grid) }
   });
 });
 
@@ -388,7 +390,6 @@ const createSubscription = asyncHandler(async (req, res) => {
       status: 'ACTIVE',
       startDate,
       endDate,
-      price: computeSubscriptionPrice({ type, basketSize, pricingType }),
       paidAmount: 0,
       pickupLocationId
     },
@@ -1115,7 +1116,8 @@ const generateContractFromSubscription = asyncHandler(async (req, res) => {
           address: true
         }
       },
-      pickupLocation: true
+      pickupLocation: true,
+      pricingGrid: true
     }
   });
 
