@@ -1,11 +1,14 @@
 /* Une demande approuvée crée le contrat qu'elle a fixé à son envoi : période,
-   paniers, et grille du premier jour. Seul un contrat vivant qui recouvre cette
-   période bloque l'approbation. */
+   paniers, et grille du premier jour. Un contrat vivant qui recouvre cette
+   période bloque l'approbation, une période déjà finie aussi. */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { appeler } from '../helpers/expressFactice.js';
 
-const { base } = vi.hoisted(() => ({ base: { creations: [], contrats: [], demande: null } }));
+// `statutEnBase` : ce que voit la transaction, qu'une autre approbation a pu changer après la lecture.
+const { base } = vi.hoisted(() => ({
+  base: { creations: [], contrats: [], demande: null, statutEnBase: null, verrous: [], approbations: [] },
+}));
 
 const DEBUT_2027 = new Date('2026-12-31T23:00:00.000Z');
 const FIN_2027 = new Date('2027-12-31T22:59:59.999Z');
@@ -42,8 +45,28 @@ vi.mock('../../src/services/audit.service.js', () => ({ logAudit: async () => {}
 vi.mock('../../src/services/contract.service.js', () => ({ default: {} }));
 vi.mock('../../src/services/pricingGrid.service.js', () => ({ findGridInForce: async () => ({}) }));
 
+const transaction = {
+  $executeRaw: async (morceaux, ...valeurs) => { base.verrous.push({ sql: morceaux.join('?'), valeurs }); },
+  subscription: {
+    findFirst: async ({ where }) => base.contrats.find((c) => (
+      c.userId === where.userId
+      && where.status.in.includes(c.status)
+      && c.startDate <= where.startDate.lte
+      && c.endDate >= where.endDate.gte
+    )) ?? null,
+  },
+  subscriptionRequest: {
+    updateMany: async ({ where, data }) => {
+      const approuvable = where.id === base.demande.id && base.statutEnBase !== where.status.not;
+      if (approuvable) base.approbations.push(data);
+      return { count: approuvable ? 1 : 0 };
+    },
+  },
+};
+
 vi.mock('../../src/services/subscriptionNumber.service.js', () => ({
   createSubscriptionWithNumber: async (args) => {
+    await args.guard(transaction);
     base.creations.push(args);
     return { id: 'contrat-0001', subscriptionNumber: 'SUB-2027-001', ...args.data };
   },
@@ -65,14 +88,6 @@ vi.mock('../../src/config/database.js', () => ({
         deletedAt: null,
       }),
     },
-    subscription: {
-      findFirst: async ({ where }) => base.contrats.find((c) => (
-        c.userId === where.userId
-        && where.status.in.includes(c.status)
-        && c.startDate <= where.startDate.lte
-        && c.endDate >= where.endDate.gte
-      )) ?? null,
-    },
     pickupLocation: { findFirst: async () => ({ id: 'point-0001' }) },
   },
 }));
@@ -86,19 +101,39 @@ const approuver = () => appeler(approveAndCreateSubscription, {
 });
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-10T10:00:00Z'));
   base.creations = [];
   base.contrats = [];
+  base.verrous = [];
+  base.approbations = [];
   base.demande = { ...RENOUVELLEMENT_2027 };
+  base.statutEnBase = 'PENDING';
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('Contrat créé par l\'approbation', () => {
-  it('reprend la période et les paniers de la demande, au prix de son premier jour', async () => {
+  it('reprend la période et les paniers de la demande, et se rattache à elle', async () => {
     const { statut } = await approuver();
 
     expect(statut).toBe(201);
     expect(base.creations).toHaveLength(1);
-    expect(base.creations[0].pricedAt).toEqual(DEBUT_2027);
-    expect(base.creations[0].data).toMatchObject({ startDate: DEBUT_2027, endDate: FIN_2027, deliveredWeeks: 49 });
+    expect(base.creations[0].data).toMatchObject({
+      requestId: 'demande-0001',
+      startDate: DEBUT_2027,
+      endDate: FIN_2027,
+      deliveredWeeks: 49,
+    });
+  });
+
+  it('passe la demande à APPROVED dans la transaction, sous le verrou de l\'adhérent', async () => {
+    await approuver();
+
+    expect(base.verrous).toEqual([{ sql: 'SELECT pg_advisory_xact_lock(hashtext(?))', valeurs: ['user-0001'] }]);
+    expect(base.approbations).toEqual([expect.objectContaining({ status: 'APPROVED', processedBy: 'admin-0001' })]);
   });
 
   it('garde le prorata fixé à l\'envoi', async () => {
@@ -115,6 +150,34 @@ describe('Contrat créé par l\'approbation', () => {
       endDate: FIN_2027,
       deliveredWeeks: 39,
     });
+  });
+});
+
+describe('Demande périmée ou déjà traitée', () => {
+  it('approuve encore le 31 décembre 2027 au soir, heure de Paris', async () => {
+    vi.setSystemTime(new Date('2027-12-31T22:30:00Z'));
+
+    expect((await approuver()).statut).toBe(201);
+  });
+
+  it('refuse une demande dont la période a pris fin', async () => {
+    vi.setSystemTime(new Date('2027-12-31T23:00:00Z'));
+
+    const { statut, message } = await approuver();
+
+    expect(statut).toBe(409);
+    expect(message).toBe('La période de cette demande a pris fin le 31 décembre 2027 : l\'adhérent doit envoyer une nouvelle demande.');
+    expect(base.creations).toEqual([]);
+  });
+
+  it('refuse la demande qu\'une autre approbation a passée à APPROVED depuis sa lecture', async () => {
+    base.statutEnBase = 'APPROVED';
+
+    const { statut, message } = await approuver();
+
+    expect(statut).toBe(409);
+    expect(message).toBe('Cette demande a déjà été approuvée');
+    expect(base.creations).toEqual([]);
   });
 });
 

@@ -281,20 +281,10 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
     throw new HttpBadRequestError('Le compte utilisateur associé à cette demande est invalide');
   }
 
-  // 3. Refuser un contrat vivant qui recouvre la période demandée : celui de
-  // l'année qui finit ne bloque pas le renouvellement de décembre.
-  const overlapping = await prisma.subscription.findFirst({
-    where: {
-      userId: user.id,
-      status: { in: ['ACTIVE', 'PENDING', 'PAUSED'] },
-      startDate: { lte: request.contractEnd },
-      endDate: { gte: request.contractStart }
-    }
-  });
-
-  if (overlapping) {
+  // 3. Une période finie ne se rattrape pas : l'adhérent renvoie une demande.
+  if (request.contractEnd < new Date()) {
     throw new HttpConflictError(
-      `Cet utilisateur a déjà un contrat sur cette période (n° ${overlapping.subscriptionNumber}, jusqu'au ${parisLongDate(overlapping.endDate)})`
+      `La période de cette demande a pris fin le ${parisLongDate(request.contractEnd)} : l'adhérent doit envoyer une nouvelle demande.`
     );
   }
 
@@ -310,9 +300,9 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
   // 5. Créer l'abonnement — le numéro lui est attribué à l'insertion. Période,
   // paniers et grille sont ceux que la demande a fixés à son envoi.
   const subscription = await createSubscriptionWithNumber({
-    pricedAt: request.contractStart,
     data: {
       userId: user.id,
+      requestId: request.id,
       type: request.type,
       basketSize: request.basketSize,
       pricingType: request.pricingType,
@@ -322,6 +312,42 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
       deliveredWeeks: request.deliveredWeeks,
       paidAmount: 0,
       pickupLocationId: pickupLocation.id
+    },
+    // Dans la transaction de la création. Le verrou par adhérent fait attendre une
+    // seconde approbation simultanée, qui voit alors le contrat de la première.
+    guard: async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`;
+
+      // Un contrat vivant qui recouvre la période bloque ; celui de l'année qui
+      // finit ne bloque pas le renouvellement de décembre.
+      const overlapping = await tx.subscription.findFirst({
+        where: {
+          userId: user.id,
+          status: { in: ['ACTIVE', 'PENDING', 'PAUSED'] },
+          startDate: { lte: request.contractEnd },
+          endDate: { gte: request.contractStart }
+        }
+      });
+
+      if (overlapping) {
+        throw new HttpConflictError(
+          `Cet utilisateur a déjà un contrat sur cette période (n° ${overlapping.subscriptionNumber}, jusqu'au ${parisLongDate(overlapping.endDate)})`
+        );
+      }
+
+      const { count } = await tx.subscriptionRequest.updateMany({
+        where: { id, status: { not: 'APPROVED' } },
+        data: {
+          status: 'APPROVED',
+          adminNotes: adminNotes || '',
+          processedAt: new Date(),
+          processedBy: req.user.id
+        }
+      });
+
+      if (count === 0) {
+        throw new HttpConflictError('Cette demande a déjà été approuvée');
+      }
     },
     include: {
       user: {
@@ -337,18 +363,7 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
     }
   });
 
-  // 6. Mettre à jour le statut de la demande
-  await prisma.subscriptionRequest.update({
-    where: { id },
-    data: {
-      status: 'APPROVED',
-      adminNotes: adminNotes || '',
-      processedAt: new Date(),
-      processedBy: req.user.id
-    }
-  });
-
-  // 7. Envoyer email de confirmation — la modalité vient de la demande, le
+  // 6. Envoyer email de confirmation — la modalité vient de la demande, le
   // contrat ne la porte pas : c'est elle qui dit combien de chèques préparer.
   await emailService.sendSubscriptionConfirmation(subscription, user, { paymentType: request.paymentType });
 
@@ -386,15 +401,9 @@ export const generateContract = asyncHandler(async (req, res) => {
     throw new HttpBadRequestError('Le contrat ne peut être généré que pour les demandes approuvées');
   }
 
-  // 2. Récupérer l'abonnement créé
-  const subscription = await prisma.subscription.findFirst({
-    where: {
-      user: {
-        email: request.email
-      },
-      type: request.type,
-      basketSize: request.basketSize
-    },
+  // 2. Récupérer le contrat que son approbation a créé
+  const subscription = await prisma.subscription.findUnique({
+    where: { requestId: request.id },
     include: {
       user: {
         select: {
@@ -407,9 +416,6 @@ export const generateContract = asyncHandler(async (req, res) => {
       },
       pickupLocation: true,
       pricingGrid: true
-    },
-    orderBy: {
-      createdAt: 'desc'
     }
   });
 

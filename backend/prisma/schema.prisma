@@ -118,6 +118,7 @@ model SubscriptionRequest {
   processedBy   String?
   
   user          User?    @relation(fields: [userId], references: [id])
+  subscription  Subscription?
   
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -299,9 +300,13 @@ model Subscription {
 
   pickupLocationId String
 
+  // Demande dont l'approbation a créé ce contrat ; aucune pour un contrat saisi par l'admin
+  requestId       String?  @unique
+
   user            User            @relation(fields: [userId], references: [id])
   pickupLocation  PickupLocation  @relation(fields: [pickupLocationId], references: [id])
   pricingGrid     PricingGrid     @relation(fields: [pricingGridId], references: [id], onDelete: Restrict)
+  request         SubscriptionRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
 
   pickups         WeeklyPickup[]
   pauses          SubscriptionPause[]

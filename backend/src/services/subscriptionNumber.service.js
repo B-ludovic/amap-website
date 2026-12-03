@@ -79,12 +79,11 @@ const isNumberCollision = (error) => (
    est refusée — et le nouvel essai qui suit, lequel relit un maximum entre-temps
    augmenté et prend le numéro d'après. La transaction sert l'atomicité de
    l'ensemble, le rattrapage sert la concurrence. */
-export const createSubscriptionWithNumber = async ({ data, include, pricedAt = data.startDate }) => {
+export const createSubscriptionWithNumber = async ({ data, include, guard }) => {
   /* Prix et grille sortent de la même ligne, prix et semaines du même nombre :
      ils ne peuvent pas se contredire. Lue hors transaction, une grille n'étant
-     jamais modifiée. `pricedAt` : la date de début par défaut. Sans
-     `deliveredWeeks`, la formule pleine. */
-  const grid = await findGridInForce(pricedAt);
+     jamais modifiée. Sans `deliveredWeeks`, la formule pleine. */
+  const grid = await findGridInForce(data.startDate);
   const deliveredWeeks = data.deliveredWeeks ?? DELIVERED_WEEKS[data.type];
   const pricing = {
     pricingGridId: grid.id,
@@ -96,6 +95,9 @@ export const createSubscriptionWithNumber = async ({ data, include, pricedAt = d
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     try {
       return await prisma.$transaction(async (tx) => {
+        // Contrôles et écritures de l'appelant, annulés avec la création s'ils échouent.
+        if (guard) await guard(tx);
+
         const subscriptionNumber = await nextNumber(tx);
 
         return tx.subscription.create({

@@ -38,6 +38,22 @@ describe('Un contrat actif s\'annonce comme tel', () => {
   });
 });
 
+describe('La période du contrat', () => {
+  it('donne les dates à Paris et le nombre de distributions', async () => {
+    await emails.sendSubscriptionConfirmation(contratEnAttente, adherente, { paymentType: '1' });
+
+    expect(dernierMessage().html).toContain('<strong>Période :</strong> du 1er janvier 2026 au 31 décembre 2026 (49 distributions)');
+  });
+
+  it('annonce un prorata avec ses propres dates et paniers', async () => {
+    const prorata = { ...contratEnAttente, startDate: new Date('2026-03-10T23:00:00.000Z'), deliveredWeeks: 39 };
+
+    await emails.sendSubscriptionConfirmation(prorata, adherente, { paymentType: '1' });
+
+    expect(dernierMessage().html).toContain('du 11 mars 2026 au 31 décembre 2026 (39 distributions)');
+  });
+});
+
 describe('Un contrat en attente de règlement ne s\'annonce pas activé', () => {
   it('change de sujet et de promesse', async () => {
     await emails.sendSubscriptionConfirmation(contratEnAttente, adherente, { paymentType: '4' });

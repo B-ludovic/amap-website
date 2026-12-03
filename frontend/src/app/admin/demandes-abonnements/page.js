@@ -93,9 +93,9 @@ export default function AdminSubscriptionRequestsPage() {
   };
 
   /* L'approbation crée le contrat : elle échoue si le demandeur n'a pas encore
-     de compte ou s'il a déjà un contrat vivant sur la même période. On laisse
-     remonter le message du serveur, qui dit précisément lequel des deux cas
-     s'applique. */
+     de compte, s'il a déjà un contrat vivant sur la même période, ou si cette
+     période est finie. On laisse remonter le message du serveur, qui dit
+     précisément quel cas s'applique. */
   const handleApprove = () => {
     const request = selected;
     showConfirm(

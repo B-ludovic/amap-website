@@ -643,6 +643,7 @@ class EmailService {
               <p><strong>N° :</strong> ${escapeHtml(subscription.subscriptionNumber)}</p>
               <p><strong>Type :</strong> ${subscription.type === 'ANNUAL' ? 'Abonnement Annuel' : 'Abonnement Découverte'}</p>
               <p><strong>Panier :</strong> ${subscription.basketSize === 'SMALL' ? 'Petit panier (2-4 kg)' : 'Grand panier (6-8 kg)'}</p>
+              <p><strong>Période :</strong> du ${parisLongDate(subscription.startDate)} au ${parisLongDate(subscription.endDate)} (${subscription.deliveredWeeks} distributions)</p>
             </div>
             ${active ? '' : `<div class="warning"><strong>Il reste une étape :</strong> votre abonnement sera activé à réception de votre règlement${echeances}. Tant qu'il ne l'est pas, aucun panier ne vous est réservé le mercredi.</div>`}
             <div class="highlight">

@@ -1,5 +1,6 @@
 /* Les deux routes du contrat PDF chargent la grille du contrat : le PDF
-   imprime les prix signés, et non une TypeError faute de grille. */
+   imprime les prix signés, et non une TypeError faute de grille. Après un
+   renouvellement, chacune imprime le contrat de sa demande et sa modalité. */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -42,6 +43,8 @@ let point;
 let grille;
 let abonnement;
 let demande;
+let renouvellement;
+let demandeRenouvellement;
 
 const telecharger = async (chemin) => {
   imprimes.length = 0;
@@ -77,35 +80,43 @@ beforeAll(async () => {
   grille = await prisma.pricingGrid.create({
     data: { smallWeeklyPrice: 21, largeWeeklyPrice: 32, effectiveFrom: DATE_D_EFFET },
   });
-  abonnement = await createSubscriptionWithNumber({
-    data: {
-      userId: membre.id,
-      type: 'ANNUAL',
-      basketSize: 'SMALL',
-      pricingType: 'NORMAL',
-      status: 'PENDING',
-      startDate: DATE_D_EFFET,
-      endDate: new Date('2093-01-01T00:00:00Z'),
-      paidAmount: 0,
-      pickupLocationId: point.id,
-    },
-  });
-  demande = await prisma.subscriptionRequest.create({
-    data: {
-      userId: membre.id,
-      firstName: membre.firstName,
-      lastName: membre.lastName,
-      email: membre.email,
-      phone: '06 00 00 00 00',
-      type: 'ANNUAL',
-      basketSize: 'SMALL',
-      paymentType: '4',
-      contractStart: DATE_D_EFFET,
-      contractEnd: new Date('2093-01-01T00:00:00Z'),
-      deliveredWeeks: 49,
-      status: 'APPROVED',
-    },
-  });
+  const demandeEtContrat = async (paymentType, startDate, endDate) => {
+    const approuvee = await prisma.subscriptionRequest.create({
+      data: {
+        userId: membre.id,
+        firstName: membre.firstName,
+        lastName: membre.lastName,
+        email: membre.email,
+        phone: '06 00 00 00 00',
+        type: 'ANNUAL',
+        basketSize: 'SMALL',
+        paymentType,
+        contractStart: startDate,
+        contractEnd: endDate,
+        deliveredWeeks: 49,
+        status: 'APPROVED',
+      },
+    });
+    const contrat = await createSubscriptionWithNumber({
+      data: {
+        userId: membre.id,
+        requestId: approuvee.id,
+        type: 'ANNUAL',
+        basketSize: 'SMALL',
+        pricingType: 'NORMAL',
+        status: 'PENDING',
+        startDate,
+        endDate,
+        paidAmount: 0,
+        pickupLocationId: point.id,
+      },
+    });
+    return [approuvee, contrat];
+  };
+
+  [demande, abonnement] = await demandeEtContrat('4', DATE_D_EFFET, new Date('2093-01-01T00:00:00Z'));
+  // Même adhérent, même formule, créé après : ce que l'ancienne recherche aurait pris.
+  [demandeRenouvellement, renouvellement] = await demandeEtContrat('1', new Date('2093-01-01T00:00:00Z'), new Date('2094-01-01T00:00:00Z'));
 
   const app = express();
   app.use(express.json());
@@ -159,5 +170,20 @@ describe('Contrat PDF et grille du contrat', () => {
       largeBasketPrice: '32,00',
       price: (21 * 49).toFixed(2),
     });
+  });
+});
+
+describe('Contrat PDF après un renouvellement', () => {
+  it.each([
+    ['depuis la première demande', () => `/subscription-requests/${demande.id}/contract`, () => abonnement, '4'],
+    ['depuis le premier contrat', () => `/subscriptions/${abonnement.id}/contract`, () => abonnement, '4'],
+    ['depuis la demande de renouvellement', () => `/subscription-requests/${demandeRenouvellement.id}/contract`, () => renouvellement, '1'],
+    ['depuis le contrat de renouvellement', () => `/subscriptions/${renouvellement.id}/contract`, () => renouvellement, '1'],
+  ])('%s : imprime son contrat et sa modalité', async (_route, chemin, contrat, modalite) => {
+    const { statut, imprime } = await telecharger(chemin());
+
+    expect(statut).toBe(200);
+    expect(imprime.subscriptionNumber).toBe(contrat().subscriptionNumber);
+    expect(imprime[`isPayment${modalite}`]).toBe(true);
   });
 });

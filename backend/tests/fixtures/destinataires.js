@@ -24,6 +24,9 @@ export const contrat = {
   pricingType: 'NORMAL',
   status: 'ACTIVE',
   price: 931,
+  startDate: new Date('2025-12-31T23:00:00.000Z'),
+  endDate: new Date('2026-12-31T22:59:59.999Z'),
+  deliveredWeeks: 49,
   pickupLocation: {
     name: 'Salle des fêtes',
     address: '2 place de la Mairie, 45300 Yèvre-la-Ville',

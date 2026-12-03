@@ -1021,7 +1021,8 @@ const generateContractFromSubscription = asyncHandler(async (req, res) => {
         }
       },
       pickupLocation: true,
-      pricingGrid: true
+      pricingGrid: true,
+      request: { select: { paymentType: true } }
     }
   });
 
@@ -1034,18 +1035,8 @@ const generateContractFromSubscription = asyncHandler(async (req, res) => {
     throw new HttpForbiddenError('Accès refusé à ce contrat');
   }
 
-  // 2. Retrouver la demande associée pour récupérer le paymentType
-  const request = await prisma.subscriptionRequest.findFirst({
-    where: {
-      email: subscription.user.email,
-      type: subscription.type,
-      basketSize: subscription.basketSize,
-      status: 'APPROVED'
-    },
-    orderBy: { createdAt: 'desc' }
-  });
-
-  const paymentType = request?.paymentType ?? '1';
+  // 2. La modalité de paiement vient de la demande qui a créé le contrat
+  const paymentType = subscription.request?.paymentType ?? '1';
 
   // 3. Générer le PDF
   const pdfBuffer = await contractService.generateContract(subscription, subscription.user, paymentType);
