@@ -30,8 +30,8 @@ export default function PricingGridRemoveModal({ grid, onClose }) {
           <p className="admin-pricing-remove-text">
             Les prix prévus à partir du {dayMonthYearLong(grid.effectiveFrom)} (petit
             panier {euro(grid.smallWeeklyPrice)}, grand panier {euro(grid.largeWeeklyPrice)})
-            seront supprimés. Les contrats commençant à partir de cette date prendront les
-            prix précédents.
+            seront supprimés. Les demandes d&apos;abonnement envoyées à partir de cette date
+            prendront les prix précédents.
           </p>
 
           <div className="admin-form-field">

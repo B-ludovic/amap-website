@@ -24,7 +24,7 @@ Plateforme web moderne pour la gestion d'une AMAP (Association pour le Maintien 
 Ce projet est un site complet permettant de gérer une AMAP de A à Z :
 - 🛒 Gestion des paniers hebdomadaires (création manuelle ou génération automatique depuis le catalogue saisonnier)
 - 👥 Gestion des adhérents, demandes et abonnements
-- 💶 Grille tarifaire calculée en un seul endroit, du formulaire public au contrat PDF signé
+- 💶 Prix du panier réglés par le bureau avec une date d'effet, calculés en un seul endroit du formulaire public au contrat PDF signé
 - 🧾 Suivi de trésorerie : le cycle des chèques, de la pochette du trésorier à l'encaissement
 - 🚜 Présentation des producteurs et des produits locaux
 - 📅 Organisation des permanences de distribution et de l'émargement
@@ -88,12 +88,12 @@ amap-website/
 └── backend/           # API Express
     ├── src/
     │   ├── config/       # Chargement et contrôle de la configuration, adresse de contact, connexion Prisma / PostgreSQL
-    │   ├── controllers/  # Logique métier (18 contrôleurs)
+    │   ├── controllers/  # Logique métier (21 contrôleurs)
     │   ├── routes/       # Routes API
     │   ├── middlewares/  # Auth (cookie JWT), rôles, gestion d'erreurs, limiteurs de débit
-    │   ├── services/     # Email, webhook Brevo, adresses écartées, diffusion des newsletters, contrats PDF, recettes, audit, clôtures, absences des fermes, génération de paniers
+    │   ├── services/     # Email, webhook Brevo, adresses écartées, diffusion des newsletters, contrats PDF, grilles tarifaires, recettes, audit, clôtures, absences des fermes, génération de paniers
     │   ├── jobs/         # 9 tâches planifiées et leur planificateur (scheduler.js)
-    │   └── utils/        # Schémas Zod, erreurs HTTP, grille tarifaire, calendrier, jetons de désabonnement
+    │   └── utils/        # Schémas Zod, erreurs HTTP, calcul des prix, calendrier, jetons de désabonnement
     ├── templates/        # Gabarit Handlebars du contrat PDF
     ├── scripts/          # extractLogo.js
     ├── tests/            # Vitest : unit/, integration/, e2e/, fixtures/, helpers/
@@ -487,7 +487,7 @@ fonctionnalité en moins, c'est un écran cassé.
 - Suppression du compte (RGPD art. 17)
 
 ### Pour les administrateurs
-Espace dédié de 18 écrans, pagination unifiée sur toutes les listes :
+Espace dédié de 20 écrans, pagination unifiée sur toutes les listes :
 - **Demandes d'abonnement** : validation, refus, rattachement au compte utilisateur, génération du contrat PDF pré-rempli (Puppeteer + Handlebars)
 - **Abonnements** : activation, résiliation, pause individuelle (limite 2 semaines/an)
 - **Fermetures** : fermetures collectives de l'AMAP (limite 3 semaines/an) avec newsletter automatique, contrôle de collision avec les permanences existantes
@@ -498,6 +498,7 @@ Espace dédié de 18 écrans, pagination unifiée sur toutes les listes :
 - **Demandes producteurs** : traitement des candidatures avec emails d'acceptation/refus
 - **Communication** : newsletters rich-text (Tiptap), envoi groupé, programmation, brouillons
 - **Trésorerie** : le cycle de vie des chèques (en main → en banque → encaissé ou rejeté), organisé autour de la remise du mois, avec les mêmes libellés que sur la fiche d'abonnement
+- **Tarifs** : prix du panier à la semaine, programmés à une date d'effet avec l'aperçu de chaque formule avant et après, historique des prix et nombre de contrats rattachés à chacun
 - **Messages** : boîte de réception du formulaire de contact (lu / non-lu / archivé)
 - **Suivi des emails** : ce qui est parti et ce que le relais en a fait (remis, rejeté, signalé indésirable), adresses écartées des envois après un rejet définitif et remise en circulation d'un bouton — voir « Retours du relais » plus haut
 - **Utilisateurs** : gestion des comptes et des rôles
@@ -585,11 +586,15 @@ Un passage en échec y apparaît en erreur ; le détail, job par job, est dans
 
 ### Tarification & contrats
 Le prix d'un contrat ne s'écrit nulle part à la main : il se déduit de deux nombres, le prix hebdomadaire du panier et le nombre de semaines réellement livrées.
-- Source unique dans `backend/src/utils/subscriptionPricing.js` : 19 € (petit panier) et 29,80 € (grand panier) par semaine, 49 livraisons pour l'annuel et 12 pour la découverte, fermetures de l'AMAP déjà déduites
+- **Registre des prix** (`PricingGrid`) : une ligne par jeu de prix, petit et grand panier en euros par semaine, avec sa date d'effet à minuit heure de Paris. On ajoute des lignes, on n'en modifie aucune. La migration crée la grille d'origine, 19 € et 29,80 €, datée de 2000
+- **Écran Tarifs** (`/admin/tarifs`) : le bureau programme de nouveaux prix à une date d'effet, au plus tôt le lendemain, avec l'aperçu de chaque formule avant et après, et peut retirer des prix programmés tant qu'aucun contrat ne les utilise. Ajout et retrait demandent le mot de passe et passent au journal d'audit
+- **Un contrat garde son prix** : il est rattaché à la grille dont il est issu (`Subscription.pricingGridId`, suppression de la grille refusée tant qu'un contrat l'utilise), et son PDF réimprimé lit cette grille, pas celle du jour. Un nouveau prix ne réécrit jamais un contrat existant
+- **Quelle grille pour quel contrat** : une demande approuvée prend la grille en vigueur le jour où elle a été envoyée, celle que le formulaire affichait ; un contrat créé directement par l'API admin prend celle de sa date de début. La règle tient dans `backend/src/services/pricingGrid.service.js`, et une date sans grille en vigueur est refusée (400)
+- **Calcul** dans `backend/src/utils/subscriptionPricing.js` : 49 livraisons pour l'annuel et 12 pour la découverte, fermetures de l'AMAP déjà déduites
 - **Tarif solidaire** : l'adhérent règle 20 % du total, les 80 % restants étant pris en charge par le Secours Catholique — c'est cette part réellement due qui est imprimée sur le contrat
 - **Règlement en 1, 2 ou 4 chèques** : les premiers chèques sont arrondis à l'euro, le dernier est obtenu par soustraction et absorbe la monnaie, ce qui garantit que la somme des chèques égale exactement le prix
-- Le serveur expose la grille complète (prix, ventilation en chèques, tarif solidaire) : le formulaire public l'affiche au lieu de recopier les nombres, et le PDF signé lit la même table
-- Côté vitrine, `frontend/src/constants/subscriptions.js` porte les mêmes formules en un seul endroit : la page Nos abonnements et les données structurées SEO (`OfferCatalog`) y lisent les mêmes prix
+- Le serveur expose la grille du jour (`GET /api/subscriptions/pricing` : prix, ventilation en chèques, tarif solidaire) : le formulaire public l'affiche au lieu de recopier les nombres
+- Côté vitrine, `frontend/src/lib/pricing.js` lit cette même grille, avec cinq minutes de cache, pour la page Nos abonnements et les données structurées SEO (`OfferCatalog`). Sans réponse de l'API, la page n'affiche aucun prix et aucune offre n'est publiée. `frontend/src/constants/subscriptions.js` décrit les formules sans aucun prix
 
 ### Recettes & Cuisine
 - Intégration API TheMealDB avec traduction automatique en français (google-translate-api-x)
@@ -627,6 +632,7 @@ Le schéma Prisma comprend :
 - **User** - Utilisateurs (MEMBER, VOLUNTEER, ADMIN), suppression logique et `tokenVersion`
 - **SubscriptionRequest** - Demandes d'abonnement
 - **Subscription** - Abonnements (ANNUAL / DISCOVERY, SMALL / LARGE, tarif NORMAL / SOLIDARITY)
+- **PricingGrid** - Registre des prix du panier, une ligne par date d'effet, à laquelle chaque contrat est rattaché
 - **SubscriptionPause** - Pauses individuelles (limite 2 semaines/an)
 - **AmapClosure** - Fermetures collectives (limite 3 semaines/an)
 - **Payment** - Suivi des paiements (statut, méthode)

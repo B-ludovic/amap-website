@@ -13,3 +13,22 @@ export function parisMidnight(day) {
 
   return new Date(minuitUtc - Number(heureParis.format(minuitUtc)) * 3600000);
 }
+
+/* « 1er juillet 2026 », jour lu à Paris. toLocaleDateString écrit « 1 juillet ».
+   Même règle que dayMonthYearLong côté frontend. */
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+const partiesParis = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: 'Europe/Paris',
+  day: 'numeric',
+  month: 'numeric',
+  year: 'numeric',
+});
+
+export const parisLongDate = (value) => {
+  const parties = Object.fromEntries(
+    partiesParis.formatToParts(new Date(value)).map(({ type, value: texte }) => [type, texte])
+  );
+  const jour = Number(parties.day);
+  return `${jour === 1 ? '1er' : jour} ${MOIS[Number(parties.month) - 1]} ${parties.year}`;
+};

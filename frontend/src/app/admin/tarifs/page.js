@@ -72,8 +72,9 @@ export default function AdminTarifsPage() {
         <div>
           <h1 className="admin-title">Tarifs</h1>
           <p className="admin-title-lead">
-            Prix du panier par semaine. De nouveaux prix s&apos;appliquent aux contrats qui commencent
-            à partir de leur date d&apos;effet. Un contrat déjà créé garde le sien.
+            Prix du panier par semaine. De nouveaux prix valent pour les demandes d&apos;abonnement
+            envoyées à partir de leur date d&apos;effet. Une demande envoyée avant, comme un contrat
+            déjà créé, garde les siens.
           </p>
         </div>
         <button

@@ -13,12 +13,11 @@
    enregistré en face : on pouvait livrer un panier par semaine à quelqu'un dont
    la base ne savait rien du paiement. */
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import AdminModal from './AdminModal';
 import { useModal } from '../../contexts/ModalContext';
 import api from '../../lib/api';
 import { inputDate, euro } from '../../lib/format';
-import logger from '../../lib/logger';
 
 const MODALITES = [
   { value: '1', label: '1 chèque' },
@@ -32,29 +31,10 @@ export default function ChequesModal({ subscription, onClose, onRecorded }) {
   const [paymentType, setPaymentType] = useState('');
   const [receivedAt, setReceivedAt] = useState(inputDate(new Date()));
   const [checkNumbers, setCheckNumbers] = useState({});
-  const [pricing, setPricing] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  /* La grille sert d'aperçu, pas de source : c'est le serveur qui découpe. On la
-     lit pour que le trésorier confronte les montants annoncés au contenu de
-     l'enveloppe avant de valider. */
-  useEffect(() => {
-    api.subscriptions.getPricing()
-      .then((response) => setPricing(response.data.pricing))
-      .catch((error) => logger.error('Erreur récupération grille tarifaire:', error));
-  }, []);
-
-  const cellule = pricing?.[subscription.type]?.[subscription.basketSize] ?? null;
-  const solidaire = subscription.pricingType === 'SOLIDARITY';
-  const prixGrille = solidaire ? cellule?.priceSolidarity : cellule?.price;
-
-  /* Aperçu affiché seulement si le contrat suit la grille : un prix ajusté à la
-     main ne se découpe pas comme elle l'annoncerait, et mieux vaut ne rien
-     montrer qu'annoncer des montants que le serveur ne produira pas. */
-  const surGrille = cellule !== null && prixGrille === subscription.price;
-  const ventilation = surGrille && paymentType
-    ? (solidaire ? cellule.installmentsSolidarity : cellule.installments)[paymentType]
-    : null;
+  // Découpage servi avec la fiche (GET /subscriptions/:id), depuis le prix du contrat.
+  const ventilation = paymentType ? subscription.installments?.[paymentType] ?? null : null;
 
   const nombre = paymentType ? Number(paymentType) : 0;
 
@@ -109,13 +89,6 @@ export default function ChequesModal({ subscription, onClose, onRecorded }) {
         {/* La phrase est celle imprimée sur le contrat, mot pour mot : c'est ce
             que l'adhérent a signé et ce qu'il doit y avoir dans l'enveloppe. */}
         {ventilation && <p className="admin-cheques-preview">{ventilation.text}</p>}
-
-        {paymentType && !surGrille && (
-          <p className="admin-cheques-preview">
-            Le prix de ce contrat s&apos;écarte de la grille : la répartition sera calculée
-            par le serveur à l&apos;enregistrement.
-          </p>
-        )}
       </div>
 
       <div className="admin-cheques-field">

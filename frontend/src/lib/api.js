@@ -778,14 +778,6 @@ const api = {
       });
     },
 
-    update: async (id, data) => {
-      return fetchAPI(`/subscriptions/${id}`, {
-        method: 'PUT',
-        body: data,
-        requiresAuth: true,
-      });
-    },
-
     /* Remise des chèques : c'est elle qui active l'abonnement. Elle remplace
        l'ancien « activate », qui basculait le statut sans qu'aucun règlement ne
        soit enregistré en face. Le nombre de chèques suffit — le serveur en

@@ -54,14 +54,20 @@
    base du texte d'introduction. */
 .admin-page-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 24px;
+  gap: 16px 24px;
   margin-bottom: 26px;
 }
 
-/* L'action de tête ne se comprime jamais : c'est le texte d'introduction qui
-   cède la place, sinon un libellé un peu long passe à la ligne dans le bouton. */
+/* Le texte d'introduction cède la place jusqu'à 240px ; en deçà, l'action passe dessous. */
+.admin-page-head > :first-child {
+  flex: 1 1 240px;
+}
+
+/* L'action de tête ne se comprime jamais : un libellé un peu long passerait à
+   la ligne dans le bouton. */
 .admin-page-head > button {
   flex-shrink: 0;
   white-space: nowrap;

@@ -33,7 +33,7 @@ vi.mock('../../src/services/subscriptionNumber.service.js', () => ({
 
 const { register, resetPassword } = await import('../../src/controllers/auth.controller.js');
 const { submitRequest } = await import('../../src/controllers/subscription-requests.controller.js');
-const { createSubscription, updateSubscription, recordChequesReceived, updatePayment } =
+const { createSubscription, recordChequesReceived, updatePayment } =
   await import('../../src/controllers/subscriptions.controller.js');
 const { createProducer, updateProducer, createProduct, updateProduct, createBlogPost } =
   await import('../../src/controllers/admin.controller.js');
@@ -93,7 +93,6 @@ describe('Le refus d\'un formulaire remonte avec son message', () => {
   });
 
   it.each([
-    ['contrat, prix négatif', updateSubscription, { params: { id: 'contrat-0001' }, body: { price: -5 } }],
     ['paiement, statut inconnu', updatePayment,
       { params: { id: 'contrat-0001', paymentId: 'paiement-0001' }, body: { status: 'PERDU' } }],
   ])('%s, sans message dédié', async (_cas, controleur, req) => {

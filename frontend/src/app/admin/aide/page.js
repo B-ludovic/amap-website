@@ -115,6 +115,18 @@ const FAMILIES = [
           'Signaler un chèque rejeté : le contrat concerné redevient dû d’autant.',
           'Retrouver un chèque par adhérent, par numéro de contrat ou par numéro de chèque.'
         ]
+      },
+      {
+        title: 'Tarifs',
+        path: '/admin/tarifs',
+        purpose: 'Le prix du panier à la semaine, petit et grand, d’où découle le prix de chaque formule.',
+        abilities: [
+          'Voir les prix en vigueur, le total de chaque formule — annuelle ou découverte, tarif normal ou solidaire — et le nombre de contrats créés à ces prix.',
+          'Programmer de nouveaux prix à partir d’une date d’effet, au plus tôt le lendemain : l’aperçu montre chaque formule avant et après.',
+          'Retirer des prix programmés tant qu’aucun contrat ne les utilise.',
+          'Retrouver dans l’historique les prix des périodes passées et le nombre de contrats de chacune.'
+        ],
+        hint: 'Un contrat garde le prix avec lequel il a été créé, même quand de nouveaux prix entrent en vigueur. Une demande d’abonnement prend les prix du jour où elle a été envoyée, même si elle est acceptée après la date d’effet. Programmer ou retirer des prix demande votre mot de passe.'
       }
     ]
   },

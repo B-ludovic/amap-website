@@ -76,6 +76,14 @@ export function dayMonthYearLong(value) {
   return `${day === 1 ? '1er' : day} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
 
+/* Année civile à Paris, quel que soit le fuseau de la machine. Le 1er janvier
+   tombe toujours à l'heure d'hiver, UTC+1 : c'est l'année UTC une heure plus tard. */
+export function parisYear(value = new Date()) {
+  const date = toDate(value);
+  if (!date) return null;
+  return new Date(date.getTime() + 3600000).getUTCFullYear();
+}
+
 /* « 08/2026 » — ancienneté d'un adhérent */
 export function monthYear(value) {
   const date = toDate(value);

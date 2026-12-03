@@ -15,7 +15,8 @@ function euro(value) {
 }
 
 // `pricing` : la grille du jour, lue au serveur (GET /subscriptions/pricing).
-export default function SubscriptionsClient({ pricing }) {
+// `season` : l'année civile à Paris, même règle que la saison imprimée sur le contrat.
+export default function SubscriptionsClient({ pricing, season }) {
   const [selectedSize, setSelectedSize] = useState('LARGE');
 
   const size = SIZES[selectedSize];
@@ -28,7 +29,7 @@ export default function SubscriptionsClient({ pricing }) {
       {/* Hero */}
       <section className="container subs-hero">
         <div>
-          <div className="eyebrow">Adhésion · saison 2026 — 2027</div>
+          <div className="eyebrow">Adhésion · saison {season}</div>
           <h1 className="subs-title">On s&apos;engage à l&apos;année, des deux côtés.</h1>
           <p className="subs-lede">
             Vous réservez votre part de récolte pour 49 semaines ; le maraîcher sait ce

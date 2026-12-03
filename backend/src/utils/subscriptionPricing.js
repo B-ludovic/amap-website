@@ -168,7 +168,7 @@ export function computeDueDates(startDate, paymentType = '1') {
    quelle au formulaire pour que l'adhérent lise à l'écran ce qu'il relira sur le
    papier. La recomposer dans le navigateur rouvrirait l'écart qu'on vient de
    fermer, cette fois sur les mots et non sur les nombres. */
-const installmentsFor = (price) => Object.fromEntries(
+export const installmentsFor = (price) => Object.fromEntries(
   PAYMENT_TYPES.map((paymentType) => {
     const amounts = splitPayment(price, paymentType);
     return [paymentType, { amounts, text: formatInstallments(amounts) }];

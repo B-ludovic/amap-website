@@ -122,7 +122,7 @@ export default function PricingGridModal({ current, onClose }) {
             />
             <p id="grid-from-hint" className="admin-field-hint">
               {effectiveFrom
-                ? `Ces prix s'appliqueront aux contrats qui commencent à partir du ${dayMonthYearLong(`${effectiveFrom}T12:00:00`)}, y compris les demandes approuvées ce jour-là ou après. Les contrats déjà créés gardent leur prix.`
+                ? `Ces prix s'appliqueront aux demandes d'abonnement envoyées à partir du ${dayMonthYearLong(`${effectiveFrom}T12:00:00`)}. Une demande envoyée avant garde les prix affichés au moment de son envoi, même acceptée après cette date. Les contrats déjà créés gardent leur prix.`
                 : 'Au plus tôt demain.'}
             </p>
           </div>
@@ -152,7 +152,7 @@ export default function PricingGridModal({ current, onClose }) {
               aria-describedby="grid-password-hint"
             />
             <p id="grid-password-hint" className="admin-field-hint">
-              Les nouveaux prix seront appliqués à tous les contrats à venir. Le journal garde la trace de cette action, qu&apos;elle réussisse ou qu&apos;elle soit refusée.
+              Le journal garde la trace de cette action, qu&apos;elle réussisse ou qu&apos;elle soit refusée.
             </p>
           </div>
 
