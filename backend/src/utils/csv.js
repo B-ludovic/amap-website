@@ -8,8 +8,11 @@ const escapeCell = (value) => {
   return `"${safe.replace(/"/g, '""')}"`;
 };
 
+// Point-virgule : Excel réglé en français ouvre le fichier en colonnes au double-clic.
+const SEPARATOR = ';';
+
 const toCsv = (header, rows) => [header, ...rows]
-  .map((cells) => cells.map(escapeCell).join(','))
+  .map((cells) => cells.map(escapeCell).join(SEPARATOR))
   .join('\r\n');
 
 // Le BOM fait lire l'UTF-8 à Excel, qui sinon casse les accents.

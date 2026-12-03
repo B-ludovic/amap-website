@@ -44,7 +44,7 @@ const CONTRAT = {
 };
 
 const lignes = (csv) => csv.replace(/^﻿/, '').split('\r\n')
-  .map((ligne) => ligne.slice(1, -1).split('","'));
+  .map((ligne) => ligne.slice(1, -1).split('";"'));
 
 beforeEach(() => {
   base.contrats = [CONTRAT];

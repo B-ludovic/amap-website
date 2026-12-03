@@ -29,7 +29,7 @@ let abonnement;
 const telecharger = async (chemin) => {
   const res = await fetch(`${base}${chemin}`, { headers: { cookie: cookieAdmin } });
   const texte = await res.text();
-  const lignes = texte.replace(/^﻿/, '').split('\r\n').map((l) => l.slice(1, -1).split('","'));
+  const lignes = texte.replace(/^﻿/, '').split('\r\n').map((l) => l.slice(1, -1).split('";"'));
   const [entete, ...contrats] = lignes;
   return {
     statut: res.status,
