@@ -9,7 +9,6 @@ import '../../styles/public/contact.css';
 const TOPICS = [
   'Question sur les abonnements',
   'Absence ou semaine de pause',
-  'Tarif solidaire',
   'Devenir bénévole'
 ];
 
