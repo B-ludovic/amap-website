@@ -82,8 +82,8 @@ const isNumberCollision = (error) => (
 export const createSubscriptionWithNumber = async ({ data, include, pricedAt = data.startDate }) => {
   /* Prix et grille sortent de la même ligne, prix et semaines du même nombre :
      ils ne peuvent pas se contredire. Lue hors transaction, une grille n'étant
-     jamais modifiée. `pricedAt` : la date de début par défaut, le jour de la
-     demande pour une approbation. Sans `deliveredWeeks`, la formule pleine. */
+     jamais modifiée. `pricedAt` : la date de début par défaut. Sans
+     `deliveredWeeks`, la formule pleine. */
   const grid = await findGridInForce(pricedAt);
   const deliveredWeeks = data.deliveredWeeks ?? DELIVERED_WEEKS[data.type];
   const pricing = {

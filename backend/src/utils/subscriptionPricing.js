@@ -214,16 +214,3 @@ export function pricingBySize(type, pricingGrid, deliveredWeeks = DELIVERED_WEEK
     }];
   }));
 }
-
-/* Durée d'engagement : un an pour l'annuel, trois mois pour la découverte. */
-export function computeEndDate(type, startDate = new Date()) {
-  const endDate = new Date(startDate);
-
-  if (type === 'ANNUAL') {
-    endDate.setFullYear(endDate.getFullYear() + 1);
-  } else {
-    endDate.setMonth(endDate.getMonth() + 3);
-  }
-
-  return endDate;
-}

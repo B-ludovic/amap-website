@@ -12,7 +12,7 @@ import { logAudit } from '../services/audit.service.js';
 import { createSubscriptionWithNumber } from '../services/subscriptionNumber.service.js';
 import { SubscriptionRequestSchema } from '../utils/validation.schemas.js';
 import { normalizeTitleCase } from '../utils/normalize.js';
-import { computeSubscriptionPrice, computeEndDate, pricingBySize } from '../utils/subscriptionPricing.js';
+import { computeSubscriptionPrice, pricingBySize } from '../utils/subscriptionPricing.js';
 import { findGridInForce, listGridsNewestFirst, gridAt } from '../services/pricingGrid.service.js';
 import { findUpcomingClosures } from '../services/closure.service.js';
 import { subscriptionOffer } from '../utils/subscriptionCalendar.js';
@@ -281,25 +281,24 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
     throw new HttpBadRequestError('Le compte utilisateur associé à cette demande est invalide');
   }
 
-  // 3. Vérifier qu'il n'a pas déjà un abonnement actif
-  const existingSubscription = await prisma.subscription.findFirst({
+  // 3. Refuser un contrat vivant qui recouvre la période demandée : celui de
+  // l'année qui finit ne bloque pas le renouvellement de décembre.
+  const overlapping = await prisma.subscription.findFirst({
     where: {
       userId: user.id,
-      status: {
-        in: ['ACTIVE', 'PENDING']
-      }
+      status: { in: ['ACTIVE', 'PENDING', 'PAUSED'] },
+      startDate: { lte: request.contractEnd },
+      endDate: { gte: request.contractStart }
     }
   });
 
-  if (existingSubscription) {
-    throw new HttpConflictError('Cet utilisateur a déjà un abonnement actif');
+  if (overlapping) {
+    throw new HttpConflictError(
+      `Cet utilisateur a déjà un contrat sur cette période (n° ${overlapping.subscriptionNumber}, jusqu'au ${parisLongDate(overlapping.endDate)})`
+    );
   }
 
-  // 4. Calculer les dates
-  const startDate = new Date();
-  const endDate = computeEndDate(request.type, startDate);
-
-  // 5. Récupérer le point de retrait par défaut
+  // 4. Récupérer le point de retrait par défaut
   const pickupLocation = await prisma.pickupLocation.findFirst({
     where: { isActive: true }
   });
@@ -308,18 +307,19 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
     throw new HttpBadRequestError('Aucun point de retrait actif trouvé');
   }
 
-  // 6. Créer l'abonnement — le numéro lui est attribué à l'insertion. Prix du
-  // jour de la demande : celui que le formulaire affichait.
+  // 5. Créer l'abonnement — le numéro lui est attribué à l'insertion. Période,
+  // paniers et grille sont ceux que la demande a fixés à son envoi.
   const subscription = await createSubscriptionWithNumber({
-    pricedAt: request.createdAt,
+    pricedAt: request.contractStart,
     data: {
       userId: user.id,
       type: request.type,
       basketSize: request.basketSize,
       pricingType: request.pricingType,
       status: 'PENDING', // En attente de paiement
-      startDate,
-      endDate,
+      startDate: request.contractStart,
+      endDate: request.contractEnd,
+      deliveredWeeks: request.deliveredWeeks,
       paidAmount: 0,
       pickupLocationId: pickupLocation.id
     },
@@ -337,7 +337,7 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
     }
   });
 
-  // 7. Mettre à jour le statut de la demande
+  // 6. Mettre à jour le statut de la demande
   await prisma.subscriptionRequest.update({
     where: { id },
     data: {
@@ -348,7 +348,7 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
     }
   });
 
-  // 8. Envoyer email de confirmation — la modalité vient de la demande, le
+  // 7. Envoyer email de confirmation — la modalité vient de la demande, le
   // contrat ne la porte pas : c'est elle qui dit combien de chèques préparer.
   await emailService.sendSubscriptionConfirmation(subscription, user, { paymentType: request.paymentType });
 
