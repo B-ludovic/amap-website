@@ -17,3 +17,9 @@ export async function findGridInForce(at) {
 
   return grid;
 }
+
+// Grilles du registre, la plus récente d'abord, pour en choisir plusieurs sans une requête par date.
+export const listGridsNewestFirst = () => prisma.pricingGrid.findMany({ orderBy: { effectiveFrom: 'desc' } });
+
+// Même choix que findGridInForce, sur des grilles triées la plus récente d'abord.
+export const gridAt = (grids, at) => grids.find((grid) => grid.effectiveFrom <= new Date(at));

@@ -13,12 +13,12 @@ import { createSubscriptionWithNumber } from '../services/subscriptionNumber.ser
 import { SubscriptionRequestSchema } from '../utils/validation.schemas.js';
 import { normalizeTitleCase } from '../utils/normalize.js';
 import { computeSubscriptionPrice, computeEndDate } from '../utils/subscriptionPricing.js';
-import { findGridInForce } from '../services/pricingGrid.service.js';
+import { findGridInForce, listGridsNewestFirst, gridAt } from '../services/pricingGrid.service.js';
 
 /* Le prix n'est pas stocké sur la demande : il découle de la formule choisie.
    On le calcule à la lecture pour que l'administration annonce le montant exact
    du contrat qui sera créé, sans recopier la grille côté navigateur. Grille du
-   jour : un contrat approuvé commence le jour de son approbation. */
+   jour de la demande, comme à l'approbation. */
 const withPrice = (request, grid) => ({
   ...request,
   price: computeSubscriptionPrice(request, grid)
@@ -112,7 +112,7 @@ export const getAllRequests = asyncHandler(async (req, res) => {
     where.status = status;
   }
 
-  const [requests, total, grid] = await Promise.all([
+  const [requests, total, grids] = await Promise.all([
     prisma.subscriptionRequest.findMany({
       where,
       skip,
@@ -122,13 +122,13 @@ export const getAllRequests = asyncHandler(async (req, res) => {
       }
     }),
     prisma.subscriptionRequest.count({ where }),
-    findGridInForce(new Date())
+    listGridsNewestFirst()
   ]);
 
   res.json({
     success: true,
     data: {
-      requests: requests.map((request) => withPrice(request, grid)),
+      requests: requests.map((request) => withPrice(request, gridAt(grids, request.createdAt))),
       pagination: {
         total,
         page: parsedPage,
@@ -153,7 +153,7 @@ export const getRequestById = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    data: withPrice(request, await findGridInForce(new Date()))
+    data: withPrice(request, await findGridInForce(request.createdAt))
   });
 });
 
