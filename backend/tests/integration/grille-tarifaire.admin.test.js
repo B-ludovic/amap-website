@@ -133,7 +133,7 @@ describe('Ajout d\'une grille', () => {
     const { statut, json } = await appel('POST', '/pricing-grids', { ...nouvelle, password: MDP_ADMIN });
 
     expect(statut).toBe(201);
-    expect(json.message).toBe('Nouveaux prix enregistrés : ils s\'appliquent aux contrats commençant à partir du 1er janvier 2091');
+    expect(json.message).toBe('Nouveaux prix enregistrés : ils s\'appliquent aux demandes d\'abonnement envoyées à partir du 1er janvier 2091');
     const grille = await grilleDuTest();
     expect(grille).toMatchObject({ smallWeeklyPrice: 21, largeWeeklyPrice: 32 });
     const [trace] = await journal('CREATE_PRICING_GRID');

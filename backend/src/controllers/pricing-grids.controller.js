@@ -101,7 +101,7 @@ export const createPricingGrid = asyncHandler(async (req, res) => {
 
   res.status(httpStatusCodes.CREATED).json({
     success: true,
-    message: `Nouveaux prix enregistrés : ils s'appliquent aux contrats commençant à partir du ${cible.label}`,
+    message: `Nouveaux prix enregistrés : ils s'appliquent aux demandes d'abonnement envoyées à partir du ${cible.label}`,
     data: grid
   });
 });
