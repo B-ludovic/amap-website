@@ -188,29 +188,31 @@ export const installmentsFor = (price) => Object.fromEntries(
    d'arrondi vivant chacune de leur côté finissent toujours par diverger, et
    celle-ci est imprimée sur un contrat signé par les deux parties. */
 export function getPricingGrid(pricingGrid) {
-  const grid = {};
+  return Object.fromEntries(
+    Object.keys(DELIVERED_WEEKS).map((type) => [type, pricingBySize(type, pricingGrid)])
+  );
+}
 
-  for (const type of Object.keys(DELIVERED_WEEKS)) {
-    grid[type] = {};
+// Les deux tailles d'une formule ; `deliveredWeeks` pour un prorata.
+export function pricingBySize(type, pricingGrid, deliveredWeeks = DELIVERED_WEEKS[type]) {
+  return Object.fromEntries(Object.keys(BASKET_LABEL).map((basketSize) => {
+    const price = computeSubscriptionPrice({ type, basketSize, deliveredWeeks }, pricingGrid);
+    const priceSolidarity = computeSubscriptionPrice(
+      { type, basketSize, pricingType: 'SOLIDARITY', deliveredWeeks },
+      pricingGrid
+    );
 
-    for (const basketSize of Object.keys(BASKET_LABEL)) {
-      const price = computeSubscriptionPrice({ type, basketSize }, pricingGrid);
-      const priceSolidarity = computeSubscriptionPrice({ type, basketSize, pricingType: 'SOLIDARITY' }, pricingGrid);
-
-      grid[type][basketSize] = {
-        name: `${TYPE_LABEL[type]} - ${BASKET_LABEL[basketSize]}`,
-        weight: BASKET_WEIGHT[basketSize],
-        weeks: DELIVERED_WEEKS[type],
-        weeklyPrice: weeklyPrice(pricingGrid, basketSize),
-        price,
-        priceSolidarity,
-        installments: installmentsFor(price),
-        installmentsSolidarity: installmentsFor(priceSolidarity),
-      };
-    }
-  }
-
-  return grid;
+    return [basketSize, {
+      name: `${TYPE_LABEL[type]} - ${BASKET_LABEL[basketSize]}`,
+      weight: BASKET_WEIGHT[basketSize],
+      weeks: deliveredWeeks,
+      weeklyPrice: weeklyPrice(pricingGrid, basketSize),
+      price,
+      priceSolidarity,
+      installments: installmentsFor(price),
+      installmentsSolidarity: installmentsFor(priceSolidarity),
+    }];
+  }));
 }
 
 /* Durée d'engagement : un an pour l'annuel, trois mois pour la découverte. */

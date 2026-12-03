@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   submitRequest,
+  getCalendar,
   getAllRequests,
   getRequestById,
   updateRequestStatus,
@@ -15,6 +16,10 @@ const router = express.Router();
 
 // Route protégée - formulaire de demande d'abonnement (nécessite d'être connecté)
 router.post('/', authMiddleware, submitRequest);
+
+// Route publique - formules ouvertes, période et prix. Avant '/:id', qui
+// prendrait « calendar » pour un identifiant.
+router.get('/calendar', getCalendar);
 
 // Routes admin
 router.get('/', authMiddleware, adminOnly, adminLimiter, getAllRequests);

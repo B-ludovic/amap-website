@@ -100,6 +100,9 @@ beforeAll(async () => {
       type: 'ANNUAL',
       basketSize: 'SMALL',
       paymentType: '4',
+      contractStart: DATE_D_EFFET,
+      contractEnd: new Date('2093-01-01T00:00:00Z'),
+      deliveredWeeks: 49,
       status: 'APPROVED',
     },
   });

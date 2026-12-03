@@ -12,16 +12,44 @@ import { logAudit } from '../services/audit.service.js';
 import { createSubscriptionWithNumber } from '../services/subscriptionNumber.service.js';
 import { SubscriptionRequestSchema } from '../utils/validation.schemas.js';
 import { normalizeTitleCase } from '../utils/normalize.js';
-import { computeSubscriptionPrice, computeEndDate } from '../utils/subscriptionPricing.js';
+import { computeSubscriptionPrice, computeEndDate, pricingBySize } from '../utils/subscriptionPricing.js';
 import { findGridInForce, listGridsNewestFirst, gridAt } from '../services/pricingGrid.service.js';
+import { findUpcomingClosures } from '../services/closure.service.js';
+import { subscriptionOffer } from '../utils/subscriptionCalendar.js';
+import { parisLongDate } from '../utils/parisDate.js';
 
-/* Le prix n'est pas stocké sur la demande : il découle de la formule choisie.
-   On le calcule à la lecture pour que l'administration annonce le montant exact
-   du contrat qui sera créé, sans recopier la grille côté navigateur. Grille du
-   jour de la demande, comme à l'approbation. */
+/* Le prix n'est pas stocké sur la demande : il découle de la formule choisie et
+   des paniers fixés à l'envoi. On le calcule à la lecture pour que
+   l'administration annonce le montant exact du contrat qui sera créé, sans
+   recopier la grille côté navigateur. Grille du premier jour du contrat. */
 const withPrice = (request, grid) => ({
   ...request,
   price: computeSubscriptionPrice(request, grid)
+});
+
+const SUBSCRIPTION_TYPES = ['ANNUAL', 'DISCOVERY'];
+
+const offerAt = async (type, sentAt) => subscriptionOffer(type, sentAt, await findUpcomingClosures(sentAt));
+
+const closedOfferMessage = (offer) => (offer.type === 'DISCOVERY'
+  ? `L'abonnement Découverte se demande du 1er au 30 septembre. Prochaine ouverture : le ${parisLongDate(offer.opensAt)}.`
+  : `Plus aucune distribution n'est prévue d'ici la fin de l'année. Les adhésions pour l'année prochaine ouvrent le ${parisLongDate(offer.opensAt)}.`);
+
+// CALENDRIER DES ADHÉSIONS (PUBLIC) — formules ouvertes aujourd'hui, période et prix.
+export const getCalendar = asyncHandler(async (_req, res) => {
+  const now = new Date();
+  const closures = await findUpcomingClosures(now);
+  const offers = {};
+
+  for (const type of SUBSCRIPTION_TYPES) {
+    const offer = subscriptionOffer(type, now, closures);
+
+    offers[type] = offer.open
+      ? { ...offer, pricing: pricingBySize(type, await findGridInForce(offer.contractStart), offer.deliveredWeeks) }
+      : offer;
+  }
+
+  res.json({ success: true, data: { offers } });
 });
 
 // SOUMETTRE UNE DEMANDE D'ABONNEMENT (UTILISATEUR CONNECTÉ)
@@ -50,6 +78,9 @@ export const submitRequest = asyncHandler(async (req, res) => {
   const parsed = SubscriptionRequestSchema.safeParse({ type, basketSize, pricingType, paymentType, message, street, postalCode, city });
   if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
   const address = normalizeTitleCase(`${parsed.data.street}, ${parsed.data.postalCode} ${parsed.data.city}`);
+
+  const offer = await offerAt(type, new Date());
+  if (!offer.open) throw new HttpConflictError(closedOfferMessage(offer));
 
   // Vérifier qu'il n'a pas déjà une demande en attente
   const existingRequest = await prisma.subscriptionRequest.findFirst({
@@ -82,6 +113,9 @@ export const submitRequest = asyncHandler(async (req, res) => {
         basketSize,
         pricingType,
         paymentType,
+        contractStart: offer.contractStart,
+        contractEnd: offer.contractEnd,
+        deliveredWeeks: offer.deliveredWeeks,
         message,
         status: 'PENDING'
       }
@@ -128,7 +162,7 @@ export const getAllRequests = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     data: {
-      requests: requests.map((request) => withPrice(request, gridAt(grids, request.createdAt))),
+      requests: requests.map((request) => withPrice(request, gridAt(grids, request.contractStart))),
       pagination: {
         total,
         page: parsedPage,
@@ -153,7 +187,7 @@ export const getRequestById = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    data: withPrice(request, await findGridInForce(request.createdAt))
+    data: withPrice(request, await findGridInForce(request.contractStart))
   });
 });
 

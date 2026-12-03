@@ -105,6 +105,11 @@ model SubscriptionRequest {
   pricingType   PricingType  @default(NORMAL)
   paymentType   String       @default("1")
 
+  // Période et paniers du contrat, fixés à l'envoi (subscriptionCalendar)
+  contractStart  DateTime
+  contractEnd    DateTime
+  deliveredWeeks Int
+
   message       String?  @db.Text
   
   status        RequestStatus @default(PENDING)
