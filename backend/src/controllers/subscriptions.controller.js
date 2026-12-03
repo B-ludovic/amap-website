@@ -17,6 +17,7 @@ import { computeRemainingPickups } from '../utils/subscriptionSchedule.js';
 import { findGridInForce } from '../services/pricingGrid.service.js';
 import {
   getPricingGrid,
+  computeSubscriptionPrice,
   installmentsFor,
   splitPayment,
   computeDueDates,
@@ -434,7 +435,10 @@ const createSubscription = asyncHandler(async (req, res) => {
 const updateSubscription = asyncHandler(async (req, res) => {
   const { id } = req.params;
 
-  const subscription = await prisma.subscription.findUnique({ where: { id } });
+  const subscription = await prisma.subscription.findUnique({
+    where: { id },
+    include: { pricingGrid: true }
+  });
 
   if (!subscription) {
     throw new HttpNotFoundError('Abonnement introuvable');
@@ -454,13 +458,25 @@ const updateSubscription = asyncHandler(async (req, res) => {
      deux parties, et le papier est déjà dans la pochette du trésorier : le
      modifier ici laisserait en base un engagement que personne n'a signé. Pour
      changer le prix, il faut d'abord rendre les chèques. */
-  if (price !== undefined && price !== subscription.price) {
+  const formulaChanged = (basketSize && basketSize !== subscription.basketSize)
+    || (pricingType && pricingType !== subscription.pricingType);
+
+  // Taille ou tarif changé sans prix saisi : recalcul sur la grille du contrat, pas celle du jour.
+  const nextPrice = price ?? (formulaChanged
+    ? computeSubscriptionPrice({
+      type: subscription.type,
+      basketSize: basketSize ?? subscription.basketSize,
+      pricingType: pricingType ?? subscription.pricingType
+    }, subscription.pricingGrid)
+    : undefined);
+
+  if (nextPrice !== undefined && nextPrice !== subscription.price) {
     const chequesRemis = await prisma.payment.count({ where: { subscriptionId: id } });
 
     if (chequesRemis > 0) {
-      throw new HttpConflictError(
-        'Le prix ne peut plus être modifié : les chèques correspondants ont déjà été remis'
-      );
+      throw new HttpConflictError(price !== undefined
+        ? 'Le prix ne peut plus être modifié : les chèques correspondants ont déjà été remis'
+        : 'La taille du panier ou le tarif ne peut plus changer : le prix qui en découle est figé, les chèques ont déjà été remis');
     }
   }
 
@@ -470,7 +486,7 @@ const updateSubscription = asyncHandler(async (req, res) => {
       ...(basketSize && { basketSize }),
       ...(pricingType && { pricingType }),
       ...(endDate && { endDate }),
-      ...(price !== undefined && { price })
+      ...(nextPrice !== undefined && { price: nextPrice })
     },
     include: {
       user: {
