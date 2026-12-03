@@ -17,7 +17,6 @@ import { computeRemainingPickups } from '../utils/subscriptionSchedule.js';
 import { findGridInForce } from '../services/pricingGrid.service.js';
 import {
   getPricingGrid,
-  computeSubscriptionPrice,
   installmentsFor,
   splitPayment,
   computeDueDates,
@@ -30,10 +29,6 @@ const PricingTypeSchema = z.enum(['NORMAL', 'SOLIDARITY']);
 const emptyToUndefined = (value) => (value === '' || value === null ? undefined : value);
 const DateSchema = z.preprocess(emptyToUndefined, z.coerce.date());
 const OptionalDateSchema = z.preprocess(emptyToUndefined, z.coerce.date().optional());
-const OptionalAmountSchema = z.preprocess(
-  emptyToUndefined,
-  z.coerce.number().finite().min(0).optional()
-);
 
 const CreateSubscriptionSchema = z.object({
   userId: z.string().min(1, 'Utilisateur requis'),
@@ -46,17 +41,6 @@ const CreateSubscriptionSchema = z.object({
 }).refine(({ startDate, endDate }) => endDate > startDate, {
   message: 'La date de fin doit être postérieure à la date de début',
   path: ['endDate']
-});
-
-/* paidAmount n'est plus modifiable de l'extérieur. Il est devenu le reflet des
-   lignes de paiement — la somme des chèques que l'association détient — et deux
-   façons d'écrire le même argent finissent toujours par se contredire. Il se
-   recalcule là où les chèques bougent, et nulle part ailleurs. */
-const UpdateSubscriptionSchema = z.object({
-  basketSize: BasketSizeSchema.optional(),
-  pricingType: PricingTypeSchema.optional(),
-  endDate: OptionalDateSchema,
-  price: OptionalAmountSchema
 });
 
 /* Remise des chèques. Le nombre suffit : les montants se déduisent du prix et
@@ -428,103 +412,6 @@ const createSubscription = asyncHandler(async (req, res) => {
     success: true,
     message: 'Abonnement créé avec succès',
     data: subscription
-  });
-});
-
-// MODIFIER UN ABONNEMENT (ADMIN)
-const updateSubscription = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-
-  const subscription = await prisma.subscription.findUnique({
-    where: { id },
-    include: { pricingGrid: true }
-  });
-
-  if (!subscription) {
-    throw new HttpNotFoundError('Abonnement introuvable');
-  }
-
-  const parsed = UpdateSubscriptionSchema.safeParse(req.body);
-  if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
-
-  const { basketSize, pricingType, endDate, price } = parsed.data;
-
-  if (endDate && endDate <= subscription.startDate) {
-    throw new HttpBadRequestError('La date de fin doit être postérieure à la date de début');
-  }
-
-  /* Le prix se fige dès que les chèques sont là. Les montants inscrits sur les
-     chèques découlent de lui, ils sont imprimés sur un contrat signé par les
-     deux parties, et le papier est déjà dans la pochette du trésorier : le
-     modifier ici laisserait en base un engagement que personne n'a signé. Pour
-     changer le prix, il faut d'abord rendre les chèques. */
-  const formulaChanged = (basketSize && basketSize !== subscription.basketSize)
-    || (pricingType && pricingType !== subscription.pricingType);
-
-  // Taille ou tarif changé sans prix saisi : recalcul sur la grille du contrat, pas celle du jour.
-  const nextPrice = price ?? (formulaChanged
-    ? computeSubscriptionPrice({
-      type: subscription.type,
-      basketSize: basketSize ?? subscription.basketSize,
-      pricingType: pricingType ?? subscription.pricingType
-    }, subscription.pricingGrid)
-    : undefined);
-
-  if (nextPrice !== undefined && nextPrice !== subscription.price) {
-    const chequesRemis = await prisma.payment.count({ where: { subscriptionId: id } });
-
-    if (chequesRemis > 0) {
-      throw new HttpConflictError(price !== undefined
-        ? 'Le prix ne peut plus être modifié : les chèques correspondants ont déjà été remis'
-        : 'La taille du panier ou le tarif ne peut plus changer : le prix qui en découle est figé, les chèques ont déjà été remis');
-    }
-  }
-
-  const updated = await prisma.subscription.update({
-    where: { id },
-    data: {
-      ...(basketSize && { basketSize }),
-      ...(pricingType && { pricingType }),
-      ...(endDate && { endDate }),
-      ...(nextPrice !== undefined && { price: nextPrice })
-    },
-    include: {
-      user: {
-        select: {
-          id: true,
-          email: true,
-          firstName: true,
-          lastName: true
-        }
-      }
-    }
-  });
-
-  await logAudit(req, 'UPDATE_SUBSCRIPTION', 'IMPORTANT', {
-    type: 'SUBSCRIPTION',
-    id,
-    label: subscription.subscriptionNumber
-  }, {
-    before: {
-      basketSize: subscription.basketSize,
-      pricingType: subscription.pricingType,
-      endDate: subscription.endDate,
-      price: subscription.price,
-      paidAmount: subscription.paidAmount
-    },
-    after: {
-      basketSize: updated.basketSize,
-      pricingType: updated.pricingType,
-      endDate: updated.endDate,
-      price: updated.price,
-      paidAmount: updated.paidAmount
-    }
-  });
-
-  res.json({
-    success: true,
-    message: 'Abonnement modifié avec succès',
-    data: updated
   });
 });
 
@@ -1178,7 +1065,6 @@ export {
   getAllSubscriptions,
   getSubscriptionById,
   createSubscription,
-  updateSubscription,
   recordChequesReceived,
   updatePayment,
   getTreasuryCheques,
