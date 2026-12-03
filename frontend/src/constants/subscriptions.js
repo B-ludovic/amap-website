@@ -1,11 +1,10 @@
 /* Les formules d'abonnement, en un seul endroit : la page les affiche, le
-   layout les déclare aux moteurs. Deux listes de prix finiraient par diverger,
-   et un tarif faux dans les données structurées se propage aux réponses des
-   moteurs bien après avoir été corrigé sur la page. */
+   layout les déclare aux moteurs. Aucun prix ici : ils viennent de la grille
+   tarifaire du serveur (lib/pricing.js), celle-là même qui facture. */
 
 export const SIZES = {
-  SMALL: { label: 'Petit panier', name: 'Petit panier', weight: '2 à 4 kg', hint: '1 à 2 personnes', weekly: '19,00 €' },
-  LARGE: { label: 'Grand panier', name: 'Grand panier', weight: '6 à 8 kg', hint: 'famille', weekly: '29,80 €' },
+  SMALL: { label: 'Petit panier', name: 'Petit panier', weight: '2 à 4 kg', hint: '1 à 2 personnes' },
+  LARGE: { label: 'Grand panier', name: 'Grand panier', weight: '6 à 8 kg', hint: 'famille' },
 };
 
 export const SUBSCRIPTIONS = [
@@ -15,8 +14,6 @@ export const SUBSCRIPTIONS = [
     size: 'SMALL',
     name: 'Abonnement annuel',
     duration: '49 semaines · 1 an',
-    priceNormal: 931,
-    priceSolidarity: 186.20,
     weeks: 49,
     features: [
       'Engagement sur 1 an (49 semaines)',
@@ -33,8 +30,6 @@ export const SUBSCRIPTIONS = [
     size: 'LARGE',
     name: 'Abonnement annuel',
     duration: '49 semaines · 1 an',
-    priceNormal: 1460.20,
-    priceSolidarity: 292.04,
     weeks: 49,
     recommended: true,
     features: [
@@ -53,8 +48,6 @@ export const SUBSCRIPTIONS = [
     name: 'Abonnement découverte',
     subtitle: "Adhésion en septembre pour une distribution d'octobre à décembre",
     duration: '12 semaines · 3 mois',
-    priceNormal: 228,
-    priceSolidarity: 45.60,
     weeks: 12,
     comingSoon: true,
     features: [
@@ -71,8 +64,6 @@ export const SUBSCRIPTIONS = [
     name: 'Abonnement découverte',
     subtitle: "Adhésion en septembre pour une distribution d'octobre à décembre",
     duration: '12 semaines · 3 mois',
-    priceNormal: 357.60,
-    priceSolidarity: 71.52,
     weeks: 12,
     comingSoon: true,
     features: [
