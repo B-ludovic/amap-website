@@ -9,19 +9,21 @@ import { useModal } from '../../contexts/ModalContext';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../lib/api';
 import logger from '../../lib/logger';
+import {
+  TYPES,
+  readPrefill,
+  isClosed,
+  selectableType,
+  optionLabel,
+  offerNotice,
+} from '../../lib/subscriptionCalendar';
 import '../../styles/public/subscription-request.css';
 
-/* Les paramètres d'URL sont des entrées comme les autres : « ?size=EXEMPLE »
-   entrait tel quel dans l'état, le <select> retombait silencieusement sur sa
-   première option — l'adhérent lisait donc « Petit panier » pendant que le
-   formulaire portait une valeur inconnue — et la grille tarifaire, interrogée
-   sur pricing.ANNUAL.EXEMPLE, ne renvoyait rien : tout le récapitulatif
-   s'affichait en « … ». On ne retient donc que les valeurs connues. */
-const TYPES = ['ANNUAL', 'DISCOVERY'];
-const SIZES = ['SMALL', 'LARGE'];
-
-const readParam = (value, allowed, fallback) =>
-  (allowed.includes(value) ? value : fallback);
+/* Les formules ouvertes, leur période et leurs prix viennent du serveur, jamais
+   d'une copie locale : c'est le même calendrier qui refuse ou accepte la demande. */
+const readOffers = (onRead) => api.subscriptionRequests.getCalendar()
+  .then((data) => onRead(data.data.offers))
+  .catch((error) => logger.error('Erreur récupération calendrier des adhésions:', error));
 
 function SubscriptionRequestPage() {
   const searchParams = useSearchParams();
@@ -30,10 +32,7 @@ function SubscriptionRequestPage() {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
 
   const [formData, setFormData] = useState({
-    type: readParam(searchParams.get('type'), TYPES, 'ANNUAL'),
-    basketSize: readParam(searchParams.get('size'), SIZES, 'SMALL'),
-    pricingType: 'NORMAL',
-    paymentType: '',
+    ...readPrefill(searchParams),
     message: ''
   });
 
@@ -46,14 +45,10 @@ function SubscriptionRequestPage() {
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [pricing, setPricing] = useState(null);
+  const [offers, setOffers] = useState(null);
 
-  // La grille tarifaire vient du serveur, jamais d'une copie locale : c'est la
-  // même table qui calcule le prix du contrat et qui l'annonce ici.
   useEffect(() => {
-    api.subscriptions.getPricing()
-      .then((data) => setPricing(data.data.pricing))
-      .catch((error) => logger.error('Erreur récupération grille tarifaire:', error));
+    readOffers(setOffers);
   }, []);
 
   /* Vérifier si user connecté au chargement.
@@ -72,6 +67,7 @@ function SubscriptionRequestPage() {
         type: formData.type,
         basketSize: formData.basketSize,
         pricingType: formData.pricingType,
+        paymentType: formData.paymentType,
         message: formData.message
       };
       sessionStorage.setItem('pendingSubscriptionRequest', JSON.stringify(pendingRequest));
@@ -89,6 +85,7 @@ function SubscriptionRequestPage() {
     formData.type,
     formData.basketSize,
     formData.pricingType,
+    formData.paymentType,
     formData.message,
     router,
     showError,
@@ -111,7 +108,11 @@ function SubscriptionRequestPage() {
     }
   }, [isAuthenticated, showSuccess]);
 
-  const currentSubscription = pricing?.[formData.type]?.[formData.basketSize] ?? null;
+  const type = selectableType(formData.type, offers);
+  const offer = offers?.[type] ?? null;
+  const closed = isClosed(offers, type);
+  const notice = offerNotice(offer);
+  const currentSubscription = offer?.pricing?.[formData.basketSize] ?? null;
   const isSolidarity = formData.pricingType === 'SOLIDARITY';
 
   const displayedPrice = currentSubscription
@@ -177,7 +178,7 @@ function SubscriptionRequestPage() {
       setLoading(true);
 
       await api.subscriptionRequests.submitRequest({
-        type: formData.type,
+        type,
         basketSize: formData.basketSize,
         pricingType: formData.pricingType,
         paymentType: formData.paymentType,
@@ -194,6 +195,8 @@ function SubscriptionRequestPage() {
         'Erreur',
         error.message || 'Une erreur est survenue lors de l\'envoi de votre demande'
       );
+      // Une formule peut fermer pendant que la page est ouverte : le formulaire relit le calendrier.
+      if (error.status === 409) readOffers(setOffers);
     } finally {
       setLoading(false);
     }
@@ -267,10 +270,21 @@ function SubscriptionRequestPage() {
                   <label className="field-label" htmlFor="type">
                     Type d’abonnement <span className="field-required">*</span>
                   </label>
-                  <select id="type" name="type" className="select" value={formData.type} onChange={handleChange}>
-                    <option value="ANNUAL">Abonnement annuel</option>
-                    <option value="DISCOVERY" disabled>Abonnement découverte (3 mois) — bientôt disponible</option>
+                  <select
+                    id="type"
+                    name="type"
+                    className="select"
+                    value={type}
+                    onChange={handleChange}
+                    aria-describedby={notice ? 'req-type-hint' : undefined}
+                  >
+                    {TYPES.map((value) => (
+                      <option key={value} value={value} disabled={isClosed(offers, value)}>
+                        {optionLabel(value, offers?.[value])}
+                      </option>
+                    ))}
                   </select>
+                  {notice && <span id="req-type-hint" className="field-hint">{notice}</span>}
                   {errors.type && <span className="field-error">{errors.type}</span>}
                 </div>
 
@@ -425,7 +439,7 @@ function SubscriptionRequestPage() {
             </section>
 
             <div className="subrequest-submit-zone">
-              <button type="submit" className="form-submit" disabled={loading}>
+              <button type="submit" className="form-submit" disabled={loading || closed}>
                 {loading ? 'Envoi en cours…' : 'Envoyer ma demande'}
               </button>
               <p className="form-note">

@@ -746,11 +746,6 @@ const api = {
   },
 
   subscriptions: {
-    // Public - grille tarifaire, calculée et servie par le serveur
-    getPricing: async () => {
-      return fetchAPI('/subscriptions/pricing');
-    },
-
     getAll: async (params = {}) => {
       const queryString = new URLSearchParams(params).toString();
       return fetchAPI(`/subscriptions${queryString ? `?${queryString}` : ''}`, {
@@ -875,6 +870,11 @@ const api = {
   },
 
   subscriptionRequests: {
+    // Public - formules ouvertes aujourd'hui, période et prix
+    getCalendar: async () => {
+      return fetchAPI('/subscription-requests/calendar');
+    },
+
     // Protégé - Submit a subscription request (auth required)
     submitRequest: async (data) => {
       return fetchAPI('/subscription-requests', {
