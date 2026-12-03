@@ -187,7 +187,8 @@ function AdminProducerAccess() {
           <h1 className="admin-title">Demandes d&apos;accès</h1>
           <p className="admin-title-lead">
             {pagination.total} {plural(pagination.total, 'demande', 'demandes')}
-            {filter === 'PENDING' ? ' à étudier.' : ' avec ce filtre.'}
+            {filter === 'PENDING' ? ' à étudier' : ' avec ce filtre'} — des comptes qui demandent à tenir
+            eux-mêmes la fiche, les produits et les absences de leur ferme, depuis l&apos;espace producteur.
           </p>
         </div>
       </div>
