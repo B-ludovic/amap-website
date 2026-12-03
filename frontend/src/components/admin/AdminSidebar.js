@@ -15,6 +15,7 @@ const MENU_ITEMS = [
   { title: 'Demandes abonnements', path: '/admin/demandes-abonnements', badge: 'subscriptions' },
   { title: 'Abonnements', path: '/admin/abonnements' },
   { title: 'Trésorerie', path: '/admin/tresorerie' },
+  { title: 'Tarifs', path: '/admin/tarifs' },
   { title: 'Demandes producteurs', path: '/admin/demandes-producteurs', badge: 'producers' },
   { title: 'Demandes d\'accès', path: '/admin/acces-producteurs', badge: 'access' },
   { title: 'Producteurs', path: '/admin/producteurs' },

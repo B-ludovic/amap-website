@@ -15,6 +15,7 @@ const VIEW_TITLES = {
   '/admin/demandes-abonnements': 'Demandes d\'abonnements',
   '/admin/abonnements': 'Abonnements',
   '/admin/tresorerie': 'Trésorerie',
+  '/admin/tarifs': 'Tarifs',
   '/admin/demandes-producteurs': 'Demandes producteurs',
   '/admin/acces-producteurs': 'Demandes d\'accès',
   '/admin/producteurs': 'Producteurs',

@@ -1225,6 +1225,29 @@ const api = {
     }),
   },
 
+  // Grilles tarifaires : prix du panier par date d'effet, mot de passe exigé à l'écriture.
+  pricingGrids: {
+    getAll: async () => fetchAPI('/pricing-grids', { requiresAuth: true }),
+
+    preview: async (prices) => fetchAPI('/pricing-grids/preview', {
+      method: 'POST',
+      body: prices,
+      requiresAuth: true,
+    }),
+
+    create: async (data) => fetchAPI('/pricing-grids', {
+      method: 'POST',
+      body: data,
+      requiresAuth: true,
+    }),
+
+    delete: async (id, password) => fetchAPI(`/pricing-grids/${id}`, {
+      method: 'DELETE',
+      body: { password },
+      requiresAuth: true,
+    }),
+  },
+
   /* Absences des fermes : une ferme en congés reste partenaire, mais ses
      produits sortent du tirage du panier le temps de la période déclarée. */
   producerAbsences: {
