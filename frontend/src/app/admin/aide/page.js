@@ -85,12 +85,13 @@ const FAMILIES = [
         path: '/admin/demandes-abonnements',
         purpose: 'Les inscriptions envoyées depuis le site, en attente d’une réponse.',
         abilities: [
-          'Lire la demande : formule choisie, taille du panier, tarif, message, coordonnées.',
+          'Lire la demande : formule choisie, période du contrat et nombre de distributions, taille du panier, tarif, message, coordonnées.',
           'Écrire une remarque interne : absente des emails et de l’export, mais communicable au demandeur s’il exerce son droit d’accès.',
           'Télécharger le contrat déjà rempli, à faire signer.',
-          'Accepter : le contrat est créé en attente de règlement et l’adhérent reçoit son email de confirmation.',
+          'Accepter : le contrat est créé pour la période de la demande, en attente de règlement, et l’adhérent reçoit son email de confirmation.',
           'Refuser une demande, en gardant la trace de la décision.'
-        ]
+        ],
+        hint: 'La période d’un contrat est fixée le jour où la demande est envoyée, et son prix est celui des tarifs en vigueur à son premier jour. L’abonnement annuel suit l’année civile : envoyé en décembre, il couvre toute l’année suivante, du 1er janvier au 31 décembre ; envoyé de janvier à novembre, il court du premier mercredi qui suit l’envoi jusqu’au 31 décembre, au prorata des distributions restantes, fermetures déjà déclarées déduites. La Découverte ne se demande que du 1er au 30 septembre, pour une distribution d’octobre à décembre. Le 1er décembre, chaque adhérent dont le contrat finit le 31 décembre reçoit un email qui lui propose de continuer l’année suivante, sauf s’il a déjà renouvelé. Accepter est refusé quand l’adhérent a déjà un contrat sur la même période, ou quand la période de la demande est terminée : il faut alors une nouvelle demande.'
       },
       {
         title: 'Abonnements',
@@ -126,7 +127,7 @@ const FAMILIES = [
           'Retirer des prix programmés tant qu’aucun contrat ne les utilise.',
           'Retrouver dans l’historique les prix des périodes passées et le nombre de contrats de chacune.'
         ],
-        hint: 'Un contrat garde le prix avec lequel il a été créé, même quand de nouveaux prix entrent en vigueur. Une demande d’abonnement prend les prix du jour où elle a été envoyée, même si elle est acceptée après la date d’effet. Programmer ou retirer des prix demande votre mot de passe.'
+        hint: 'Un contrat garde le prix avec lequel il a été créé, même quand de nouveaux prix entrent en vigueur. Une demande d’abonnement prend les prix en vigueur au premier jour de son contrat : envoyée en décembre, elle prend ceux du 1er janvier. Programmer ou retirer des prix demande votre mot de passe.'
       }
     ]
   },

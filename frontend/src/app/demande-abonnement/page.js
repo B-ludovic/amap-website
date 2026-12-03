@@ -229,7 +229,7 @@ function SubscriptionRequestPage() {
               </li>
               <li className="numbered-step">
                 <span className="numbered-step-number">04</span>
-                <span className="numbered-step-text">Votre abonnement est activé, et vous recevez votre premier panier le mercredi suivant.</span>
+                <span className="numbered-step-text">Votre abonnement est activé, et vous recevez votre premier panier au premier mercredi de votre contrat.</span>
               </li>
             </ol>
 
