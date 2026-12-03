@@ -157,6 +157,22 @@ export default function AdminSubscriptionsPage() {
     }
   };
 
+  const handleExportList = async () => {
+    try {
+      await api.subscriptions.exportList({ status, type, search: search.trim() });
+    } catch (error) {
+      showError('Erreur', error.message);
+    }
+  };
+
+  const handleExportOne = async () => {
+    try {
+      await api.subscriptions.exportOne(selected.id);
+    } catch (error) {
+      showError('Erreur', error.message);
+    }
+  };
+
   const handlePause = () => {
     const startDate = new Date();
     const endDate = new Date();
@@ -242,6 +258,15 @@ export default function AdminSubscriptionsPage() {
             {pagination.total} {plural(pagination.total, 'contrat', 'contrats')} enregistrés.
           </p>
         </div>
+        {/* Suit les filtres affichés, sans la pagination. */}
+        <button
+          type="button"
+          className="admin-btn-ghost"
+          onClick={handleExportList}
+          disabled={loading || pagination.total === 0}
+        >
+          Exporter la liste
+        </button>
       </div>
 
       <div className="admin-toolbar-da">
@@ -302,6 +327,9 @@ export default function AdminSubscriptionsPage() {
                 <span className="admin-subs-ref">{subscription.subscriptionNumber}</span>
                 <span className="admin-cell-strong">
                   {subscription.user?.firstName} {subscription.user?.lastName}
+                  {subscription.pricingType === 'SOLIDARITY' && (
+                    <> <span className="admin-badge admin-badge-solidarity">{PRICING_LABELS.SOLIDARITY}</span></>
+                  )}
                 </span>
                 <span className="admin-cell-muted">{TYPE_LABELS[subscription.type] ?? subscription.type}</span>
                 <span className="admin-cell-muted admin-subs-size">
@@ -338,6 +366,9 @@ export default function AdminSubscriptionsPage() {
             <span className="admin-sub-identity-name">
               {selected.user?.firstName} {selected.user?.lastName}
             </span>
+            {selected.pricingType === 'SOLIDARITY' && (
+              <span className="admin-badge admin-badge-solidarity">{PRICING_LABELS.SOLIDARITY}</span>
+            )}
             <span className={`admin-badge ${selectedStatus.tone}`}>{selectedStatus.label}</span>
           </div>
 
@@ -454,6 +485,9 @@ export default function AdminSubscriptionsPage() {
             )}
             <button type="button" className="admin-btn-ghost" onClick={handleContract}>
               Générer le contrat PDF
+            </button>
+            <button type="button" className="admin-btn-ghost" onClick={handleExportOne}>
+              Exporter en CSV
             </button>
             {selected.status === 'ACTIVE' && (
               <button type="button" className="admin-btn-ghost" onClick={handlePause} disabled={busy}>

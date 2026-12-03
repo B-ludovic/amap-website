@@ -5,6 +5,7 @@ import {
   HttpBadRequestError
 } from '../utils/httpErrors.js';
 import { logAudit } from '../services/audit.service.js';
+import { toCsv, sendCsv } from '../utils/csv.js';
 
 // REQUÊTE PARTAGÉE
 async function fetchDistributionData(weeklyBasketId) {
@@ -238,23 +239,6 @@ const exportDistributionList = asyncHandler(async (req, res) => {
     label: weeklyBasket.distributionDate.toISOString()
   }, { subscribersCount: activeSubscriptions.length });
 
-  /* Un tableur ne lit pas une cellule, il l'évalue : tout ce qui commence par
-     =, +, - ou @ est traité comme une formule, y compris entre guillemets CSV.
-     Le numéro au format international +33612345678 — que la validation autorise
-     explicitement — ressort donc en #NOM? dans la colonne téléphone, le jour où
-     le bénévole imprime sa liste pour joindre un adhérent absent.
-
-     L'apostrophe initiale est le garde-fou standard : Excel et LibreOffice la
-     lisent comme « ceci est du texte » et ne l'affichent pas. Elle reste en
-     revanche visible pour un programme qui relirait le fichier, ce qui est le
-     bon compromis pour un export destiné à être ouvert et imprimé. */
-  const escape = (val) => {
-    const raw = String(val ?? '');
-    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-
-    return `"${safe.replace(/"/g, '""')}"`;
-  };
-
   const header = ['N° abonnement', 'Nom', 'Prénom', 'Email', 'Téléphone', 'Panier', 'Récupéré', 'Heure de récupération', 'Notes'];
 
   const rows = activeSubscriptions.map(sub => {
@@ -272,15 +256,12 @@ const exportDistributionList = asyncHandler(async (req, res) => {
       pickedUp,
       pickedUpAt,
       pickup?.notes || ''
-    ].map(escape).join(',');
+    ];
   });
 
-  const csv = [header.map(escape).join(','), ...rows].join('\r\n');
   const filename = `distribution_${weeklyBasket.distributionDate.toISOString().slice(0, 10)}.csv`;
 
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  res.send('\uFEFF' + csv);
+  sendCsv(res, filename, toCsv(header, rows));
 });
 
 export {

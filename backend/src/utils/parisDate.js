@@ -32,3 +32,16 @@ export const parisLongDate = (value) => {
   const jour = Number(parties.day);
   return `${jour === 1 ? '1er' : jour} ${MOIS[Number(parties.month) - 1]} ${parties.year}`;
 };
+
+const jourParis = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: 'Europe/Paris',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
+// « 31/12/2026 », jour lu à Paris.
+export const parisNumericDate = (value) => jourParis.format(new Date(value));
+
+// « 2026-12-31 », jour lu à Paris.
+export const parisIsoDay = (value = new Date()) => parisNumericDate(value).split('/').reverse().join('-');

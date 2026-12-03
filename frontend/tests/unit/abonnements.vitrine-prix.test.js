@@ -68,6 +68,14 @@ describe('Formules de la vitrine', () => {
     expect(source).not.toMatch(/comingSoon|is-soon|Bientôt disponible/);
     expect(source).toContain('isClosed(offers, plan.type)');
   });
+
+  // Ses bénéficiaires sont adressés par le Secours Catholique : la vitrine n'en parle pas
+  it.each(['app/nos-abonnements/SubscriptionsClient.js', 'app/nos-abonnements/layout.js'])(
+    '%s ne mentionne pas le tarif solidaire',
+    (chemin) => {
+      expect(lire(chemin)).not.toMatch(/solidari|Secours Catholique/i);
+    },
+  );
 });
 
 describe('Prix affichés', () => {
@@ -114,10 +122,15 @@ describe('Offres déclarées aux moteurs', () => {
 
     expect(offres.map((offre) => offre.price)).toEqual(['1078.00', '1617.00', '252.00', '384.00']);
     const annuelGrand = offres.find((offre) => offre.name.startsWith('Abonnement annuel — Grand panier'));
-    expect(annuelGrand.description).toContain('Tarif solidaire : 323.40 €');
     expect(annuelGrand.eligibleQuantity.value).toBe(49);
     expect(annuelGrand.availability).toBe('https://schema.org/InStock');
     expect(annuelGrand).not.toHaveProperty('availabilityStarts');
+  });
+
+  it('ne déclare pas le tarif solidaire', () => {
+    const offres = offersJsonLd(showcasePricing(GRILLE, DECEMBRE), DECEMBRE).itemListElement;
+
+    expect(JSON.stringify(offres)).not.toMatch(/solidaire|323\.40/i);
   });
 
   it('déclare une formule fermée indisponible jusqu\'à sa réouverture', () => {

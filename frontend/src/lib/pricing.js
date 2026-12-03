@@ -42,7 +42,7 @@ function offerFor(subscription, prices, offer) {
   return {
     '@type': 'Offer',
     name: `${subscription.name} — ${size.name} (${size.weight})`,
-    description: `${subscription.duration}, distribution chaque mercredi de 18h15 à 19h15 au point de retrait de Clamart. Tarif solidaire : ${prices.priceSolidarity.toFixed(2)} €.`,
+    description: `${subscription.duration}, distribution chaque mercredi de 18h15 à 19h15 au point de retrait de Clamart.`,
     price: prices.price.toFixed(2),
     priceCurrency: 'EUR',
     availability: offer.open ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',

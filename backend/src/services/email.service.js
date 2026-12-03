@@ -661,15 +661,16 @@ class EmailService {
   }
 
   /* Proposition de continuer l'année suivante, en décembre. Le lien pré-remplit
-     la demande d'un annuel : même taille, même tarif, et la modalité de la
-     demande qui a créé ce contrat, s'il en vient d'une. */
+     la demande d'un annuel : même taille, et la modalité de la demande qui a
+     créé ce contrat, s'il en vient d'une. Le tarif solidaire ne se demande pas
+     en ligne : l'adhérent solidaire est prévenu que le formulaire affiche le
+     plein tarif. */
   async sendRenewalReminderEmail(subscription, user) {
     const type = subscription.type === 'ANNUAL' ? 'Annuel' : 'Découverte';
     const nextYear = parisYear(subscription.endDate) + 1;
     const prefill = new URLSearchParams({
       type: 'ANNUAL',
       size: subscription.basketSize,
-      pricing: subscription.pricingType,
       ...(subscription.request?.paymentType && { payment: subscription.request.paymentType }),
     });
 
@@ -689,6 +690,7 @@ class EmailService {
               <p><strong>Panier :</strong> ${subscription.basketSize === 'SMALL' ? 'Petit panier (2-4 kg)' : 'Grand panier (6-8 kg)'}</p>
             </div>
             <p>Le bouton ci-dessous ouvre une demande d'abonnement annuel pour ${nextYear} avec votre formule actuelle ; vous pourrez la modifier avant de l'envoyer.</p>
+            ${subscription.pricingType === 'SOLIDARITY' ? `<p>Le formulaire affiche le plein tarif : le tarif solidaire ne se choisit pas en ligne. L'équipe fait le point avec vous avant d'accepter votre demande.</p>` : ''}
             <div class="warning">
               Sans nouvelle demande, votre abonnement sera clos le ${parisLongDate(subscription.endDate)} et vous ne recevrez plus de paniers.
             </div>

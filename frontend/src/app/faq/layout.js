@@ -15,14 +15,6 @@ const faqSchema = {
     },
     {
       '@type': 'Question',
-      name: "Qu'est-ce que le tarif solidaire ?",
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: "Le tarif solidaire est une formule à prix réduit destinée aux personnes en situation de précarité financière (bénéficiaires de minima sociaux, étudiants boursiers, etc.). Il permet à tous d'accéder à des produits locaux et bio sans contrainte de budget. Ce tarif est basé sur la confiance — si vous pensez y avoir droit, n'hésitez pas à le sélectionner lors de votre demande d'abonnement."
-      }
-    },
-    {
-      '@type': 'Question',
       name: 'Combien de paniers vais-je recevoir par an ?',
       acceptedAnswer: {
         '@type': 'Answer',
@@ -90,7 +82,7 @@ const faqSchema = {
 
 export const metadata = {
   title: 'Questions fréquentes',
-  description: "Abonnements, contenu des paniers, tarif solidaire, permanences, paiement : les réponses aux questions courantes sur l'AMAP Aux P'tits Pois à Clamart (92140).",
+  description: "Abonnements, contenu des paniers, permanences, paiement : les réponses aux questions courantes sur l'AMAP Aux P'tits Pois à Clamart (92140).",
 };
 
 export default async function FaqLayout({ children }) {

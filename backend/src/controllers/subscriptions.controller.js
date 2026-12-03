@@ -14,6 +14,8 @@ import {
 import { logAudit } from '../services/audit.service.js';
 import { createSubscriptionWithNumber } from '../services/subscriptionNumber.service.js';
 import { computeRemainingPickups } from '../utils/subscriptionSchedule.js';
+import { toCsv, sendCsv } from '../utils/csv.js';
+import { parisNumericDate, parisIsoDay } from '../utils/parisDate.js';
 import { findGridInForce } from '../services/pricingGrid.service.js';
 import {
   getPricingGrid,
@@ -156,15 +158,9 @@ const getSubscriptionRequests = asyncHandler(async (req, res) => {
   });
 });
 
-// RÉCUPÉRER TOUS LES ABONNEMENTS (ADMIN)
-const getAllSubscriptions = asyncHandler(async (req, res) => {
-  const { status, type, pricingType, search, page = 1, limit = 20 } = req.query;
-  const parsedPage = Math.max(parseInt(page) || 1, 1);
-  const parsedLimit = Math.min(parseInt(limit) || 20, 100);
-
-  const skip = (parsedPage - 1) * parsedLimit;
-
-  let where = {};
+// Filtres de la liste admin, repris tels quels par l'export CSV.
+const subscriptionListFilter = ({ status, type, pricingType, search }) => {
+  const where = {};
 
   if (status) {
     where.status = status;
@@ -191,6 +187,19 @@ const getAllSubscriptions = asyncHandler(async (req, res) => {
       { user: { email: { contains: trimmedSearch, mode: 'insensitive' } } }
     ];
   }
+
+  return where;
+};
+
+// RÉCUPÉRER TOUS LES ABONNEMENTS (ADMIN)
+const getAllSubscriptions = asyncHandler(async (req, res) => {
+  const { page = 1, limit = 20 } = req.query;
+  const parsedPage = Math.max(parseInt(page) || 1, 1);
+  const parsedLimit = Math.min(parseInt(limit) || 20, 100);
+
+  const skip = (parsedPage - 1) * parsedLimit;
+
+  const where = subscriptionListFilter(req.query);
 
   const [subscriptions, total] = await Promise.all([
     prisma.subscription.findMany({
@@ -1060,6 +1069,85 @@ const generateContractFromSubscription = asyncHandler(async (req, res) => {
   res.end(pdfBuffer, 'binary');
 });
 
+// EXPORT CSV DES ABONNEMENTS (ADMIN)
+const CSV_TYPE = { ANNUAL: 'Annuel', DISCOVERY: 'Découverte' };
+const CSV_SIZE = { SMALL: 'Petit', LARGE: 'Grand' };
+const CSV_PRICING = { NORMAL: 'Normal', SOLIDARITY: 'Solidaire' };
+const CSV_STATUS = { ACTIVE: 'Actif', PAUSED: 'En pause', PENDING: 'En attente', EXPIRED: 'Expiré', CANCELLED: 'Résilié' };
+
+const CSV_HEADER = [
+  'N° abonnement', 'Nom', 'Prénom', 'Email', 'Téléphone',
+  'Type', 'Panier', 'Tarif', 'Début', 'Fin', 'Statut', 'Point de retrait',
+  'Prix (€)', 'Réglé (€)', 'Reste dû (€)', 'Chèques', 'Retraits restants'
+];
+
+const CSV_INCLUDE = {
+  user: { select: { firstName: true, lastName: true, email: true, phone: true } },
+  pickupLocation: { select: { name: true } },
+  _count: { select: { pickups: true, payments: true } }
+};
+
+const euroCell = (amount) => amount.toFixed(2).replace('.', ',');
+
+// « Réglé » est paidAmount : ce que l'association détient, chèques rejetés ou rendus exclus.
+const csvRow = (sub) => [
+  sub.subscriptionNumber,
+  sub.user.lastName,
+  sub.user.firstName,
+  sub.user.email,
+  sub.user.phone ?? '',
+  CSV_TYPE[sub.type] ?? sub.type,
+  CSV_SIZE[sub.basketSize] ?? sub.basketSize,
+  CSV_PRICING[sub.pricingType] ?? sub.pricingType,
+  parisNumericDate(sub.startDate),
+  parisNumericDate(sub.endDate),
+  CSV_STATUS[sub.status] ?? sub.status,
+  sub.pickupLocation.name,
+  euroCell(sub.price),
+  euroCell(sub.paidAmount),
+  euroCell(Math.max(0, sub.price - sub.paidAmount)),
+  sub._count.payments,
+  computeRemainingPickups({ deliveredWeeks: sub.deliveredWeeks, pickupsDone: sub._count.pickups })
+];
+
+const exportSubscriptions = asyncHandler(async (req, res) => {
+  const subscriptions = await prisma.subscription.findMany({
+    where: subscriptionListFilter(req.query),
+    include: CSV_INCLUDE,
+    orderBy: { createdAt: 'desc' }
+  });
+
+  const { status, type, pricingType, search } = req.query;
+
+  await logAudit(req, 'EXPORT_SUBSCRIPTIONS', 'IMPORTANT', {
+    type: 'SUBSCRIPTION',
+    label: 'Liste des abonnements'
+  }, { count: subscriptions.length, filters: { status, type, pricingType, search } });
+
+  sendCsv(res, `abonnements_${parisIsoDay()}.csv`, toCsv(CSV_HEADER, subscriptions.map(csvRow)));
+});
+
+const exportSubscription = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+
+  const subscription = await prisma.subscription.findUnique({
+    where: { id },
+    include: CSV_INCLUDE
+  });
+
+  if (!subscription) {
+    throw new HttpNotFoundError('Abonnement introuvable');
+  }
+
+  await logAudit(req, 'EXPORT_SUBSCRIPTIONS', 'IMPORTANT', {
+    type: 'SUBSCRIPTION',
+    id,
+    label: subscription.subscriptionNumber
+  }, { count: 1 });
+
+  sendCsv(res, `abonnement_${subscription.subscriptionNumber}.csv`, toCsv(CSV_HEADER, [csvRow(subscription)]));
+});
+
 export {
   getAllSubscriptions,
   getSubscriptionById,
@@ -1074,5 +1162,7 @@ export {
   getPricing,
   getSubscriptionRequests,
   getSubscriptionStats,
-  generateContractFromSubscription
+  generateContractFromSubscription,
+  exportSubscriptions,
+  exportSubscription
 };

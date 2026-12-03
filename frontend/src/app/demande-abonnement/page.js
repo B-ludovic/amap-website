@@ -66,7 +66,6 @@ function SubscriptionRequestPage() {
       const pendingRequest = {
         type: formData.type,
         basketSize: formData.basketSize,
-        pricingType: formData.pricingType,
         paymentType: formData.paymentType,
         message: formData.message
       };
@@ -84,7 +83,6 @@ function SubscriptionRequestPage() {
     isAuthenticated,
     formData.type,
     formData.basketSize,
-    formData.pricingType,
     formData.paymentType,
     formData.message,
     router,
@@ -113,11 +111,7 @@ function SubscriptionRequestPage() {
   const closed = isClosed(offers, type);
   const notice = offerNotice(offer);
   const currentSubscription = offer?.pricing?.[formData.basketSize] ?? null;
-  const isSolidarity = formData.pricingType === 'SOLIDARITY';
-
-  const displayedPrice = currentSubscription
-    ? (isSolidarity ? currentSubscription.priceSolidarity : currentSubscription.price)
-    : null;
+  const displayedPrice = currentSubscription?.price ?? null;
 
   /* La modalité choisie, telle que le serveur l'a découpée et rédigée.
 
@@ -128,9 +122,7 @@ function SubscriptionRequestPage() {
      « 3 chèques de 365 € et 1 chèque de 365,20 € » sur le papier. C'est le même
      engagement, lu à deux minutes d'intervalle par la même personne : il n'y a
      aucune raison qu'il change de mots en chemin. */
-  const displayedInstallments = (isSolidarity
-    ? currentSubscription?.installmentsSolidarity
-    : currentSubscription?.installments)?.[formData.paymentType] ?? null;
+  const displayedInstallments = currentSubscription?.installments?.[formData.paymentType] ?? null;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -160,7 +152,6 @@ function SubscriptionRequestPage() {
 
     if (!formData.type) newErrors.type = 'Veuillez sélectionner un type d\'abonnement';
     if (!formData.basketSize) newErrors.basketSize = 'Veuillez sélectionner une taille de panier';
-    if (!formData.pricingType) newErrors.pricingType = 'Veuillez sélectionner un type de tarification';
     if (!formData.paymentType) newErrors.paymentType = 'Veuillez choisir une modalité de paiement';
 
     if (Object.keys(newErrors).length > 0) {
@@ -180,7 +171,6 @@ function SubscriptionRequestPage() {
       await api.subscriptionRequests.submitRequest({
         type,
         basketSize: formData.basketSize,
-        pricingType: formData.pricingType,
         paymentType: formData.paymentType,
         message: formData.message,
         street: address.street,
@@ -297,20 +287,6 @@ function SubscriptionRequestPage() {
                     <option value="LARGE">Grand panier — 6 à 8 kg</option>
                   </select>
                   {errors.basketSize && <span className="field-error">{errors.basketSize}</span>}
-                </div>
-
-                <div className="field">
-                  <label className="field-label" htmlFor="pricingType">
-                    Tarification <span className="field-required">*</span>
-                  </label>
-                  <select id="pricingType" name="pricingType" className="select" value={formData.pricingType} onChange={handleChange}>
-                    <option value="NORMAL">Tarif normal — 100 %</option>
-                    <option value="SOLIDARITY">Tarif solidaire — 20 %</option>
-                  </select>
-                  <span className="field-hint">
-                    Votre demande est étudiée après réception du formulaire.
-                  </span>
-                  {errors.pricingType && <span className="field-error">{errors.pricingType}</span>}
                 </div>
               </div>
             </section>
@@ -450,8 +426,7 @@ function SubscriptionRequestPage() {
           </form>
 
           {/* La colonne ne garde que ce qui sert pendant la saisie : le
-              récapitulatif, qui recalcule le prix à chaque choix, et la carte
-              qui répond à ce prix. Le contexte à lire une fois — distribution
+              récapitulatif, qui recalcule le prix à chaque choix. Le contexte à lire une fois — distribution
               et prochaines étapes — descend sous le formulaire. C'est ce qui
               permet à l'aside entier de coller, comme sur la FAQ et les
               mentions légales : un aside plus haut que la fenêtre n'a aucune
@@ -479,9 +454,7 @@ function SubscriptionRequestPage() {
                       </span>
                     </div>
                     <div className="split-row subrequest-price-row">
-                      <span className="split-label">
-                        {formData.pricingType === 'SOLIDARITY' ? 'Tarif solidaire' : 'Tarif normal'}
-                      </span>
+                      <span className="split-label">Prix</span>
                       <span className="split-value">
                         {displayedPrice !== null ? euro(displayedPrice) : '—'}
                       </span>
@@ -522,22 +495,6 @@ function SubscriptionRequestPage() {
                   </p>
                 </div>
               </div>
-            </div>
-
-            {/* Carte forêt, posée juste sous le prix : c'est là que naît
-                l'objection qu'elle désamorce. Même rôle que sur le panier
-                hebdomadaire, le contact et la FAQ — une question anticipée,
-                une sortie. */}
-            <div className="forest-card subrequest-solidarity">
-              <p className="eyebrow">Ce montant vous arrête ?</p>
-              <p className="forest-card-text">
-                En partenariat avec le Secours Catholique, le tarif solidaire ramène
-                votre part à 20 % du prix. Sans dossier lourd, et sans aucune
-                distinction le jour de la distribution.
-              </p>
-              <Link href="/contact" className="forest-card-link">
-                Nous en parler
-              </Link>
             </div>
           </aside>
         </div>

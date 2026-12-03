@@ -28,6 +28,7 @@ vi.mock('../../src/services/contract.service.js', () => ({ default: {} }));
 
 vi.mock('../../src/config/database.js', () => ({
   prisma: {
+    subscription: { findMany: async () => [] },
     subscriptionRequest: {
       findMany: async (requete) => {
         lectures.push(requete);
@@ -79,5 +80,11 @@ describe('Prix affiché pour une demande d\'abonnement', () => {
     expect(statut).toBe(200);
     expect(lectures[0]).toMatchObject({ include: { pricingGrid: true } });
     expect(corps.data.price).toBe(prix);
+  });
+
+  it('annonce aussi les deux tarifs, entre lesquels l\'administration choisit', async () => {
+    const { corps } = await appeler(getRequestById, { params: { id: 'renouvellement-decembre' } });
+
+    expect(corps.data.prices).toEqual({ NORMAL: 1029, SOLIDARITY: 205.8 });
   });
 });

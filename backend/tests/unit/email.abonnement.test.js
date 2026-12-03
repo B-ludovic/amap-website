@@ -63,20 +63,30 @@ describe('La proposition de continuer l\'année suivante', () => {
     expect(html).toContain('se termine le <strong>31 décembre 2026</strong>');
   });
 
-  it('pré-remplit une demande d\'annuel avec la formule et la modalité du contrat', async () => {
+  it('pré-remplit une demande d\'annuel avec la taille et la modalité du contrat, sans le tarif', async () => {
     const decouverteSolidaire = { ...contrat, type: 'DISCOVERY', basketSize: 'LARGE', pricingType: 'SOLIDARITY', request: { paymentType: '4' } };
 
     await emails.sendRenewalReminderEmail(decouverteSolidaire, adherente);
 
     expect(dernierMessage().html).toContain(
-      'href="https://auxptitspois.test/demande-abonnement?type=ANNUAL&amp;size=LARGE&amp;pricing=SOLIDARITY&amp;payment=4"'
+      'href="https://auxptitspois.test/demande-abonnement?type=ANNUAL&amp;size=LARGE&amp;payment=4"'
     );
   });
 
   it('laisse la modalité au choix quand le contrat ne vient pas d\'une demande', async () => {
     await emails.sendRenewalReminderEmail(contrat, adherente);
 
-    expect(dernierMessage().html).toContain('href="https://auxptitspois.test/demande-abonnement?type=ANNUAL&amp;size=SMALL&amp;pricing=NORMAL"');
+    expect(dernierMessage().html).toContain('href="https://auxptitspois.test/demande-abonnement?type=ANNUAL&amp;size=SMALL"');
+  });
+
+  it('prévient l\'adhérent solidaire, et lui seul, que le formulaire affiche le plein tarif', async () => {
+    const phrase = 'Le formulaire affiche le plein tarif';
+
+    await emails.sendRenewalReminderEmail({ ...contrat, pricingType: 'SOLIDARITY' }, adherente);
+    expect(dernierMessage().html).toContain(phrase);
+
+    await emails.sendRenewalReminderEmail({ ...contrat, pricingType: 'NORMAL' }, adherente);
+    expect(dernierMessage().html).not.toContain(phrase);
   });
 });
 

@@ -10,8 +10,8 @@
   padding: 12px 20px;
 }
 
-/* Le numéro de contrat est la seule donnée en brun laiton : il sert de repère
-   visuel dans la colonne de gauche. */
+/* Le numéro de contrat est en brun laiton, comme le badge solidaire : il sert
+   de repère visuel dans la colonne de gauche. */
 .admin-subs-ref {
   font-family: var(--font-mono);
   font-size: 12px;

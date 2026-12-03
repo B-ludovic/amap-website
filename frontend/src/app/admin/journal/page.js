@@ -28,6 +28,7 @@ const ACTION_LABELS = {
   REJECT_SUBSCRIPTION_REQUEST:  'Refus demande abonnement',
   CANCEL_SUBSCRIPTION:          'Annulation abonnement',
   UPDATE_SUBSCRIPTION_STATUS:   'Mise à jour abonnement',
+  EXPORT_SUBSCRIPTIONS:         'Export abonnements',
   RETENTION_JOB_RUN:            'Passage de rétention',
   RETENTION_JOB_FAILED:         'Rétention interrompue',
   CREATE_PRODUCER_ACCESS_REQUEST:    'Demande d\'accès producteur',

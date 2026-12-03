@@ -7,7 +7,6 @@ import { parisYear, plural } from './format';
 
 export const TYPES = ['ANNUAL', 'DISCOVERY'];
 const SIZES = ['SMALL', 'LARGE'];
-const PRICINGS = ['NORMAL', 'SOLIDARITY'];
 const PAYMENTS = ['1', '2', '4'];
 
 const NAMES = { ANNUAL: 'Abonnement annuel', DISCOVERY: 'Abonnement Découverte (3 mois)' };
@@ -17,11 +16,10 @@ const NAMES = { ANNUAL: 'Abonnement annuel', DISCOVERY: 'Abonnement Découverte 
    portait une autre. On ne retient que les valeurs connues. */
 const readParam = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback);
 
-// Lien du courriel de renouvellement : ?type=ANNUAL&size=…&pricing=…&payment=…
+// Lien du courriel de renouvellement : ?type=ANNUAL&size=…&payment=…
 export const readPrefill = (params) => ({
   type: readParam(params.get('type'), TYPES, 'ANNUAL'),
   basketSize: readParam(params.get('size'), SIZES, 'SMALL'),
-  pricingType: readParam(params.get('pricing'), PRICINGS, 'NORMAL'),
   paymentType: readParam(params.get('payment'), PAYMENTS, ''),
 });
 

@@ -31,9 +31,9 @@ const ANNUEL_FERME = { type: 'ANNUAL', open: false, opensAt: '2026-11-30T23:00:0
 const params = (query) => new URLSearchParams(query);
 
 describe('Pré-remplissage par le lien de renouvellement', () => {
-  it('reprend la taille, le tarif et la modalité du lien', () => {
+  it('reprend la taille et la modalité du lien, jamais le tarif', () => {
     expect(readPrefill(params('type=ANNUAL&size=LARGE&pricing=SOLIDARITY&payment=4'))).toEqual({
-      type: 'ANNUAL', basketSize: 'LARGE', pricingType: 'SOLIDARITY', paymentType: '4',
+      type: 'ANNUAL', basketSize: 'LARGE', paymentType: '4',
     });
   });
 
@@ -43,7 +43,7 @@ describe('Pré-remplissage par le lien de renouvellement', () => {
 
   it('ignore les valeurs inconnues', () => {
     expect(readPrefill(params('type=MENSUEL&size=XL&pricing=GRATUIT&payment=3'))).toEqual({
-      type: 'ANNUAL', basketSize: 'SMALL', pricingType: 'NORMAL', paymentType: '',
+      type: 'ANNUAL', basketSize: 'SMALL', paymentType: '',
     });
   });
 });

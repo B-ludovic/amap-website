@@ -86,12 +86,13 @@ const FAMILIES = [
         purpose: 'Les inscriptions envoyées depuis le site, en attente d’une réponse.',
         abilities: [
           'Lire la demande : formule choisie, période du contrat et nombre de distributions, taille du panier, tarif, message, coordonnées.',
+          'Repérer au badge « Solidaire » l’adhérent dont le dernier contrat était au tarif solidaire : sa demande de renouvellement arrive au tarif normal.',
           'Écrire une remarque interne : absente des emails et de l’export, mais communicable au demandeur s’il exerce son droit d’accès.',
           'Télécharger le contrat déjà rempli, à faire signer.',
-          'Accepter : le contrat est créé pour la période de la demande, en attente de règlement, et l’adhérent reçoit son email de confirmation.',
+          'Accepter en choisissant le tarif du contrat, normal ou solidaire : le contrat est créé pour la période de la demande, en attente de règlement, et l’adhérent reçoit son email de confirmation.',
           'Refuser une demande, en gardant la trace de la décision.'
         ],
-        hint: 'La période d’un contrat est fixée le jour où la demande est envoyée, et son prix est celui des tarifs en vigueur à son premier jour, lus ce même jour d’envoi : des prix programmés ensuite ne changent plus une demande déjà envoyée. L’abonnement annuel suit l’année civile : envoyé en décembre, il couvre toute l’année suivante, du 1er janvier au 31 décembre ; envoyé de janvier à novembre, il court du premier mercredi qui suit l’envoi jusqu’au 31 décembre, au prorata des distributions restantes, fermetures déjà déclarées déduites. La Découverte ne se demande que du 1er au 30 septembre, pour une distribution d’octobre à décembre. Le 1er décembre, chaque adhérent dont le contrat finit le 31 décembre reçoit un email qui lui propose de continuer l’année suivante, sauf s’il a déjà renouvelé. Accepter est refusé quand l’adhérent a déjà un contrat sur la même période, ou quand la période de la demande est terminée : il faut alors une nouvelle demande.'
+        hint: 'La période d’un contrat est fixée le jour où la demande est envoyée, et son prix est celui des tarifs en vigueur à son premier jour, lus ce même jour d’envoi : des prix programmés ensuite ne changent plus une demande déjà envoyée. L’abonnement annuel suit l’année civile : envoyé en décembre, il couvre toute l’année suivante, du 1er janvier au 31 décembre ; envoyé de janvier à novembre, il court du premier mercredi qui suit l’envoi jusqu’au 31 décembre, au prorata des distributions restantes, fermetures déjà déclarées déduites. La Découverte ne se demande que du 1er au 30 septembre, pour une distribution d’octobre à décembre. Le 1er décembre, chaque adhérent dont le contrat finit le 31 décembre reçoit un email qui lui propose de continuer l’année suivante, sauf s’il a déjà renouvelé. Accepter est refusé quand l’adhérent a déjà un contrat sur la même période, ou quand la période de la demande est terminée : il faut alors une nouvelle demande. Le tarif solidaire ne se demande pas en ligne : ses bénéficiaires sont adressés par le Secours Catholique, et il s’attribue ici, en acceptant la demande.'
       },
       {
         title: 'Abonnements',
@@ -100,6 +101,7 @@ const FAMILIES = [
         abilities: [
           'Filtrer par état (actif, en attente, en pause, résilié) et par formule.',
           'Ouvrir une fiche : retraits déjà faits, retraits restants, pauses posées, point de retrait.',
+          'Repérer au badge « Solidaire » les contrats au tarif solidaire.',
           'Enregistrer les chèques reçus, en une, deux ou quatre fois — le contrat devient alors actif.',
           'Corriger une saisie de chèque erronée.',
           'Mettre un contrat en pause (deux semaines par contrat au maximum), puis le reprendre.',
