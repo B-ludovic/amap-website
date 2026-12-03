@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { SIZES, SUBSCRIPTIONS } from '../../constants/subscriptions';
+import { isClosed, offerNotice } from '../../lib/subscriptionCalendar';
 import '../../styles/public/subscriptions.css';
 
 /* Formatage maison plutôt qu'Intl : le rendu doit être identique côté serveur
@@ -14,9 +15,9 @@ function euro(value) {
   return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')},${cents} €`;
 }
 
-// `pricing` : la grille du jour, lue au serveur (GET /subscriptions/pricing).
-// `season` : l'année civile à Paris, même règle que la saison imprimée sur le contrat.
-export default function SubscriptionsClient({ pricing, season }) {
+// `pricing` : les prix de chaque formule telle qu'elle se vend aujourd'hui, lus au serveur.
+// `offers` : le calendrier des adhésions. `season` : l'année de l'annuel en vente.
+export default function SubscriptionsClient({ pricing, offers, season }) {
   const [selectedSize, setSelectedSize] = useState('LARGE');
 
   const size = SIZES[selectedSize];
@@ -115,14 +116,16 @@ export default function SubscriptionsClient({ pricing, season }) {
           {plans.map(plan => {
             const prices = pricing?.[plan.type]?.[plan.size];
             const weeksLabel = `sur ${plan.weeks} semaines`;
-            const tag = plan.comingSoon
-              ? 'Bientôt disponible'
+            const closed = isClosed(offers, plan.type);
+            const notice = offerNotice(offers?.[plan.type]);
+            const tag = closed
+              ? 'Inscriptions fermées'
               : plan.recommended ? 'Le plus choisi' : 'Ouvert aux inscriptions';
 
             return (
               <article
                 key={plan.id}
-                className={`plan-card${plan.recommended ? ' is-recommended' : ''}${plan.comingSoon ? ' is-soon' : ''}`}
+                className={`plan-card${plan.recommended ? ' is-recommended' : ''}${closed ? ' is-closed' : ''}`}
               >
                 <div className="plan-flag">{tag}</div>
                 <div className="eyebrow plan-duration">{plan.duration}</div>
@@ -151,7 +154,9 @@ export default function SubscriptionsClient({ pricing, season }) {
                   ))}
                 </div>
 
-                {plan.comingSoon ? (
+                {notice && <p className="plan-window">{notice}</p>}
+
+                {closed ? (
                   <span className="plan-cta is-disabled" aria-disabled="true">
                     Disponible ultérieurement
                   </span>

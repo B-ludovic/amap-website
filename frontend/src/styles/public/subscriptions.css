@@ -210,7 +210,7 @@
   border-color: var(--text-primary);
 }
 
-.plan-card.is-soon {
+.plan-card.is-closed {
   opacity: 0.62;
 }
 
@@ -233,7 +233,7 @@
   color: var(--surface-page);
 }
 
-.plan-card.is-soon .plan-flag {
+.plan-card.is-closed .plan-flag {
   background-color: var(--badge-off-bg);
   color: var(--badge-off-fg);
 }
@@ -332,6 +332,13 @@
   border-radius: 50%;
   background-color: var(--leaf);
   margin: 8px 0 0 5px;
+}
+
+.plan-window {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  margin: 0 0 16px;
 }
 
 .plan-cta {

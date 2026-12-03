@@ -27,6 +27,11 @@ export const readPrefill = (params) => ({
 
 export const isClosed = (offers, type) => offers?.[type]?.open === false;
 
+// Saison de l'annuel qui se vend aujourd'hui : l'année suivante dès décembre.
+export const sellingSeason = (offers, now = new Date()) => (
+  offers?.ANNUAL?.open ? parisYear(offers.ANNUAL.contractStart) : parisYear(now)
+);
+
 // Une formule fermée demandée par le lien cède la place à une formule ouverte.
 export function selectableType(requested, offers) {
   if (!isClosed(offers, requested)) return requested;
