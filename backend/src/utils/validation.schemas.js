@@ -65,7 +65,8 @@ export const UpdateProductSchema = ProductSchema.partial();
 export const SubscriptionRequestSchema = z.object({
   type:        z.enum(['ANNUAL', 'DISCOVERY'], { message: 'Type d\'abonnement invalide' }),
   basketSize:  z.enum(['SMALL', 'LARGE'], { message: 'Taille de panier invalide' }),
-  pricingType: z.enum(['NORMAL', 'SOLIDARITY'], { message: 'Type de tarification invalide' }),
+  // Jamais de tarif solidaire en ligne : ses bénéficiaires sont adressés par le Secours Catholique.
+  pricingType: z.literal('NORMAL', { message: 'Type de tarification invalide' }).optional(),
   paymentType: z.enum(PAYMENT_TYPES, { message: 'Modalité de paiement invalide' }),
   message:     z.string().max(1000, 'Message : 1000 caractères maximum').optional(),
   // L'adresse postale n'est demandée qu'ici : elle sert au contrat, pas au compte.

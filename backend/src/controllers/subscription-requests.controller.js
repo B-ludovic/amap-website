@@ -112,7 +112,7 @@ export const submitRequest = asyncHandler(async (req, res) => {
         phone: user.phone || '',
         type,
         basketSize,
-        pricingType,
+        pricingType: 'NORMAL',
         paymentType,
         contractStart: offer.contractStart,
         contractEnd: offer.contractEnd,
