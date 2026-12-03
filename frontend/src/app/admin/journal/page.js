@@ -46,6 +46,9 @@ const ACTION_LABELS = {
   FAILED_PRODUCER_SPACE_WRITE:       'Écriture du producteur refusée',
   FAILED_PRODUCER_ADMIN_WRITE:       'Geste admin refusé (producteur)',
   REQUEST_PRODUCT_DELETION:          'Demande de suppression produit',
+  CREATE_PRICING_GRID:               'Nouveaux prix du panier',
+  DELETE_PRICING_GRID:               'Grille tarifaire retirée',
+  FAILED_PRICING_GRID_WRITE:         'Grille tarifaire refusée',
 };
 
 export default function AdminJournalPage() {

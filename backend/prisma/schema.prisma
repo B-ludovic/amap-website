@@ -883,6 +883,10 @@ enum AuditAction {
   FAILED_PRODUCER_SPACE_WRITE
   // Geste admin refusé pour protéger un rattachement ou une demande de suppression
   FAILED_PRODUCER_ADMIN_WRITE
+  // Grille tarifaire : ajout, retrait d'une grille à venir, refus en code
+  CREATE_PRICING_GRID
+  DELETE_PRICING_GRID
+  FAILED_PRICING_GRID_WRITE
 }
 
 enum AuditSeverity {
