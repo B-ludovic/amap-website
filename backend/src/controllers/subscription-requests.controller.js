@@ -13,18 +13,18 @@ import { createSubscriptionWithNumber } from '../services/subscriptionNumber.ser
 import { SubscriptionRequestSchema } from '../utils/validation.schemas.js';
 import { normalizeTitleCase } from '../utils/normalize.js';
 import { computeSubscriptionPrice, pricingBySize } from '../utils/subscriptionPricing.js';
-import { findGridInForce, listGridsNewestFirst, gridAt } from '../services/pricingGrid.service.js';
+import { findGridInForce } from '../services/pricingGrid.service.js';
 import { findUpcomingClosures } from '../services/closure.service.js';
 import { subscriptionOffer } from '../utils/subscriptionCalendar.js';
 import { parisLongDate } from '../utils/parisDate.js';
 
-/* Le prix n'est pas stocké sur la demande : il découle de la formule choisie et
-   des paniers fixés à l'envoi. On le calcule à la lecture pour que
-   l'administration annonce le montant exact du contrat qui sera créé, sans
-   recopier la grille côté navigateur. Grille du premier jour du contrat. */
-const withPrice = (request, grid) => ({
+/* Le prix n'est pas stocké sur la demande : il découle de la formule choisie,
+   des paniers et de la grille fixés à l'envoi. On le calcule à la lecture pour
+   que l'administration annonce le montant exact du contrat qui sera créé, sans
+   recopier la grille côté navigateur. */
+const withPrice = ({ pricingGrid, ...request }) => ({
   ...request,
-  price: computeSubscriptionPrice(request, grid)
+  price: computeSubscriptionPrice(request, pricingGrid)
 });
 
 const SUBSCRIPTION_TYPES = ['ANNUAL', 'DISCOVERY'];
@@ -81,6 +81,7 @@ export const submitRequest = asyncHandler(async (req, res) => {
 
   const offer = await offerAt(type, new Date());
   if (!offer.open) throw new HttpConflictError(closedOfferMessage(offer));
+  const grid = await findGridInForce(offer.contractStart);
 
   // Vérifier qu'il n'a pas déjà une demande en attente
   const existingRequest = await prisma.subscriptionRequest.findFirst({
@@ -116,6 +117,7 @@ export const submitRequest = asyncHandler(async (req, res) => {
         contractStart: offer.contractStart,
         contractEnd: offer.contractEnd,
         deliveredWeeks: offer.deliveredWeeks,
+        pricingGridId: grid.id,
         message,
         status: 'PENDING'
       }
@@ -146,23 +148,23 @@ export const getAllRequests = asyncHandler(async (req, res) => {
     where.status = status;
   }
 
-  const [requests, total, grids] = await Promise.all([
+  const [requests, total] = await Promise.all([
     prisma.subscriptionRequest.findMany({
       where,
       skip,
       take: parsedLimit,
       orderBy: {
         createdAt: 'desc'
-      }
+      },
+      include: { pricingGrid: true }
     }),
-    prisma.subscriptionRequest.count({ where }),
-    listGridsNewestFirst()
+    prisma.subscriptionRequest.count({ where })
   ]);
 
   res.json({
     success: true,
     data: {
-      requests: requests.map((request) => withPrice(request, gridAt(grids, request.contractStart))),
+      requests: requests.map(withPrice),
       pagination: {
         total,
         page: parsedPage,
@@ -178,7 +180,8 @@ export const getRequestById = asyncHandler(async (req, res) => {
   const { id } = req.params;
 
   const request = await prisma.subscriptionRequest.findUnique({
-    where: { id }
+    where: { id },
+    include: { pricingGrid: true }
   });
 
   if (!request) {
@@ -187,7 +190,7 @@ export const getRequestById = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    data: withPrice(request, await findGridInForce(request.contractStart))
+    data: withPrice(request)
   });
 });
 
@@ -257,7 +260,8 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
 
   // 1. Récupérer la demande
   const request = await prisma.subscriptionRequest.findUnique({
-    where: { id }
+    where: { id },
+    include: { pricingGrid: true }
   });
 
   if (!request) {
@@ -313,6 +317,7 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
       paidAmount: 0,
       pickupLocationId: pickupLocation.id
     },
+    grid: request.pricingGrid,
     // Dans la transaction de la création. Le verrou par adhérent fait attendre une
     // seconde approbation simultanée, qui voit alors le contrat de la première.
     guard: async (tx) => {

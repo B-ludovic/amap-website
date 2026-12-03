@@ -1,6 +1,6 @@
 import { headers } from 'next/headers';
 import JsonLd from '../../components/JsonLd';
-import { fetchPricing, offersJsonLd } from '../../lib/pricing';
+import { fetchPricing, fetchCalendar, showcasePricing, offersJsonLd } from '../../lib/pricing';
 
 export const metadata = {
   title: 'Nos abonnements',
@@ -8,7 +8,8 @@ export const metadata = {
 };
 
 export default async function Layout({ children }) {
-  const offers = offersJsonLd(await fetchPricing());
+  const [pricing, calendar] = await Promise.all([fetchPricing(), fetchCalendar()]);
+  const offers = offersJsonLd(showcasePricing(pricing, calendar), calendar);
   const nonce = (await headers()).get('x-nonce') ?? '';
 
   return (

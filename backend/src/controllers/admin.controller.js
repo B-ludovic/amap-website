@@ -745,7 +745,7 @@ const changeUserRole = asyncHandler(async (req, res) => {
 
   if (issue.rattache) {
     await refusAdmin(req, cible, 'CHANGE_USER_ROLE', 'COMPTE_PRODUCTEUR');
-    throw new HttpConflictError('Ce compte est rattaché à une ferme : retirez d\'abord son accès producteur depuis les demandes d\'accès.');
+    throw new HttpConflictError('Ce compte est rattaché à une ferme : retirez d\'abord son accès producteur depuis l\'écran Accès espace producteur.');
   }
 
   const { updatedUser, ancienRole } = issue;

@@ -1,5 +1,5 @@
 /* Une demande approuvée crée le contrat qu'elle a fixé à son envoi : période,
-   paniers, et grille du premier jour. Un contrat vivant qui recouvre cette
+   paniers, et grille du premier jour lue à l'envoi. Un contrat vivant qui recouvre cette
    période bloque l'approbation, une période déjà finie aussi. */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -7,8 +7,11 @@ import { appeler } from '../helpers/expressFactice.js';
 
 // `statutEnBase` : ce que voit la transaction, qu'une autre approbation a pu changer après la lecture.
 const { base } = vi.hoisted(() => ({
-  base: { creations: [], contrats: [], demande: null, statutEnBase: null, verrous: [], approbations: [] },
+  base: { creations: [], contrats: [], demande: null, statutEnBase: null, verrous: [], approbations: [], lectures: [] },
 }));
+
+// Grille lue à l'envoi ; une grille programmée ensuite pour janvier ne la remplace pas.
+const GRILLE_DE_L_ENVOI = { id: 'grille-envoi', smallWeeklyPrice: 19, largeWeeklyPrice: 29.8 };
 
 const DEBUT_2027 = new Date('2026-12-31T23:00:00.000Z');
 const FIN_2027 = new Date('2027-12-31T22:59:59.999Z');
@@ -25,6 +28,7 @@ const RENOUVELLEMENT_2027 = {
   contractStart: DEBUT_2027,
   contractEnd: FIN_2027,
   deliveredWeeks: 49,
+  pricingGrid: GRILLE_DE_L_ENVOI,
 };
 
 const contrat = (status, startDate, endDate, userId = 'user-0001') => ({
@@ -75,7 +79,10 @@ vi.mock('../../src/services/subscriptionNumber.service.js', () => ({
 vi.mock('../../src/config/database.js', () => ({
   prisma: {
     subscriptionRequest: {
-      findUnique: async () => base.demande,
+      findUnique: async (requete) => {
+        base.lectures.push(requete);
+        return base.demande;
+      },
       update: async ({ data }) => data,
     },
     user: {
@@ -107,6 +114,7 @@ beforeEach(() => {
   base.contrats = [];
   base.verrous = [];
   base.approbations = [];
+  base.lectures = [];
   base.demande = { ...RENOUVELLEMENT_2027 };
   base.statutEnBase = 'PENDING';
 });
@@ -127,6 +135,13 @@ describe('Contrat créé par l\'approbation', () => {
       endDate: FIN_2027,
       deliveredWeeks: 49,
     });
+  });
+
+  it('prix à la grille lue à l\'envoi, et non à celle du premier jour relue à l\'approbation', async () => {
+    await approuver();
+
+    expect(base.lectures[0]).toMatchObject({ include: { pricingGrid: true } });
+    expect(base.creations[0].grid).toBe(GRILLE_DE_L_ENVOI);
   });
 
   it('passe la demande à APPROVED dans la transaction, sous le verrou de l\'adhérent', async () => {

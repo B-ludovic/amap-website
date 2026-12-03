@@ -79,11 +79,12 @@ const isNumberCollision = (error) => (
    est refusée — et le nouvel essai qui suit, lequel relit un maximum entre-temps
    augmenté et prend le numéro d'après. La transaction sert l'atomicité de
    l'ensemble, le rattrapage sert la concurrence. */
-export const createSubscriptionWithNumber = async ({ data, include, guard }) => {
+export const createSubscriptionWithNumber = async ({ data, include, guard, grid: fixedGrid }) => {
   /* Prix et grille sortent de la même ligne, prix et semaines du même nombre :
-     ils ne peuvent pas se contredire. Lue hors transaction, une grille n'étant
-     jamais modifiée. Sans `deliveredWeeks`, la formule pleine. */
-  const grid = await findGridInForce(data.startDate);
+     ils ne peuvent pas se contredire. `fixedGrid` : celle qu'une demande a lue à
+     son envoi ; sinon celle de la date de début. Lue hors transaction, une grille
+     n'étant jamais modifiée. Sans `deliveredWeeks`, la formule pleine. */
+  const grid = fixedGrid ?? await findGridInForce(data.startDate);
   const deliveredWeeks = data.deliveredWeeks ?? DELIVERED_WEEKS[data.type];
   const pricing = {
     pricingGridId: grid.id,

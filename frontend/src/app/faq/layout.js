@@ -26,7 +26,7 @@ const faqSchema = {
       name: 'Combien de paniers vais-je recevoir par an ?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: "Vous recevrez 49 paniers par an. L'AMAP ferme 3 semaines dans l'année (congés, jours fériés, etc.), ce qui correspond à 52 semaines moins 3 semaines de fermeture. Vous serez prévenu(e) à l'avance par email et newsletter lors de chaque période de fermeture."
+        text: "Vous recevrez 49 paniers par an. L'AMAP ferme 3 semaines dans l'année (congés, jours fériés, etc.), ce qui correspond à 52 semaines moins 3 semaines de fermeture. Vous serez prévenu(e) à l'avance par email et newsletter lors de chaque période de fermeture. Si vous nous rejoignez en cours d'année, votre abonnement annuel court jusqu'au 31 décembre : vous recevez les paniers qui restent d'ici là, et vous ne payez que ceux-là."
       }
     },
     {
@@ -82,7 +82,7 @@ const faqSchema = {
       name: 'Comment renouveler mon abonnement ?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: "Vous recevrez automatiquement un email de rappel 30 jours avant la fin de votre abonnement. Pour renouveler, il vous suffit de faire une nouvelle demande d'abonnement en ligne via la page « Nos Abonnements », ou de contacter directement l'équipe de l'AMAP par email. Votre historique et vos préférences seront conservés."
+        text: "Les abonnements se terminent le 31 décembre, et les adhésions pour l'année suivante ouvrent le 1er décembre. Ce jour-là, vous recevez un email qui vous propose de continuer : son bouton ouvre une demande d'abonnement annuel déjà remplie avec votre formule, que vous pouvez modifier avant de l'envoyer. Vous pouvez aussi faire la demande depuis la page « Nos Abonnements », ou contacter directement l'équipe de l'AMAP par email. Une demande envoyée en décembre vaut pour toute l'année suivante. Votre historique et vos préférences seront conservés."
       }
     }
   ]

@@ -49,6 +49,13 @@ describe('Création du contrat', () => {
     expect(contrat).toMatchObject({ deliveredWeeks: 37, price: 703 });
   });
 
+  it('prend la grille qu\'une demande a fixée à son envoi plutôt que celle de la date de début', async () => {
+    const grilleDeLEnvoi = { id: 'grille-envoi', smallWeeklyPrice: 20, largeWeeklyPrice: 31 };
+    const contrat = await createSubscriptionWithNumber({ data, grid: grilleDeLEnvoi });
+
+    expect(contrat).toMatchObject({ pricingGridId: 'grille-envoi', price: 20 * 49 });
+  });
+
   it('donne 12 semaines à une Découverte', async () => {
     const contrat = await createSubscriptionWithNumber({ data: { ...data, type: 'DISCOVERY' } });
 

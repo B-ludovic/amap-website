@@ -4,10 +4,12 @@
 // reste vide plutôt que d'afficher un légume qui n'est pas le bon.
 
 const PRODUCT_ICONS = [
-  // Sans pictogramme dédié, et posés ici pour ne pas être happés par un motif
-  // plus court : « betterave » contient « bette », « pois chiche » contient « pois ».
-  ['betterave', null],
+  // Posés ici pour ne pas être happés par un motif plus court : « betterave »
+  // contient « bette », « pois chiche » contient « pois ». Le pourpier d'hiver
+  // (claytone de Cuba) est une autre plante que le pourpier.
+  ['betterave', '/icons/betterave.png'],
   ['pois chiche', null],
+  ["pourpier d'hiver", null],
   ['pomme de terre', '/icons/patate.svg'],
   ['patate', '/icons/patate.svg'],
   ['petit pois', '/icons/pea.png'],
@@ -36,6 +38,15 @@ const PRODUCT_ICONS = [
   ['chou', '/icons/choux.svg'],
   ['carotte', '/icons/carotte.svg'],
   ['radis', '/icons/radis.svg'],
+  // Céleri-rave et cerfeuil (l'herbe) n'ont pas de pictogramme : motifs complets
+  ['celeri branche', '/icons/celeri-branche.png'],
+  ['cerfeuil tubereux', '/icons/cerfeuil-tubereux.png'],
+  ['chicoree frisee', '/icons/chicoree-frisee.png'],
+  ['crosne', '/icons/crosne.png'],
+  ['potimarron', '/icons/potimarron.png'],
+  ['pourpier', '/icons/pourpier.png'],
+  ['scorsonere', '/icons/scorsonere.png'],
+  ['topinambour', '/icons/topinambour.png'],
   ['poireau', '/icons/oignon.svg'],
   ['echalote', '/icons/oignon.svg'],
   ['oignon', '/icons/oignon.svg'],
@@ -80,14 +91,16 @@ const PRODUCT_ICONS = [
   ['oeuf', '/icons/oeuf.svg'],
 ];
 
-// « Œufs fermiers » → « oeufs fermiers » : minuscules, sans accent ni tiret
+// « Œufs fermiers » → « oeufs fermiers » : minuscules, sans accent ni tiret,
+// apostrophe typographique ramenée à la droite
 const normalize = (value) =>
   value
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/œ/g, 'oe')
-    .replace(/-/g, ' ');
+    .replace(/-/g, ' ')
+    .replace(/’/g, "'");
 
 const findEntry = (name) => {
   if (!name) return null;

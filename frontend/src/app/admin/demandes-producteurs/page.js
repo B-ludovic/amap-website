@@ -121,10 +121,11 @@ export default function AdminProducerInquiriesPage() {
     <div className="admin-inquiries">
       <div className="admin-page-head">
         <div>
-          <h1 className="admin-title">Demandes producteurs</h1>
+          <h1 className="admin-title">Candidatures de fermes</h1>
           <p className="admin-title-lead">
             {inquiries.length} {plural(inquiries.length, 'candidature', 'candidatures')}
-            {filter === 'PENDING' ? ' à étudier.' : ' avec ce filtre.'}
+            {filter === 'PENDING' ? ' à étudier' : ' avec ce filtre'} — des fermes qui proposent de rejoindre
+            l&apos;AMAP comme fournisseurs, depuis le formulaire « Devenir producteur ».
           </p>
         </div>
       </div>

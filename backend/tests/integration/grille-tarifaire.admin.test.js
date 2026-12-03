@@ -90,6 +90,7 @@ afterAll(async () => {
   if (serveur) await new Promise((resolve) => serveur.close(resolve));
 
   if (admin) {
+    await prisma.subscriptionRequest.deleteMany({ where: { userId: admin.id } });
     await prisma.subscription.deleteMany({ where: { userId: admin.id } });
     await prisma.auditLog.deleteMany({ where: { adminId: admin.id } });
     await prisma.user.delete({ where: { id: admin.id } });
@@ -133,7 +134,7 @@ describe('Ajout d\'une grille', () => {
     const { statut, json } = await appel('POST', '/pricing-grids', { ...nouvelle, password: MDP_ADMIN });
 
     expect(statut).toBe(201);
-    expect(json.message).toBe('Nouveaux prix enregistrés : ils s\'appliquent aux demandes d\'abonnement envoyées à partir du 1er janvier 2091');
+    expect(json.message).toBe('Nouveaux prix enregistrés : ils s\'appliquent aux contrats qui commencent à partir du 1er janvier 2091, y compris ceux demandés dès aujourd\'hui. Une demande déjà envoyée garde ses prix.');
     const grille = await grilleDuTest();
     expect(grille).toMatchObject({ smallWeeklyPrice: 21, largeWeeklyPrice: 32 });
     const [trace] = await journal('CREATE_PRICING_GRID');
@@ -157,7 +158,7 @@ describe('Lecture et aperçu', () => {
     const { grids } = json.data;
     expect(grids.filter((g) => g.status === 'CURRENT')).toHaveLength(1);
     const avenir = grids.find((g) => g.effectiveFrom === MINUIT_PARIS.toISOString());
-    expect(avenir).toMatchObject({ status: 'UPCOMING', subscriptionsCount: 0 });
+    expect(avenir).toMatchObject({ status: 'UPCOMING', subscriptionsCount: 0, requestsCount: 0 });
     expect(avenir.formulas.ANNUAL.SMALL.price).toBe(21 * 49);
   });
 
@@ -205,6 +206,34 @@ describe('Retrait d\'une grille', () => {
     expect(statut).toBe(409);
     expect(json.error.message).toBe('Cette grille ne peut plus être retirée : 1 contrat l\'utilise');
     await prisma.subscription.delete({ where: { id: contrat.id } });
+  });
+
+  it('refuse de retirer une grille à venir déjà promise à une demande', async () => {
+    const grille = await grilleDuTest();
+    const demande = await prisma.subscriptionRequest.create({
+      data: {
+        userId: admin.id,
+        firstName: admin.firstName,
+        lastName: admin.lastName,
+        email: admin.email,
+        phone: '06 00 00 00 00',
+        type: 'ANNUAL',
+        basketSize: 'SMALL',
+        contractStart: MINUIT_PARIS,
+        contractEnd: new Date('2091-12-31T22:59:59.999Z'),
+        deliveredWeeks: 49,
+        pricingGridId: grille.id,
+      },
+    });
+
+    const liste = await appel('GET', '/pricing-grids');
+    expect(liste.json.data.grids.find((g) => g.id === grille.id)).toMatchObject({ requestsCount: 1 });
+
+    const { statut, json } = await appel('DELETE', `/pricing-grids/${grille.id}`, { password: MDP_ADMIN });
+
+    expect(statut).toBe(409);
+    expect(json.error.message).toBe('Cette grille ne peut plus être retirée : 1 demande d\'abonnement l\'utilise');
+    await prisma.subscriptionRequest.delete({ where: { id: demande.id } });
   });
 
   it('retire une grille à venir inutilisée, avec le mot de passe, et le consigne', async () => {

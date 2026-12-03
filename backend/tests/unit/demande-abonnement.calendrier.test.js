@@ -1,6 +1,6 @@
 /* Le serveur applique le calendrier des adhésions : il refuse une formule
-   fermée, écrit sur la demande la période et les paniers du jour d'envoi, et
-   publie les formules ouvertes avec leur prix. */
+   fermée, écrit sur la demande la période, les paniers et la grille du jour
+   d'envoi, et publie les formules ouvertes avec leur prix. */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { appeler } from '../helpers/expressFactice.js';
@@ -82,6 +82,17 @@ describe('Envoi d\'une demande', () => {
     expect(iso(base.demandes[0].contractStart)).toBe('2026-12-31T23:00:00.000Z');
     expect(iso(base.demandes[0].contractEnd)).toBe('2027-12-31T22:59:59.999Z');
     expect(base.demandes[0].deliveredWeeks).toBe(49);
+  });
+
+  it.each([
+    ['en décembre, celle du 1er janvier votée d\'avance', '2026-12-03T10:00:00Z', 'grille-2027'],
+    ['en novembre, celle de l\'année en cours', '2026-11-03T10:00:00Z', 'grille-origine'],
+  ])('écrit la grille du premier jour du contrat : %s', async (_cas, envoi, grille) => {
+    aLaDate(envoi);
+
+    await deposer('ANNUAL');
+
+    expect(base.demandes[0].pricingGridId).toBe(grille);
   });
 
   it('en cours d\'année, écrit le prorata, fermetures déclarées déduites', async () => {

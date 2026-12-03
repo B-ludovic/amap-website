@@ -24,6 +24,9 @@ vi.mock('../../src/config/database.js', () => ({
       },
     },
     amapClosure: { findMany: async () => [] },
+    pricingGrid: {
+      findMany: async () => [{ id: 'grille-origine', smallWeeklyPrice: 19, largeWeeklyPrice: 29.8, effectiveFrom: new Date('2000-01-01T00:00:00Z') }],
+    },
     subscriptionRequest: {
       findFirst: async () => base.enCours,
       create: async ({ data }) => {

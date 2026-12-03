@@ -12,13 +12,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { appeler } from '../helpers/expressFactice.js';
 
-const { etat } = vi.hoisted(() => ({ etat: { paniers: [] } }));
+const { etat } = vi.hoisted(() => ({ etat: { paniers: [], requete: null } }));
 
 vi.mock('../../src/config/database.js', () => ({
   prisma: {
     weeklyBasket: {
       /* Ce que fait Prisma : filtrer, trier, prendre le premier. */
-      findFirst: async ({ where, orderBy }) => {
+      findFirst: async (requete) => {
+        etat.requete = requete;
+        const { where, orderBy } = requete;
         const retenus = etat.paniers
           .filter(panier => panier.isPublished === where.isPublished)
           .filter(panier => panier.distributionDate >= where.distributionDate.gte)
@@ -86,6 +88,17 @@ describe('panier de la semaine — jusqu\'à quand il reste courant', () => {
     const res = await appeler(getCurrentWeeklyBasket, { query: {} });
 
     expect(res.corps.data?.id).toBe('semaine-34');
+  });
+
+  it('ne demande à la base ni les compteurs d\'envoi ni les champs internes du produit', async () => {
+    figerLHeure(new Date(Date.UTC(2026, 7, 19, 16, 30)));
+
+    await appeler(getCurrentWeeklyBasket, { query: {} });
+
+    const { select } = etat.requete;
+    expect(etat.requete.include).toBeUndefined();
+    expect(Object.keys(select)).toEqual(['id', 'weekNumber', 'year', 'distributionDate', 'items', 'notes']);
+    expect(Object.keys(select.items.select.product.select)).toEqual(['name', 'category', 'producer']);
   });
 
   it('répond sans panier plutôt qu\'en erreur quand aucun n\'est publié', async () => {

@@ -94,6 +94,7 @@ beforeAll(async () => {
         contractStart: startDate,
         contractEnd: endDate,
         deliveredWeeks: 49,
+        pricingGridId: grille.id,
         status: 'APPROVED',
       },
     });

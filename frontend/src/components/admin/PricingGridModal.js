@@ -122,7 +122,7 @@ export default function PricingGridModal({ current, onClose }) {
             />
             <p id="grid-from-hint" className="admin-field-hint">
               {effectiveFrom
-                ? `Ces prix s'appliqueront aux demandes d'abonnement envoyées à partir du ${dayMonthYearLong(`${effectiveFrom}T12:00:00`)}. Une demande envoyée avant garde les prix affichés au moment de son envoi, même acceptée après cette date. Les contrats déjà créés gardent leur prix.`
+                ? `Ces prix s'appliqueront aux contrats commençant à partir du ${dayMonthYearLong(`${effectiveFrom}T12:00:00`)}, y compris ceux demandés dès maintenant. Une demande déjà envoyée garde les prix affichés à son envoi, même acceptée après cette date. Les contrats déjà créés gardent leur prix.`
                 : 'Au plus tôt demain.'}
             </p>
           </div>

@@ -477,7 +477,7 @@ fonctionnalité en moins, c'est un écran cassé.
 
 ### Pour les adhérents
 - Inscription, connexion, réinitialisation de mot de passe, vérification d'email (avec renvoi possible de l'email de confirmation)
-- Demande d'abonnement en ligne (formule annuelle ou découverte, petit ou grand panier, tarif normal ou solidaire, règlement en 1, 2 ou 4 chèques) avec les montants exacts affichés avant l'envoi
+- Demande d'abonnement en ligne (formule annuelle ou découverte, petit ou grand panier, tarif normal ou solidaire, règlement en 1, 2 ou 4 chèques) avec les montants exacts affichés avant l'envoi ; la période et le prix suivent le calendrier des adhésions, et le lien de l'email de renouvellement pré-remplit la demande
 - Consultation du panier de la semaine avec horaire et adresse de retrait
 - Suggestions et recherche de recettes basées sur les légumes du panier
 - Proposition pour les permanences de distribution, validée ou refusée par l'équipe, avec désistement encadré
@@ -488,14 +488,14 @@ fonctionnalité en moins, c'est un écran cassé.
 
 ### Pour les administrateurs
 Espace dédié de 20 écrans, pagination unifiée sur toutes les listes :
-- **Demandes d'abonnement** : validation, refus, rattachement au compte utilisateur, génération du contrat PDF pré-rempli (Puppeteer + Handlebars)
+- **Demandes d'abonnement** : période et nombre de distributions fixés à l'envoi, validation (refusée en cas de chevauchement avec un contrat de l'adhérent ou de période finie), refus, rattachement au compte utilisateur, génération du contrat PDF pré-rempli (Puppeteer + Handlebars)
 - **Abonnements** : activation, résiliation, pause individuelle (limite 2 semaines/an)
 - **Fermetures** : fermetures collectives de l'AMAP (limite 3 semaines/an) avec newsletter automatique, contrôle de collision avec les permanences existantes
 - **Panier hebdomadaire** : composition manuelle ou génération automatique depuis le catalogue saisonnier — les fermes déclarées absentes sont écartées du tirage —, publication avec notification email aux abonnés actifs (envoi par batch)
 - **Distribution** : liste d'émargement, pointage optimiste des retraits, recherche instantanée d'un adhérent, note par adhérent, statistiques, export CSV généré par le serveur (compatible Excel, UTF-8 BOM) et tracé au journal d'audit
 - **Permanences** : création, duplication, propositions des adhérents à accepter ou refuser, gestion des bénévoles inscrits
 - **Producteurs / Produits** : fiches fermes détaillées (commune, distance au point de retrait, certification, détail libre type « Surface : 4 hectares », année d'entrée dans l'AMAP), saisonnalité des produits, tailles de panier éligibles, déclaration des absences d'une ferme (ses produits sortent de la génération du panier le temps de l'absence)
-- **Demandes producteurs** : traitement des candidatures avec emails d'acceptation/refus
+- **Candidatures de fermes** : traitement des candidatures avec emails d'acceptation/refus
 - **Communication** : newsletters rich-text (Tiptap), envoi groupé, programmation, brouillons
 - **Trésorerie** : le cycle de vie des chèques (en main → en banque → encaissé ou rejeté), organisé autour de la remise du mois, avec les mêmes libellés que sur la fiche d'abonnement
 - **Tarifs** : prix du panier à la semaine, programmés à une date d'effet avec l'aperçu de chaque formule avant et après, historique des prix et nombre de contrats rattachés à chacun
@@ -529,8 +529,8 @@ SELECT name, status, "startedAt", "finishedAt", error FROM "JobRun" ORDER BY nam
 ```
 
 Les neuf tâches :
-- **Rappel de renouvellement** : email aux abonnés dont le contrat expire dans 30 jours (une seule fois par abonnement)
-- **Clôture des abonnements échus** : passage en `EXPIRED` des contrats arrivés au terme, avec email d'avis — sauf pour les contrats échus depuis plus de 7 jours, clôturés en silence
+- **Rappel de renouvellement** : à partir du 1er décembre, email aux abonnés dont le contrat finit le 31 décembre, avec un lien vers une demande pré-remplie pour l'année suivante, sauf s'ils ont déjà renouvelé (une seule fois par abonnement, voir « Calendrier des adhésions »)
+- **Clôture des abonnements échus** : passage en `EXPIRED` des contrats arrivés au terme, avec email d'avis — sauf pour les contrats échus depuis plus de 7 jours, clôturés en silence, et pour qui a déjà un contrat qui prend la suite
 - **Entrée et sortie de pause** : balayage horaire de toute la base pour activer et terminer les pauses individuelles à leur date, tracé au journal d'audit
 - **Rappels du cycle du chèque** : l'adhérent est prévenu 30 jours avant le dépôt de son chèque, le trésorier reçoit la liste de remise 7 jours avant, avec relance des chèques toujours en pochette
 - **Purge RGPD** : suppression définitive des comptes supprimés depuis 90 jours et des inscriptions non vérifiées depuis 30 jours, en transaction et sur prédicat relationnel (un compte restauré entre-temps échappe à la purge) ; chaque passage est consigné au journal d'audit, même quand il n'a rien purgé. Seul job qui détruit, elle attend une heure après chaque déploiement (repéré par `RENDER_GIT_COMMIT`), le temps de vérifier la version mise en ligne — un simple réveil, lui, ne la retient pas
@@ -584,17 +584,27 @@ Cloudflare (Workers → `aux-ptits-pois-horloge` → Logs, trois jours d'histori
 Un passage en échec y apparaît en erreur ; le détail, job par job, est dans
 `JobRun`.
 
+### Calendrier des adhésions
+Le serveur décide seul de ce qui se demande et pour quelle période ; le navigateur affiche ce qu'il en reçoit, sans calculer ni date, ni nombre de semaines, ni prix. La règle tient dans `backend/src/utils/subscriptionCalendar.js`, lue au jour civil de Paris :
+- **Annuel** : il couvre l'année civile. Demandé en décembre, il vaut pour l'année suivante au plein tarif (1er janvier → 31 décembre, 49 distributions). Demandé de janvier à novembre, c'est un prorata : du premier mercredi strictement après l'envoi jusqu'au 31 décembre, en comptant les mercredis moins les fermetures déjà déclarées, au plus 49. S'il ne reste aucune distribution, il rouvre le 1er décembre
+- **Découverte** : elle se demande du 1er au 30 septembre, pour une distribution du 1er octobre au 31 décembre (12 distributions). Hors de cette fenêtre, le serveur refuse la demande (409) et annonce la prochaine ouverture
+- **Période fixée à l'envoi** : chaque `SubscriptionRequest` porte `contractStart`, `contractEnd`, `deliveredWeeks` et la grille en vigueur à `contractStart`, lue à l'envoi (`pricingGridId`). L'approbation crée le contrat de cette période, au prix de cette grille, et garde le lien vers la demande (`Subscription.requestId`). Elle refuse une demande dont la période est finie, ou un adhérent qui a déjà un contrat en attente, actif ou en pause sur la même période
+- **Route publique** `GET /api/subscription-requests/calendar` : pour chaque formule, ouverte ou non, sa période, son nombre de distributions et ses prix par taille, ou sa date d'ouverture. Le formulaire de demande et la vitrine la lisent
+- **Renouvellement** : dès le 1er décembre à minuit (Paris), chaque contrat actif ou en pause qui finit le 31 décembre reçoit une fois l'email « Continuer avec Aux P'tits Pois en N+1 », sauf si l'adhérent a déjà une demande ou un contrat qui commence en janvier suivant ou après. Le bouton ouvre `/demande-abonnement?type=ANNUAL&size=SMALL|LARGE&pricing=NORMAL|SOLIDARITY&payment=1|2|4`, pré-rempli avec la formule du contrat ; `payment` vient de la demande d'origine et manque pour un contrat saisi par l'administration
+- **Vitrine** : la page Nos abonnements grise une formule fermée en annonçant sa fenêtre, et affiche dès décembre les prix et la saison de l'année vendue ; ses données structurées déclarent une formule fermée `OutOfStock` jusqu'à sa réouverture (`availabilityStarts`)
+- **Contrat pas encore commencé** : il ne reçoit pas les annonces de panier de l'année qui finit, et l'espace adhérent l'affiche à part (« Mon prochain contrat »)
+
 ### Tarification & contrats
 Le prix d'un contrat ne s'écrit nulle part à la main : il se déduit de deux nombres, le prix hebdomadaire du panier et le nombre de semaines réellement livrées.
 - **Registre des prix** (`PricingGrid`) : une ligne par jeu de prix, petit et grand panier en euros par semaine, avec sa date d'effet à minuit heure de Paris. On ajoute des lignes, on n'en modifie aucune. La migration crée la grille d'origine, 19 € et 29,80 €, datée de 2000
-- **Écran Tarifs** (`/admin/tarifs`) : le bureau programme de nouveaux prix à une date d'effet, au plus tôt le lendemain, avec l'aperçu de chaque formule avant et après, et peut retirer des prix programmés tant qu'aucun contrat ne les utilise. Ajout et retrait demandent le mot de passe et passent au journal d'audit
-- **Un contrat garde son prix** : il est rattaché à la grille dont il est issu (`Subscription.pricingGridId`, suppression de la grille refusée tant qu'un contrat l'utilise), et son PDF réimprimé lit cette grille, pas celle du jour. Un nouveau prix ne réécrit jamais un contrat existant
-- **Quelle grille pour quel contrat** : une demande approuvée prend la grille en vigueur le jour où elle a été envoyée, celle que le formulaire affichait ; un contrat créé directement par l'API admin prend celle de sa date de début. La règle tient dans `backend/src/services/pricingGrid.service.js`, et une date sans grille en vigueur est refusée (400)
-- **Calcul** dans `backend/src/utils/subscriptionPricing.js` : 49 livraisons pour l'annuel et 12 pour la découverte, fermetures de l'AMAP déjà déduites
+- **Écran Tarifs** (`/admin/tarifs`) : le bureau programme de nouveaux prix à une date d'effet, au plus tôt le lendemain, avec l'aperçu de chaque formule avant et après, et peut retirer des prix programmés tant qu'aucun contrat ni aucune demande ne les utilise. Ajout et retrait demandent le mot de passe et passent au journal d'audit
+- **Un contrat garde son prix** : il est rattaché à la grille dont il est issu (`Subscription.pricingGridId`, suppression de la grille refusée tant qu'un contrat ou une demande l'utilise), et son PDF réimprimé lit cette grille, pas celle du jour. Un nouveau prix ne réécrit jamais un contrat existant
+- **Quelle grille pour quel contrat** : la grille en vigueur à sa date de début. Pour un contrat issu d'une demande, c'est le premier jour de la période fixée à l'envoi : une demande de décembre prend la grille du 1er janvier. Elle est lue à l'envoi et gardée sur la demande : des prix programmés ensuite ne changent ni le prix affiché ni celui du contrat. La règle tient dans `backend/src/services/pricingGrid.service.js`, et une date sans grille en vigueur est refusée (400), dès l'envoi pour une demande
+- **Calcul** dans `backend/src/utils/subscriptionPricing.js` : 49 livraisons pour l'annuel et 12 pour la découverte, fermetures de l'AMAP déjà déduites ; un prorata porte son propre nombre (`deliveredWeeks`, sur la demande puis sur le contrat), que le prix, le PDF et le décompte des retraits lisent
 - **Tarif solidaire** : l'adhérent règle 20 % du total, les 80 % restants étant pris en charge par le Secours Catholique — c'est cette part réellement due qui est imprimée sur le contrat
 - **Règlement en 1, 2 ou 4 chèques** : les premiers chèques sont arrondis à l'euro, le dernier est obtenu par soustraction et absorbe la monnaie, ce qui garantit que la somme des chèques égale exactement le prix
-- Le serveur expose la grille du jour (`GET /api/subscriptions/pricing` : prix, ventilation en chèques, tarif solidaire) : le formulaire public l'affiche au lieu de recopier les nombres
-- Côté vitrine, `frontend/src/lib/pricing.js` lit cette même grille, avec cinq minutes de cache, pour la page Nos abonnements et les données structurées SEO (`OfferCatalog`). Sans réponse de l'API, la page n'affiche aucun prix et aucune offre n'est publiée. `frontend/src/constants/subscriptions.js` décrit les formules sans aucun prix
+- Le serveur expose la grille du jour (`GET /api/subscriptions/pricing` : prix, ventilation en chèques, tarif solidaire) et le calendrier, qui donne les mêmes montants pour la période de chaque formule ouverte : le formulaire public affiche ceux du calendrier au lieu de recopier les nombres
+- Côté vitrine, `frontend/src/lib/pricing.js` lit la grille et le calendrier, avec cinq minutes de cache, pour la page Nos abonnements et les données structurées SEO (`OfferCatalog`) : une formule ouverte au plein tarif prend les prix du calendrier (en décembre, ceux de l'année suivante), les autres ceux de la grille du jour. Sans grille, la page n'affiche aucun prix ; sans grille ou sans calendrier, aucune offre n'est publiée. `frontend/src/constants/subscriptions.js` décrit les formules sans aucun prix
 
 ### Recettes & Cuisine
 - Intégration API TheMealDB avec traduction automatique en français (google-translate-api-x)
@@ -630,9 +640,9 @@ Le schéma Prisma comprend :
 
 **Adhérents & abonnements**
 - **User** - Utilisateurs (MEMBER, VOLUNTEER, ADMIN), suppression logique et `tokenVersion`
-- **SubscriptionRequest** - Demandes d'abonnement
-- **Subscription** - Abonnements (ANNUAL / DISCOVERY, SMALL / LARGE, tarif NORMAL / SOLIDARITY)
-- **PricingGrid** - Registre des prix du panier, une ligne par date d'effet, à laquelle chaque contrat est rattaché
+- **SubscriptionRequest** - Demandes d'abonnement, avec la période, le nombre de distributions et la grille tarifaire fixés à l'envoi
+- **Subscription** - Abonnements (ANNUAL / DISCOVERY, SMALL / LARGE, tarif NORMAL / SOLIDARITY), nombre de distributions payées et lien vers la demande d'origine
+- **PricingGrid** - Registre des prix du panier, une ligne par date d'effet, à laquelle chaque demande et chaque contrat sont rattachés
 - **SubscriptionPause** - Pauses individuelles (limite 2 semaines/an)
 - **AmapClosure** - Fermetures collectives (limite 3 semaines/an)
 - **Payment** - Suivi des paiements (statut, méthode)

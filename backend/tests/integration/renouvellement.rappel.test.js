@@ -78,6 +78,7 @@ const demande = (user, { status, debut = DEBUT_2096, fin = FIN_2096, paymentType
     contractStart: debut,
     contractEnd: fin,
     deliveredWeeks: 49,
+    pricingGridId: grille.id,
     status,
   },
 });

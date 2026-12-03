@@ -362,6 +362,57 @@
   max-width: 34em;
 }
 
+/* ---------- Paniers précédents ---------- */
+
+.basket-previous {
+  max-width: var(--container-max-width);
+  margin: 0 auto;
+  padding: 0 var(--container-padding) 88px;
+}
+
+.basket-previous .eyebrow {
+  display: block;
+  margin-bottom: 14px;
+}
+
+.basket-previous-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  align-items: start;
+}
+
+.basket-previous-card {
+  border: var(--border-width) solid var(--border-card);
+  border-radius: var(--border-radius-md);
+  padding: 28px 28px 20px;
+}
+
+.basket-previous-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.basket-previous-title {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-normal);
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.basket-previous-date {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 6px 0 0;
+  padding-bottom: 14px;
+  border-bottom: var(--border-width) solid var(--text-primary);
+}
+
 /* ---------- Recettes ---------- */
 
 .basket-recipes {
@@ -700,6 +751,14 @@
     gap: 32px;
     padding: 36px 28px 38px;
   }
+
+  .basket-previous {
+    padding-bottom: 64px;
+  }
+
+  .basket-previous-list {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 640px) {
@@ -714,6 +773,10 @@
 
   .basket-items {
     grid-template-columns: 1fr;
+  }
+
+  .basket-previous-card {
+    padding: 22px 20px 12px;
   }
 
   .basket-recipes-grid {

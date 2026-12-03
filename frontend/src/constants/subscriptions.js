@@ -49,7 +49,6 @@ export const SUBSCRIPTIONS = [
     subtitle: "Adhésion en septembre pour une distribution d'octobre à décembre",
     duration: '12 semaines · 3 mois',
     weeks: 12,
-    comingSoon: true,
     features: [
       'Engagement sur 3 mois (12 semaines)',
       'Distribution hebdomadaire',
@@ -65,7 +64,6 @@ export const SUBSCRIPTIONS = [
     subtitle: "Adhésion en septembre pour une distribution d'octobre à décembre",
     duration: '12 semaines · 3 mois',
     weeks: 12,
-    comingSoon: true,
     features: [
       'Engagement sur 3 mois (12 semaines)',
       'Distribution hebdomadaire',

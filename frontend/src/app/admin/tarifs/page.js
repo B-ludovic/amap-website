@@ -10,6 +10,13 @@ import { dayMonthYearLong, euro, plural } from '../../../lib/format';
 import '../../../styles/admin/pricing.css';
 
 const contrats = (n) => `${n} ${plural(n, 'contrat', 'contrats')}`;
+const demandes = (n) => `${n} ${plural(n, 'demande', 'demandes')}`;
+
+// « 2 contrats et 1 demande » : ce qui empêche de retirer une grille.
+const usages = (grid) => [
+  grid.subscriptionsCount > 0 && contrats(grid.subscriptionsCount),
+  grid.requestsCount > 0 && demandes(grid.requestsCount)
+].filter(Boolean).join(' et ');
 
 function WeeklyPrices({ grid }) {
   return (
@@ -72,9 +79,10 @@ export default function AdminTarifsPage() {
         <div>
           <h1 className="admin-title">Tarifs</h1>
           <p className="admin-title-lead">
-            Prix du panier par semaine. De nouveaux prix valent pour les demandes d&apos;abonnement
-            envoyées à partir de leur date d&apos;effet. Une demande envoyée avant, comme un contrat
-            déjà créé, garde les siens.
+            Prix du panier par semaine. De nouveaux prix valent pour les contrats qui commencent
+            à partir de leur date d&apos;effet, y compris ceux demandés dès aujourd&apos;hui. Une
+            demande d&apos;abonnement déjà envoyée garde les prix affichés à son envoi, et un
+            contrat déjà créé garde les siens.
           </p>
         </div>
         <button
@@ -119,7 +127,7 @@ export default function AdminTarifsPage() {
                 </h2>
                 <div className="admin-pricing-head-actions">
                   <span className="admin-badge admin-badge-amber">À venir</span>
-                  {grid.subscriptionsCount === 0 ? (
+                  {grid.subscriptionsCount === 0 && grid.requestsCount === 0 ? (
                     <button
                       type="button"
                       className="admin-btn-link admin-btn-link-delete"
@@ -129,7 +137,7 @@ export default function AdminTarifsPage() {
                     </button>
                   ) : (
                     <span className="admin-cell-mono">
-                      déjà utilisés par {contrats(grid.subscriptionsCount)}
+                      déjà utilisés par {usages(grid)}
                     </span>
                   )}
                 </div>
