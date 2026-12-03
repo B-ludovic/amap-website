@@ -1,7 +1,7 @@
 import { prisma } from '../config/database.js';
 import { HttpBadRequestError } from '../utils/httpErrors.js';
 
-// Un contrat prend la grille en vigueur à sa date de début, pas au jour de sa saisie.
+// Grille en vigueur à une date : début du contrat saisi par l'admin, jour de la demande sinon.
 export async function findGridInForce(at) {
   const date = new Date(at);
 

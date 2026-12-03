@@ -261,7 +261,7 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
     throw new HttpConflictError('Cet utilisateur a déjà un abonnement actif');
   }
 
-  // 4. Calculer les dates — le prix suit la grille en vigueur à startDate
+  // 4. Calculer les dates
   const startDate = new Date();
   const endDate = computeEndDate(request.type, startDate);
 
@@ -274,8 +274,10 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
     throw new HttpBadRequestError('Aucun point de retrait actif trouvé');
   }
 
-  // 6. Créer l'abonnement — le numéro lui est attribué à l'insertion
+  // 6. Créer l'abonnement — le numéro lui est attribué à l'insertion. Prix du
+  // jour de la demande : celui que le formulaire affichait.
   const subscription = await createSubscriptionWithNumber({
+    pricedAt: request.createdAt,
     data: {
       userId: user.id,
       type: request.type,
