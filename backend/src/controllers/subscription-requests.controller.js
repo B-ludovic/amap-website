@@ -34,6 +34,29 @@ const withPrice = ({ pricingGrid, ...request }) => ({
 const SUBSCRIPTION_TYPES = ['ANNUAL', 'DISCOVERY'];
 const PRICING_TYPES = ['NORMAL', 'SOLIDARITY'];
 
+/* Le tarif solidaire ne se demande pas en ligne : un renouvellement arrive au
+   tarif normal. `solidarityContract` dit à l'administration que le dernier
+   contrat de l'adhérent, hors celui que la demande a créé et hors contrat
+   résilié, était solidaire. */
+async function withSolidarityContract(requests) {
+  const userIds = [...new Set(requests.map((request) => request.userId).filter(Boolean))];
+  const contracts = userIds.length === 0 ? [] : await prisma.subscription.findMany({
+    where: { userId: { in: userIds }, status: { not: 'CANCELLED' } },
+    orderBy: { startDate: 'desc' },
+    select: { userId: true, requestId: true, pricingType: true, subscriptionNumber: true, endDate: true }
+  });
+
+  return requests.map((request) => {
+    const last = contracts.find((contract) => contract.userId === request.userId && contract.requestId !== request.id);
+    return {
+      ...request,
+      solidarityContract: last?.pricingType === 'SOLIDARITY'
+        ? { subscriptionNumber: last.subscriptionNumber, endDate: last.endDate }
+        : null
+    };
+  });
+}
+
 const offerAt = async (type, sentAt) => subscriptionOffer(type, sentAt, await findUpcomingClosures(sentAt));
 
 const closedOfferMessage = (offer) => (offer.type === 'DISCOVERY'
@@ -169,7 +192,7 @@ export const getAllRequests = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     data: {
-      requests: requests.map(withPrice),
+      requests: await withSolidarityContract(requests.map(withPrice)),
       pagination: {
         total,
         page: parsedPage,
@@ -193,9 +216,11 @@ export const getRequestById = asyncHandler(async (req, res) => {
     throw new HttpNotFoundError('Demande d\'abonnement non trouvée');
   }
 
+  const [withContract] = await withSolidarityContract([withPrice(request)]);
+
   res.json({
     success: true,
-    data: withPrice(request)
+    data: withContract
   });
 });
 

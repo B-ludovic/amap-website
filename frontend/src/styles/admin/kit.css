@@ -144,6 +144,20 @@
   color: var(--text-primary);
 }
 
+/* Tarif solidaire : cerclé, pour ne pas se lire comme un état. */
+.admin-badge-solidarity {
+  background-color: transparent;
+  color: var(--brass);
+  box-shadow: inset 0 0 0 1px var(--border-brass);
+}
+
+.admin-item-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 /* BOUTONS */
 
 .admin-btn-primary,

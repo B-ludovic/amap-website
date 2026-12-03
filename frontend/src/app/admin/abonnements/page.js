@@ -302,6 +302,9 @@ export default function AdminSubscriptionsPage() {
                 <span className="admin-subs-ref">{subscription.subscriptionNumber}</span>
                 <span className="admin-cell-strong">
                   {subscription.user?.firstName} {subscription.user?.lastName}
+                  {subscription.pricingType === 'SOLIDARITY' && (
+                    <> <span className="admin-badge admin-badge-solidarity">{PRICING_LABELS.SOLIDARITY}</span></>
+                  )}
                 </span>
                 <span className="admin-cell-muted">{TYPE_LABELS[subscription.type] ?? subscription.type}</span>
                 <span className="admin-cell-muted admin-subs-size">
@@ -338,6 +341,9 @@ export default function AdminSubscriptionsPage() {
             <span className="admin-sub-identity-name">
               {selected.user?.firstName} {selected.user?.lastName}
             </span>
+            {selected.pricingType === 'SOLIDARITY' && (
+              <span className="admin-badge admin-badge-solidarity">{PRICING_LABELS.SOLIDARITY}</span>
+            )}
             <span className={`admin-badge ${selectedStatus.tone}`}>{selectedStatus.label}</span>
           </div>
 

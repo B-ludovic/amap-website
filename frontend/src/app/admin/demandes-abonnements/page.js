@@ -46,6 +46,11 @@ function periodOf(request) {
   return `du ${dayMonthYearLong(request.contractStart)} au ${dayMonthYearLong(request.contractEnd)}`;
 }
 
+function solidarityOf(request) {
+  const { subscriptionNumber, endDate } = request.solidarityContract;
+  return `Solidaire · n° ${subscriptionNumber}, jusqu'au ${dayMonthYearLong(endDate)}`;
+}
+
 function distributionsOf(request) {
   return `${request.deliveredWeeks} ${plural(request.deliveredWeeks, 'distribution', 'distributions')}`;
 }
@@ -187,7 +192,14 @@ export default function AdminSubscriptionRequestsPage() {
                     <h2 className="admin-item-title">{request.firstName} {request.lastName}</h2>
                     <p className="admin-item-meta">Reçue le {dayMonthYear(request.createdAt)}</p>
                   </div>
-                  <span className={`admin-badge ${status.tone}`}>{status.label}</span>
+                  <span className="admin-item-badges">
+                    {request.solidarityContract && (
+                      <span className="admin-badge admin-badge-solidarity" title={`Dernier contrat : ${solidarityOf(request)}`}>
+                        Solidaire
+                      </span>
+                    )}
+                    <span className={`admin-badge ${status.tone}`}>{status.label}</span>
+                  </span>
                 </div>
 
                 <div className="admin-item-body">
@@ -273,10 +285,17 @@ export default function AdminSubscriptionRequestsPage() {
               <span className="admin-field-label">Formule demandée</span>
               <div className="admin-fact-value">{formulaOf(selected)}</div>
             </div>
-            <div>
-              <span className="admin-field-label">Tarification</span>
-              <div className="admin-fact-value admin-fact-value-mono">{pricingOf(selected)}</div>
-            </div>
+            {selected.status === 'APPROVED' ? (
+              <div>
+                <span className="admin-field-label">Tarification</span>
+                <div className="admin-fact-value admin-fact-value-mono">{pricingOf(selected)}</div>
+              </div>
+            ) : selected.solidarityContract && (
+              <div>
+                <span className="admin-field-label">Dernier contrat</span>
+                <div className="admin-fact-value">{solidarityOf(selected)}</div>
+              </div>
+            )}
             <div>
               <span className="admin-field-label">Période du contrat</span>
               <div className="admin-fact-value">{periodOf(selected)}</div>

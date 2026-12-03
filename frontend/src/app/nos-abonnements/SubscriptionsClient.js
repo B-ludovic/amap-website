@@ -85,7 +85,7 @@ export default function SubscriptionsClient({ pricing, offers, season }) {
             <div className="subs-summary-label">Soit</div>
             <div>
               <div className="subs-summary-price">{euro(weeklyPrice)} / semaine</div>
-              <div className="subs-summary-note">au tarif normal, sur l&apos;abonnement annuel</div>
+              <div className="subs-summary-note">sur l&apos;abonnement annuel</div>
             </div>
           </div>
         </div>
@@ -119,7 +119,7 @@ export default function SubscriptionsClient({ pricing, offers, season }) {
 
                 <div className="plan-prices">
                   <div className="plan-price">
-                    <div className="eyebrow plan-price-label">Tarif normal</div>
+                    <div className="eyebrow plan-price-label">Prix</div>
                     <div className="plan-price-value">{euro(prices?.price)}</div>
                     <div className="plan-price-weeks">{weeksLabel}</div>
                   </div>

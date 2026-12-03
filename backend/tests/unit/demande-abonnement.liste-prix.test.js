@@ -28,6 +28,7 @@ vi.mock('../../src/services/contract.service.js', () => ({ default: {} }));
 
 vi.mock('../../src/config/database.js', () => ({
   prisma: {
+    subscription: { findMany: async () => [] },
     subscriptionRequest: {
       findMany: async (requete) => {
         lectures.push(requete);
