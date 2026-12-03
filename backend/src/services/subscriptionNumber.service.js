@@ -1,7 +1,7 @@
 import { prisma } from '../config/database.js';
 import { parisYear } from '../utils/parisDate.js';
 import { findGridInForce } from './pricingGrid.service.js';
-import { computeSubscriptionPrice } from '../utils/subscriptionPricing.js';
+import { computeSubscriptionPrice, DELIVERED_WEEKS } from '../utils/subscriptionPricing.js';
 
 /* NUMÉRO DE CONTRAT
 
@@ -80,11 +80,17 @@ const isNumberCollision = (error) => (
    augmenté et prend le numéro d'après. La transaction sert l'atomicité de
    l'ensemble, le rattrapage sert la concurrence. */
 export const createSubscriptionWithNumber = async ({ data, include, pricedAt = data.startDate }) => {
-  /* Prix et grille sortent de la même ligne : ils ne peuvent pas se contredire.
-     Lue hors transaction, une grille n'étant jamais modifiée. `pricedAt` : la date
-     de début par défaut, le jour de la demande pour une approbation. */
+  /* Prix et grille sortent de la même ligne, prix et semaines du même nombre :
+     ils ne peuvent pas se contredire. Lue hors transaction, une grille n'étant
+     jamais modifiée. `pricedAt` : la date de début par défaut, le jour de la
+     demande pour une approbation. Sans `deliveredWeeks`, la formule pleine. */
   const grid = await findGridInForce(pricedAt);
-  const pricing = { pricingGridId: grid.id, price: computeSubscriptionPrice(data, grid) };
+  const deliveredWeeks = data.deliveredWeeks ?? DELIVERED_WEEKS[data.type];
+  const pricing = {
+    pricingGridId: grid.id,
+    deliveredWeeks,
+    price: computeSubscriptionPrice({ ...data, deliveredWeeks }, grid)
+  };
   let lastError;
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {

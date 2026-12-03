@@ -6,8 +6,8 @@
    s'est produit — trois totaux différents circulaient pour le même contrat, dont
    un imprimé sur le PDF signé par les deux parties. Seuls deux nombres font
    foi : le prix hebdomadaire, lu dans une grille du registre PricingGrid, et le
-   nombre de semaines livrées, en dur ci-dessous ; tout le reste est calculé, ici
-   et nulle part ailleurs.
+   nombre de semaines livrées, porté par le contrat ; tout le reste est calculé,
+   ici et nulle part ailleurs.
 
    Le tarif solidaire correspond à la part de l'adhérent (20 %), les 80 %
    restants étant pris en charge par le Secours Catholique. */
@@ -17,7 +17,8 @@ export const weeklyPrice = (grid, basketSize) => (
 );
 
 /* Semaines effectivement livrées, fermetures de l'AMAP déduites : on ne facture
-   que les paniers distribués, d'où 49 et non 52 sur l'année. */
+   que les paniers distribués, d'où 49 et non 52 sur l'année. Ce sont les
+   formules pleines ; un prorata porte son propre nombre (subscriptionCalendar). */
 export const DELIVERED_WEEKS = { ANNUAL: 49, DISCOVERY: 12 };
 
 export const SOLIDARITY_SHARE = 0.20;
@@ -87,13 +88,15 @@ export function formatInstallments(amounts) {
     .join(' et ');
 }
 
-export function computeSubscriptionPrice({ type, basketSize, pricingType = 'NORMAL' }, grid) {
+export function computeSubscriptionPrice(
+  { type, basketSize, pricingType = 'NORMAL', deliveredWeeks = DELIVERED_WEEKS[type] },
+  grid
+) {
   const weekly = weeklyPrice(grid, basketSize);
-  const weeks = DELIVERED_WEEKS[type];
 
-  if (weekly === undefined || weeks === undefined) return 0;
+  if (weekly === undefined || deliveredWeeks === undefined) return 0;
 
-  const total = weekly * weeks;
+  const total = weekly * deliveredWeeks;
 
   return toCents(pricingType === 'SOLIDARITY' ? total * SOLIDARITY_SHARE : total);
 }

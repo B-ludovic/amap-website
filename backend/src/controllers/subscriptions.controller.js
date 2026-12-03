@@ -240,8 +240,7 @@ const getAllSubscriptions = asyncHandler(async (req, res) => {
   const subscriptionsWithRemaining = subscriptions.map(sub => ({
     ...sub,
     pickupsRemaining: computeRemainingPickups({
-      startDate: sub.startDate,
-      endDate: sub.endDate,
+      deliveredWeeks: sub.deliveredWeeks,
       pickupsDone: sub._count.pickups
     })
   }));
@@ -335,8 +334,7 @@ const getSubscriptionById = asyncHandler(async (req, res) => {
       ...subscription,
       pickupsDone,
       pickupsRemaining: computeRemainingPickups({
-        startDate: subscription.startDate,
-        endDate: subscription.endDate,
+        deliveredWeeks: subscription.deliveredWeeks,
         pickupsDone
       }),
       // Chèques que la remise écrira : découpés depuis le prix du contrat, pas depuis une grille.
