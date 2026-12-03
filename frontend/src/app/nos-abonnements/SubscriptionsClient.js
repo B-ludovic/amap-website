@@ -51,21 +51,6 @@ export default function SubscriptionsClient({ pricing, offers, season }) {
         </dl>
       </section>
 
-      {/* Bandeau solidaire */}
-      <section className="band-forest">
-        <div className="container subs-solidarity">
-          <div className="eyebrow eyebrow-on-forest">AMAP solidaire</div>
-          <p className="subs-solidarity-text">
-            En partenariat avec le Secours Catholique, une partie de la distribution est
-            réservée à celles et ceux qui en ont besoin. Ces adhérents règlent une part
-            allégée du prix ; le reste est pris en charge par le Secours Catholique.
-          </p>
-          <Link href="/contact" className="btn btn-ghost-forest subs-solidarity-cta">
-            Nous en parler
-          </Link>
-        </div>
-      </section>
-
       {/* Formules */}
       <section id="formules" className="container subs-plans">
         <div className="subs-plans-head">
@@ -136,11 +121,6 @@ export default function SubscriptionsClient({ pricing, offers, season }) {
                   <div className="plan-price">
                     <div className="eyebrow plan-price-label">Tarif normal</div>
                     <div className="plan-price-value">{euro(prices?.price)}</div>
-                    <div className="plan-price-weeks">{weeksLabel}</div>
-                  </div>
-                  <div className="plan-price is-solidarity">
-                    <div className="eyebrow plan-price-label">Tarif solidaire</div>
-                    <div className="plan-price-value">{euro(prices?.priceSolidarity)}</div>
                     <div className="plan-price-weeks">{weeksLabel}</div>
                   </div>
                 </div>
