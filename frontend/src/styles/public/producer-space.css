@@ -444,8 +444,12 @@ details.pspace-season > summary .pspace-season-count {
   accent-color: var(--terracotta);
 }
 
-.pspace-row-check:has(input:disabled) {
+.pspace-row-check:has(input[aria-disabled="true"]) {
   cursor: not-allowed;
+}
+
+.pspace-row-check input[aria-disabled="true"] {
+  opacity: 0.5;
 }
 
 .pspace-row-name {

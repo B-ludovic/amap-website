@@ -37,10 +37,11 @@ function ProductRow({ product, saving, onToggle, onEdit, onCancelDeletion }) {
   return (
     <li className={`pspace-row ${product.isActive ? '' : 'is-off'}`}>
       <label className="pspace-row-check">
+        {/* aria-disabled : une case disabled perd le focus clavier. toggle() fait la garde. */}
         <input
           type="checkbox"
           checked={product.isActive}
-          disabled={saving || pending}
+          aria-disabled={saving || pending || undefined}
           onChange={onToggle}
           aria-describedby={factsId}
         />
@@ -128,6 +129,7 @@ export default function ProducerProductsPage() {
 
   // La case s'enregistre d'elle-même ; un refus du serveur la remet en place.
   const toggle = async (product) => {
+    if (savingId === product.id || product.deletionRequestedAt) return;
     const isActive = !product.isActive;
     setSavingId(product.id);
     replace({ ...product, isActive });
@@ -138,6 +140,8 @@ export default function ProducerProductsPage() {
     } catch (error) {
       replace(product);
       showError('Erreur', error.message);
+      // Un refus du serveur dit que la ligne affichée est périmée ; statut 0 : pas de réponse.
+      if (error.status > 0) load();
     } finally {
       setSavingId(null);
     }
