@@ -998,6 +998,21 @@ const api = {
         requiresAuth: true,
       });
     },
+
+    getAll: async (params = {}) => {
+      const queryString = new URLSearchParams(params).toString();
+      return fetchAPI(`/extra-contracts${queryString ? `?${queryString}` : ''}`, {
+        requiresAuth: true,
+      });
+    },
+
+    updateStatus: async (id, { status, adminNotes }) => {
+      return fetchAPI(`/extra-contracts/${id}/status`, {
+        method: 'PUT',
+        body: { status, adminNotes },
+        requiresAuth: true,
+      });
+    },
   },
 
   producerInquiries: {

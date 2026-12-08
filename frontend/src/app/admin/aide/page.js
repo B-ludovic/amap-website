@@ -109,6 +109,16 @@ const FAMILIES = [
         ]
       },
       {
+        title: 'Œufs et épicerie',
+        path: '/admin/contrats-oeufs-epicerie',
+        purpose: 'Les adhérents intéressés par le contrat œufs ou le contrat épicerie, en attendant leurs conditions.',
+        abilities: [
+          'Voir, pour chaque contrat, le nombre de personnes intéressées, leurs coordonnées et la date de leur intérêt.',
+          'Repérer au badge « Solidaire » l’adhérent dont le contrat légumes est au tarif solidaire.',
+          'Marquer une personne comme contactée, l’archiver ou la remettre en attente, et écrire une note interne.'
+        ]
+      },
+      {
         title: 'Trésorerie',
         path: '/admin/tresorerie',
         purpose: 'Tous les chèques de l’association, rangés du plus proche au plus lointain.',

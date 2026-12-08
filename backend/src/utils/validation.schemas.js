@@ -276,3 +276,15 @@ export const RejectProducerAccessSchema = z.object({
 });
 
 export const ExtraContractKindSchema = z.enum(Object.keys(EXTRA_CONTRACTS), { message: 'Contrat inconnu' });
+
+const ExtraContractStatus = z.enum(['PENDING', 'IN_PROGRESS', 'ARCHIVED'], { message: 'Statut invalide' });
+
+export const ExtraContractFiltersSchema = z.object({
+  kind: ExtraContractKindSchema.optional(),
+  status: ExtraContractStatus.optional(),
+});
+
+export const ExtraContractStatusSchema = z.object({
+  status: ExtraContractStatus,
+  adminNotes: texteFacultatif(2000, 'Notes'),
+});

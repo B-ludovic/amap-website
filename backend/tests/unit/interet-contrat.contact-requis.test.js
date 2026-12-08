@@ -5,8 +5,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const { base } = vi.hoisted(() => ({ base: { contrats: [], appels: 0 } }));
 
+const memeAdherent = (contrat, userId) => (
+  typeof userId === 'string' ? contrat.userId === userId : userId.in.includes(contrat.userId)
+);
+
 const respecte = (contrat, where) => (
-  contrat.userId === where.userId
+  memeAdherent(contrat, where.userId)
   && contrat.pricingType === where.pricingType
   && where.status.in.includes(contrat.status)
   && contrat.endDate > where.endDate.gt
@@ -19,11 +23,15 @@ vi.mock('../../src/config/database.js', () => ({
         base.appels += 1;
         return base.contrats.find((contrat) => respecte(contrat, where)) ?? null;
       },
+      findMany: async ({ where }) => {
+        base.appels += 1;
+        return base.contrats.filter((contrat) => respecte(contrat, where)).map(({ userId }) => ({ userId }));
+      },
     },
   },
 }));
 
-const { needsContact } = await import('../../src/services/extraContract.service.js');
+const { needsContact, usersNeedingContact } = await import('../../src/services/extraContract.service.js');
 
 const MAINTENANT = new Date('2026-12-08T10:00:00Z');
 const FIN_2026 = new Date('2026-12-31T22:59:59.999Z');
@@ -67,5 +75,27 @@ describe('Contact requis', () => {
 
     expect(await needsContact('membre-1', MAINTENANT)).toBe(true);
     expect(base.appels).toBe(1);
+  });
+});
+
+describe('Contact requis, pour la liste de l\'administration', () => {
+  it('garde les adhérents de la liste dont un contrat solidaire court ou va commencer', async () => {
+    base.contrats = [
+      contrat({ userId: 'membre-1' }),
+      contrat({ userId: 'membre-2', pricingType: 'NORMAL' }),
+      contrat({ userId: 'membre-3', status: 'EXPIRED', endDate: FIN_2025 }),
+      contrat({ userId: 'membre-4', status: 'PENDING', endDate: FIN_2027 }),
+      contrat({ userId: 'hors-liste' }),
+    ];
+
+    const reconnus = await usersNeedingContact(['membre-1', 'membre-2', 'membre-3', 'membre-4'], MAINTENANT);
+
+    expect([...reconnus].sort()).toEqual(['membre-1', 'membre-4']);
+    expect(base.appels).toBe(1);
+  });
+
+  it('ne lit rien pour une liste vide', async () => {
+    expect((await usersNeedingContact([], MAINTENANT)).size).toBe(0);
+    expect(base.appels).toBe(0);
   });
 });
