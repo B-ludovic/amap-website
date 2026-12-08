@@ -1,6 +1,7 @@
 /* Les routes adhérent des contrats œufs et épicerie, par le vrai routeur,
-   contre la base de test : lecture, intérêt idempotent, retrait, et les refus
-   (sorte inconnue, adresse non confirmée, contact requis). */
+   contre la base de test : lecture, intérêt idempotent, redéclaration d'un
+   intérêt archivé, retrait, et les refus (sorte inconnue, adresse non
+   confirmée, contact requis). */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -124,6 +125,45 @@ describe('Intérêt et retrait', () => {
 
     expect(reponses.map((r) => r.statut).sort()).toEqual([200, 201]);
     expect(await lignes(ines)).toBe(1);
+  });
+
+  it('redéclare un intérêt archivé : la même ligne revient en attente à la date du jour, la note reste', async () => {
+    const lou = await adherent();
+    const avant = new Date(Date.now() - 60 * JOUR);
+    const archive = await prisma.extraContractRequest.create({
+      data: {
+        userId: lou.id,
+        kind: 'EGGS',
+        status: 'ARCHIVED',
+        adminNotes: 'Ne répond pas',
+        processedAt: avant,
+        processedBy: randomUUID(),
+        createdAt: avant,
+      },
+    });
+
+    const { statut, corps } = await appel('POST', '/extra-contracts/EGGS/interest', lou);
+
+    expect(statut).toBe(200);
+    const ligne = await prisma.extraContractRequest.findUnique({ where: { id: archive.id } });
+    expect(ligne).toMatchObject({ status: 'PENDING', adminNotes: 'Ne répond pas', processedAt: null, processedBy: null });
+    expect(Date.now() - ligne.createdAt.getTime()).toBeLessThan(60_000);
+    expect(corps.data).toEqual({ kind: 'EGGS', status: 'PENDING', createdAt: ligne.createdAt.toISOString() });
+    expect(await lignes(lou)).toBe(1);
+  });
+
+  it('un intérêt contacté reste tel quel au second envoi', async () => {
+    const eli = await adherent();
+    const avant = new Date(Date.now() - 10 * JOUR);
+    const contacte = await prisma.extraContractRequest.create({
+      data: { userId: eli.id, kind: 'GROCERY', status: 'IN_PROGRESS', processedAt: avant, createdAt: avant },
+    });
+
+    const { statut } = await appel('POST', '/extra-contracts/GROCERY/interest', eli);
+
+    expect(statut).toBe(200);
+    const ligne = await prisma.extraContractRequest.findUnique({ where: { id: contacte.id } });
+    expect(ligne).toMatchObject({ status: 'IN_PROGRESS', processedAt: avant, createdAt: avant });
   });
 
   it('refuse une sorte de contrat inconnue', async () => {

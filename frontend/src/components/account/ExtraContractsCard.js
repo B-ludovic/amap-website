@@ -48,7 +48,7 @@ export default function ExtraContractsCard({ contracts, onChange }) {
                   <div className="account-extra-name">{item.label}</div>
                   <div className="account-extra-meta">
                     {item.availability}
-                    {item.action === 'WITHDRAW' && ` · ${item.text}`}
+                    {item.action !== 'CONTACT' && item.text && ` · ${item.text}`}
                   </div>
                   {item.action === 'CONTACT' && (
                     <p className="account-extra-contact">

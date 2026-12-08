@@ -3,7 +3,7 @@
    personne que le serveur reconnaît. */
 
 import { describe, it, expect } from 'vitest';
-import { extraContractsView, CONTACT_PHRASE, SUPPORT_NOTE, LOAD_ERROR } from '../../src/lib/extraContracts.js';
+import { extraContractsView, CONTACT_PHRASE, SUPPORT_NOTE, LOAD_ERROR, ARCHIVED_NOTE } from '../../src/lib/extraContracts.js';
 
 const EMAIL = 'contact@auxptitspois.test';
 
@@ -42,6 +42,27 @@ describe('Carte des contrats œufs et épicerie', () => {
       { action: 'INTEREST', text: null },
     ]);
     expect(vue.support).not.toBeNull();
+  });
+
+  it('intérêt contacté : la même carte qu\'un intérêt reçu', () => {
+    const vue = extraContractsView(
+      deux({}, { myRequest: { status: 'IN_PROGRESS', createdAt: '2026-12-08T10:00:00.000Z' } }),
+      EMAIL,
+    );
+
+    expect(vue.items[0]).toMatchObject({ action: 'WITHDRAW', text: 'Intérêt enregistré le 8 décembre 2026.' });
+  });
+
+  it('intérêt archivé : le suivi clos est annoncé et le bouton revient pour le redire', () => {
+    const vue = extraContractsView(
+      deux({}, { myRequest: { status: 'ARCHIVED', createdAt: '2026-12-08T10:00:00.000Z' } }),
+      EMAIL,
+    );
+
+    expect(vue.items.map(({ action, text }) => ({ action, text }))).toEqual([
+      { action: 'INTEREST', text: ARCHIVED_NOTE },
+      { action: 'INTEREST', text: null },
+    ]);
   });
 
   it('contact requis : aucun bouton, la phrase neutre et un courriel au nom du contrat, sans nommer le partenaire', () => {

@@ -59,11 +59,16 @@ export const expressInterest = asyncHandler(async (req, res) => {
     res.status(httpStatusCodes.CREATED).json({ success: true, data: demande, message: 'Intérêt enregistré.' });
   } catch (error) {
     if (error.code !== 'P2002') throw error;
+    // Un intérêt archivé se redéclare : retour en attente à la date du jour, note de l'équipe gardée.
+    const { count } = await prisma.extraContractRequest.updateMany({
+      where: { userId, kind, status: 'ARCHIVED' },
+      data: { status: 'PENDING', processedAt: null, processedBy: null, createdAt: new Date() },
+    });
     const demande = await prisma.extraContractRequest.findUnique({
       where: { userId_kind: { userId, kind } },
       select: MA_DEMANDE,
     });
-    res.json({ success: true, data: demande, message: 'Intérêt déjà enregistré.' });
+    res.json({ success: true, data: demande, message: count ? 'Intérêt enregistré.' : 'Intérêt déjà enregistré.' });
   }
 });
 

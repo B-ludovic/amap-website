@@ -7,6 +7,7 @@ const mailto = (email, subject) => `mailto:${email}?subject=${encodeURIComponent
 export const CONTACT_PHRASE = 'Pour ce contrat, l’équipe fait le point avec vous : écrivez-nous.';
 export const SUPPORT_NOTE = 'Vous êtes accompagné·e par le Secours Catholique ? Ne passez pas par ces boutons : écrivez-nous, l’équipe fait le point avec vous.';
 export const LOAD_ERROR = 'Les contrats œufs et épicerie n’ont pas pu être chargés. Réessayez dans un instant.';
+export const ARCHIVED_NOTE = 'L’équipe a clos le suivi de votre intérêt. Vous pouvez le redire à tout moment.';
 
 function itemView({ kind, label, status, contactRequired, myRequest }, contactEmail) {
   const view = { kind, label, availability: AVAILABILITY[status] ?? status };
@@ -18,6 +19,9 @@ function itemView({ kind, label, status, contactRequired, myRequest }, contactEm
       text: CONTACT_PHRASE,
       mailto: mailto(contactEmail, label),
     };
+  }
+  if (myRequest?.status === 'ARCHIVED') {
+    return { ...view, action: 'INTEREST', text: ARCHIVED_NOTE };
   }
   if (myRequest) {
     return { ...view, action: 'WITHDRAW', text: `Intérêt enregistré le ${dayMonthYearLong(myRequest.createdAt)}.` };

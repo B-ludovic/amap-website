@@ -145,7 +145,8 @@ enum RequestStatus {
 
 /* Contrats œufs et épicerie, tenus à part de Subscription, que tout le site lit
    comme le contrat légumes. Sans conditions connues, une ligne vaut intérêt :
-   PENDING = reçu, IN_PROGRESS = l'équipe a pris contact. */
+   PENDING = reçu, IN_PROGRESS = l'équipe a pris contact, ARCHIVED = l'équipe ne
+   compte plus la personne (raison dans la note) ; l'adhérent peut se redéclarer. */
 model ExtraContractRequest {
   id          String            @id @default(uuid())
   userId      String
