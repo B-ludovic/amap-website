@@ -56,8 +56,8 @@ const daysAgo = (days) => {
 };
 
 /* Supprime les données liées puis les utilisateurs : User ne cascade pas vers
-   Subscription, SubscriptionRequest ni ExtraContractRequest, qu'il faut donc
-   retirer soi-même.
+   Subscription, SubscriptionRequest, ExtraContractRequest ni ExtraContractOrder,
+   qu'il faut donc retirer soi-même.
 
    Le filtre est relationnel plutôt qu'une liste d'ids lue au préalable : chaque
    instruction réévalue le prédicat au moment où elle s'exécute, donc un compte
@@ -72,6 +72,8 @@ async function purgeUsersMatching(userWhere) {
     prisma.subscription.deleteMany({ where: { user: userWhere } }),
     prisma.subscriptionRequest.deleteMany({ where: { user: userWhere } }),
     prisma.extraContractRequest.deleteMany({ where: { user: userWhere } }),
+    prisma.extraContractOrderLine.deleteMany({ where: { order: { user: userWhere } } }),
+    prisma.extraContractOrder.deleteMany({ where: { user: userWhere } }),
 
     /* Le contenu associatif survit à son auteur. Une recette et une newsletter
        ne sont pas les données personnelles d'un adhérent : ce sont les pages
@@ -118,6 +120,7 @@ async function purgeUnverifiedAccounts() {
     subscriptions: { none: {} },
     subscriptionRequests: { none: {} },
     extraContractRequests: { none: {} },
+    extraContractOrders: { none: {} },
     producerAccessRequests: { none: {} },
   });
   if (count > 0) {

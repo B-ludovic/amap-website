@@ -507,6 +507,28 @@ const exportMe = asyncHandler(async (req, res) => {
                 select: { kind: true, status: true, createdAt: true },
                 orderBy: { createdAt: 'asc' },
             },
+            extraContractOrders: {
+                select: {
+                    number: true,
+                    status: true,
+                    chequeCount: true,
+                    notes: true,
+                    totalCents: true,
+                    createdAt: true,
+                    processedAt: true,
+                    season: { select: { kind: true, label: true } },
+                    lines: {
+                        select: {
+                            quantity: true,
+                            unitPriceCents: true,
+                            product: { select: { family: true, label: true } },
+                            date: { select: { date: true } },
+                        },
+                        orderBy: [{ date: { date: 'asc' } }, { product: { position: 'asc' } }],
+                    },
+                },
+                orderBy: { createdAt: 'asc' },
+            },
             subscriptions: {
                 select: {
                     subscriptionNumber: true,
@@ -608,6 +630,16 @@ const exportMe = asyncHandler(async (req, res) => {
         producer: nomDeFerme.has(producerId) ? { name: nomDeFerme.get(producerId) } : null,
     }));
 
+    const extraContractOrders = user.extraContractOrders.map(({ lines, ...commande }) => ({
+        ...commande,
+        lines: lines.map(({ product, date, ...ligne }) => ({
+            date: date.date,
+            family: product.family,
+            label: product.label,
+            ...ligne,
+        })),
+    }));
+
     /* Les messages de contact ne portent aucune relation vers le compte : le
        formulaire est public, il n'enregistre qu'une adresse. Le rapprochement se
        fait donc sur l'e-mail, seule clé disponible. Elle n'est pas vérifiée à
@@ -625,7 +657,7 @@ const exportMe = asyncHandler(async (req, res) => {
     res.json({
         exportDate: new Date().toISOString(),
         source: 'Aux P\'tits Pois — export RGPD art. 20',
-        data: { ...user, producerAccessRequests, contactMessages },
+        data: { ...user, extraContractOrders, producerAccessRequests, contactMessages },
     });
 });
 
