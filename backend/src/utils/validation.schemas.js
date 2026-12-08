@@ -327,6 +327,22 @@ export const ExtraContractProductSchema = z.object({
 
 export const UpdateExtraContractProductSchema = ExtraContractProductSchema.partial();
 
+// COMMANDE D'UN ADHÉRENT : le serveur relit prix et dates, le total attendu sert à voir s'ils ont bougé.
+
+export const ExtraContractOrderSchema = z.object({
+  seasonId:           identifiant('Saison requise'),
+  chequeCount:        entier('Nombre de chèques requis', 1, 12, 'Nombre de chèques'),
+  notes:              videEnNull(1000, 'Précisions'),
+  expectedTotalCents: entier('Total requis', 0, 2147483647, 'Total'),
+  lines: z.array(z.object({
+    productId: identifiant('Produit requis'),
+    dateId:    identifiant('Date requise'),
+    quantity:  entier('Quantité requise', 1, 99, 'Quantité'),
+  }), { error: 'Choisissez au moins un produit' })
+    .min(1, 'Choisissez au moins un produit')
+    .max(500, 'Commande : 500 lignes maximum'),
+});
+
 export const ExtraContractProductOrderSchema = z.object({
   productIds: z.array(identifiant('Produit invalide'), { error: 'Liste des produits requise' })
     .min(1, 'Liste des produits requise').max(500, 'Liste des produits : 500 maximum'),

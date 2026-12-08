@@ -1,0 +1,336 @@
+/* Commande d'un adhérent sur la saison épicerie ouverte, de la route à la base :
+   seules les livraisons à venir se commandent, le prix est copié sur chaque
+   ligne, un prix ou une saison qui a bougé renvoie au formulaire, une seule
+   commande vivante par saison, seule une commande en attente se retire. */
+
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import jwt from 'jsonwebtoken';
+import { prisma } from '../../src/config/database.js';
+import { errorHandler } from '../../src/middlewares/error.middleware.js';
+import extraContractsRoutes from '../../src/routes/extra-contracts.routes.js';
+
+const MARQUE = `commande-adherent-${randomUUID()}`;
+const JOUR = 24 * 60 * 60 * 1000;
+
+let serveur;
+let base;
+let point;
+let ferme;
+let rang = 0;
+const s = {};
+
+const adherent = async (champs = {}) => {
+  rang += 1;
+  const user = await prisma.user.create({
+    data: {
+      email: `${MARQUE}-${rang}@example.invalid`,
+      password: 'inutilise',
+      firstName: 'Commande',
+      lastName: `Adherent${rang}`,
+      role: 'MEMBER',
+      emailVerified: true,
+      ...champs,
+    },
+  });
+  const jeton = jwt.sign({ id: user.id, tokenVersion: user.tokenVersion }, process.env.JWT_SECRET);
+  return { ...user, cookie: `authToken=${jeton}` };
+};
+
+async function appel(methode, chemin, { cookie, body } = {}) {
+  const res = await fetch(`${base}${chemin}`, {
+    method: methode,
+    headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { statut: res.status, corps: await res.json() };
+}
+
+// 2 confitures à 4,50 € le 1er mars, 1 miel à 9 € le 1er juin : 18 €.
+const commandeValide = (champs = {}) => ({
+  seasonId: s.saison.id,
+  chequeCount: 2,
+  notes: '',
+  expectedTotalCents: 1800,
+  lines: [
+    { productId: s.confiture.id, dateId: s.mars.id, quantity: 2 },
+    { productId: s.miel.id, dateId: s.juin.id, quantity: 1 },
+  ],
+  ...champs,
+});
+
+const commander = (user, body = commandeValide()) => appel('POST', '/extra-contracts/GROCERY/orders', { cookie: user.cookie, body });
+
+beforeAll(async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+
+  const app = express();
+  app.use(express.json());
+  app.use(cookieParser());
+  app.use('/api/extra-contracts', extraContractsRoutes);
+  app.use(errorHandler);
+  serveur = await new Promise((resolve) => {
+    const srv = app.listen(0, '127.0.0.1', () => resolve(srv));
+  });
+  base = `http://127.0.0.1:${serveur.address().port}/api`;
+
+  const ouvertes = await prisma.extraContractSeason.count({ where: { kind: 'GROCERY', status: 'OPEN' } });
+  if (ouvertes) throw new Error('amap_test porte déjà une saison épicerie ouverte : videz-la avant ce test');
+
+  point = await prisma.pickupLocation.create({
+    data: { name: `Point ${MARQUE}`, address: '1 rue du Test', city: 'Paris', postalCode: '75001' },
+  });
+  ferme = await prisma.producer.create({ data: { name: `Ferme ${MARQUE}`, email: `${MARQUE}-ferme@example.invalid` } });
+
+  const maintenant = Date.now();
+  s.saison = await prisma.extraContractSeason.create({
+    data: {
+      kind: 'GROCERY',
+      label: `Épicerie ${MARQUE}`,
+      producerId: ferme.id,
+      maxChequeCount: 3,
+      chequePayee: 'Ferme du test',
+      status: 'OPEN',
+    },
+  });
+  const date = (decalage) => prisma.extraContractDate.create({ data: { seasonId: s.saison.id, date: new Date(maintenant + decalage * JOUR) } });
+  s.passee = await date(-2);
+  s.juin = await date(180);
+  s.mars = await date(90);
+  const produit = (label, family, prix, position) => prisma.extraContractProduct.create({
+    data: { seasonId: s.saison.id, label, family, unitPriceCents: prix, position },
+  });
+  s.miel = await produit('Miel de test', 'Miels', 900, 1);
+  s.confiture = await produit('Confiture de test', 'Confitures', 450, 0);
+
+  s.autre = await prisma.extraContractSeason.create({
+    data: { kind: 'GROCERY', label: `Brouillon ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test' },
+  });
+  s.autreDate = await prisma.extraContractDate.create({ data: { seasonId: s.autre.id, date: new Date(maintenant + 60 * JOUR) } });
+  s.autreProduit = await prisma.extraContractProduct.create({
+    data: { seasonId: s.autre.id, label: 'Produit du brouillon', unitPriceCents: 100 },
+  });
+});
+
+afterAll(async () => {
+  if (serveur) await new Promise((resolve) => serveur.close(resolve));
+
+  const users = { email: { startsWith: MARQUE } };
+  await prisma.extraContractOrderLine.deleteMany({ where: { order: { user: users } } });
+  await prisma.extraContractOrder.deleteMany({ where: { user: users } });
+  if (ferme) {
+    await prisma.extraContractSeason.deleteMany({ where: { producerId: ferme.id } });
+    await prisma.producer.delete({ where: { id: ferme.id } });
+  }
+  await prisma.subscription.deleteMany({ where: { user: users } });
+  await prisma.user.deleteMany({ where: users });
+  if (point) await prisma.pickupLocation.delete({ where: { id: point.id } });
+  await prisma.$disconnect();
+});
+
+describe('Saison ouverte vue par l\'adhérent', () => {
+  it('refuse un visiteur sans session', async () => {
+    expect((await appel('GET', '/extra-contracts/GROCERY/season')).statut).toBe(401);
+    expect((await appel('POST', '/extra-contracts/GROCERY/orders', { body: {} })).statut).toBe(401);
+    expect((await appel('GET', '/extra-contracts/me/orders')).statut).toBe(401);
+  });
+
+  it('montre les seules livraisons à venir, les produits dans l\'ordre de l\'équipe, et rien pour une sorte sans saison', async () => {
+    const lea = await adherent();
+    const { statut, corps } = await appel('GET', '/extra-contracts/GROCERY/season', { cookie: lea.cookie });
+
+    expect(statut).toBe(200);
+    expect(corps.data.season).toMatchObject({ id: s.saison.id, maxChequeCount: 3, producer: { name: ferme.name } });
+    expect(corps.data.season.dates.map((d) => d.id)).toEqual([s.mars.id, s.juin.id]);
+    expect(corps.data.season.products.map((p) => p.id)).toEqual([s.confiture.id, s.miel.id]);
+
+    const oeufs = await appel('GET', '/extra-contracts/EGGS/season', { cookie: lea.cookie });
+    expect(oeufs).toMatchObject({ statut: 200, corps: { data: { season: null } } });
+    expect((await appel('GET', '/extra-contracts/VIN/season', { cookie: lea.cookie })).statut).toBe(400);
+  });
+});
+
+describe('Envoi d\'une commande', () => {
+  it('refuse une adresse non confirmée, puis un tarif solidaire sans nommer le partenaire', async () => {
+    const nina = await adherent({ emailVerified: false });
+    const nonConfirmee = await commander(nina);
+    expect(nonConfirmee).toMatchObject({ statut: 403, corps: { error: { message: 'Confirmez votre adresse email avant de commander.' } } });
+
+    const maya = await adherent();
+    const grille = await prisma.pricingGrid.findFirst();
+    await prisma.subscription.create({
+      data: {
+        subscriptionNumber: `${MARQUE}-maya`,
+        userId: maya.id,
+        type: 'ANNUAL',
+        basketSize: 'SMALL',
+        pricingType: 'SOLIDARITY',
+        status: 'ACTIVE',
+        startDate: new Date(Date.now() - 30 * JOUR),
+        endDate: new Date(Date.now() + 300 * JOUR),
+        price: 0,
+        deliveredWeeks: 49,
+        pricingGridId: grille.id,
+        pickupLocationId: point.id,
+      },
+    });
+    const solidaire = await commander(maya);
+    expect(solidaire.statut).toBe(403);
+    expect(solidaire.corps.error.code).toBe('CONTACT_REQUIRED');
+    expect(solidaire.corps.error.message).not.toMatch(/secours|solidaire/i);
+
+    expect(await prisma.extraContractOrder.count({ where: { userId: { in: [nina.id, maya.id] } } })).toBe(0);
+  });
+
+  it('enregistre la commande en attente, prix copiés sur chaque ligne, lignes rangées par date', async () => {
+    const tom = await adherent();
+    const { statut, corps } = await commander(tom);
+
+    expect(statut).toBe(201);
+    expect(corps.data).toMatchObject({ status: 'PENDING', number: null, chequeCount: 2, notes: null, totalCents: 1800 });
+    expect(corps.data.lines).toEqual([
+      expect.objectContaining({ productId: s.confiture.id, dateId: s.mars.id, label: 'Confiture de test', family: 'Confitures', quantity: 2, unitPriceCents: 450 }),
+      expect.objectContaining({ productId: s.miel.id, dateId: s.juin.id, quantity: 1, unitPriceCents: 900 }),
+    ]);
+    expect(corps.data).not.toHaveProperty('adminNotes');
+    expect(corps.data).not.toHaveProperty('processedBy');
+
+    const enBase = await prisma.extraContractOrderLine.findMany({ where: { orderId: corps.data.id } });
+    expect(enBase.map((l) => l.unitPriceCents).sort()).toEqual([450, 900]);
+  });
+
+  it('refuse une seconde commande vivante, et accepte de nouveau après un retrait', async () => {
+    const zoe = await adherent();
+    const premiere = await commander(zoe);
+    expect(premiere.statut).toBe(201);
+
+    const seconde = await commander(zoe);
+    expect(seconde.statut).toBe(409);
+    expect(seconde.corps.error.message).toContain('retirez-la');
+
+    const retrait = await appel('POST', `/extra-contracts/me/orders/${premiere.corps.data.id}/withdraw`, { cookie: zoe.cookie });
+    expect(retrait).toMatchObject({ statut: 200, corps: { message: 'Commande retirée.' } });
+    expect((await commander(zoe)).statut).toBe(201);
+
+    await prisma.extraContractOrder.updateMany({ where: { userId: zoe.id, status: 'PENDING' }, data: { status: 'ACCEPTED' } });
+    const apresAcceptation = await commander(zoe);
+    expect(apresAcceptation.statut).toBe(409);
+    expect(apresAcceptation.corps.error.message).toBe('Votre commande pour cette saison est déjà acceptée');
+  });
+
+  it('renvoie au formulaire une livraison passée, un produit d\'une autre saison ou une saison qui n\'est plus ouverte', async () => {
+    const eli = await adherent();
+    const cas = [
+      commandeValide({ lines: [{ productId: s.confiture.id, dateId: s.passee.id, quantity: 1 }], expectedTotalCents: 450 }),
+      commandeValide({ lines: [{ productId: s.autreProduit.id, dateId: s.mars.id, quantity: 1 }], expectedTotalCents: 100 }),
+      commandeValide({ lines: [{ productId: s.confiture.id, dateId: s.autreDate.id, quantity: 1 }], expectedTotalCents: 450 }),
+      commandeValide({ seasonId: s.autre.id }),
+      commandeValide({ seasonId: randomUUID() }),
+    ];
+    for (const body of cas) {
+      const { statut, corps } = await commander(eli, body);
+      expect(statut).toBe(409);
+      expect(corps.error.code).toBe('SEASON_CHANGED');
+    }
+    const passee = await commander(eli, cas[0]);
+    expect(passee.corps.error.message).toMatch(/^La livraison du .+ ne se commande plus/);
+    expect(await prisma.extraContractOrder.count({ where: { userId: eli.id } })).toBe(0);
+  });
+
+  it('refuse les champs invalides : chèques au-delà du plafond, quantité nulle, ligne en double, aucune ligne', async () => {
+    const ana = await adherent();
+    const cas = [
+      [commandeValide({ chequeCount: 4 }), 'Règlement en 3 chèques au plus'],
+      [commandeValide({ lines: [{ productId: s.miel.id, dateId: s.juin.id, quantity: 0 }], expectedTotalCents: 0 }), null],
+      [commandeValide({
+        lines: [
+          { productId: s.miel.id, dateId: s.juin.id, quantity: 1 },
+          { productId: s.miel.id, dateId: s.juin.id, quantity: 2 },
+        ],
+        expectedTotalCents: 2700,
+      }), 'Un produit apparaît deux fois pour la même livraison'],
+      [commandeValide({ lines: [] }), 'Choisissez au moins un produit'],
+      [commandeValide({ lines: undefined }), 'Choisissez au moins un produit'],
+    ];
+    for (const [body, message] of cas) {
+      const { statut, corps } = await commander(ana, body);
+      expect(statut).toBe(400);
+      if (message) expect(corps.error.message).toBe(message);
+    }
+    expect(await prisma.extraContractOrder.count({ where: { userId: ana.id } })).toBe(0);
+  });
+
+  it('renvoie au formulaire si le prix a changé depuis son ouverture, sans toucher une commande déjà envoyée', async () => {
+    const ugo = await adherent();
+    const avant = await commander(ugo);
+    expect(avant.statut).toBe(201);
+
+    const ivy = await adherent();
+    await prisma.extraContractProduct.update({ where: { id: s.miel.id }, data: { unitPriceCents: 950 } });
+    try {
+      const perime = await commander(ivy);
+      expect(perime.statut).toBe(409);
+      expect(perime.corps.error).toMatchObject({ code: 'SEASON_CHANGED', message: 'Les prix ont changé depuis l\'ouverture du formulaire : vérifiez votre commande' });
+
+      const relu = await commander(ivy, commandeValide({ expectedTotalCents: 1850 }));
+      expect(relu.statut).toBe(201);
+      expect(relu.corps.data.totalCents).toBe(1850);
+
+      const ancienne = await prisma.extraContractOrder.findUnique({ where: { id: avant.corps.data.id }, include: { lines: true } });
+      expect(ancienne.totalCents).toBe(1800);
+      expect(ancienne.lines.find((l) => l.productId === s.miel.id).unitPriceCents).toBe(900);
+    } finally {
+      await prisma.extraContractProduct.update({ where: { id: s.miel.id }, data: { unitPriceCents: 900 } });
+    }
+  });
+
+  it('ne laisse passer qu\'un envoi sur six simultanés', async () => {
+    const max = await adherent();
+    const statuts = (await Promise.all(Array.from({ length: 6 }, () => commander(max)))).map((r) => r.statut).sort();
+    expect(statuts).toEqual([201, 409, 409, 409, 409, 409]);
+    expect(await prisma.extraContractOrder.count({ where: { userId: max.id } })).toBe(1);
+  });
+});
+
+describe('Mes commandes et leur retrait', () => {
+  it('liste ses seules commandes, la plus récente d\'abord', async () => {
+    const ines = await adherent();
+    const intrus = await adherent();
+    const premiere = await commander(ines);
+    await appel('POST', `/extra-contracts/me/orders/${premiere.corps.data.id}/withdraw`, { cookie: ines.cookie });
+    const seconde = await commander(ines);
+    await commander(intrus);
+
+    const { statut, corps } = await appel('GET', '/extra-contracts/me/orders', { cookie: ines.cookie });
+    expect(statut).toBe(200);
+    expect(corps.data.map((c) => [c.id, c.status])).toEqual([
+      [seconde.corps.data.id, 'PENDING'],
+      [premiere.corps.data.id, 'WITHDRAWN'],
+    ]);
+    expect(corps.data[0].season).toMatchObject({ id: s.saison.id, kind: 'GROCERY' });
+  });
+
+  it('retire une seule fois, refuse une commande acceptée ou refusée, ignore celle d\'un autre', async () => {
+    const jade = await adherent();
+    const autre = await adherent();
+    const { corps } = await commander(jade);
+    const retirer = (user, id = corps.data.id) => appel('POST', `/extra-contracts/me/orders/${id}/withdraw`, { cookie: user.cookie });
+
+    expect((await retirer(autre)).statut).toBe(404);
+    expect((await retirer(jade, 'inexistante')).statut).toBe(404);
+
+    expect((await retirer(jade)).statut).toBe(200);
+    expect(await retirer(jade)).toMatchObject({ statut: 200, corps: { message: 'Commande déjà retirée.' } });
+
+    await prisma.extraContractOrder.update({ where: { id: corps.data.id }, data: { status: 'ACCEPTED' } });
+    const acceptee = await retirer(jade);
+    expect(acceptee.statut).toBe(409);
+    expect(acceptee.corps.error.message).toMatch(/^Votre commande est acceptée : c'est votre contrat/);
+
+    await prisma.extraContractOrder.update({ where: { id: corps.data.id }, data: { status: 'REJECTED' } });
+    expect((await retirer(jade)).statut).toBe(409);
+    expect((await prisma.extraContractOrder.findUnique({ where: { id: corps.data.id } })).status).toBe('REJECTED');
+  });
+});

@@ -1,11 +1,19 @@
 import { prisma } from '../config/database.js';
 import { asyncHandler } from '../middlewares/error.middleware.js';
-import { HttpBadRequestError, HttpForbiddenError, HttpNotFoundError, httpStatusCodes } from '../utils/httpErrors.js';
+import {
+  HttpBadRequestError,
+  HttpConflictError,
+  HttpForbiddenError,
+  HttpNotFoundError,
+  httpStatusCodes
+} from '../utils/httpErrors.js';
 import {
   ExtraContractKindSchema,
   ExtraContractFiltersSchema,
   ExtraContractStatusSchema,
+  ExtraContractOrderSchema,
 } from '../utils/validation.schemas.js';
+import { parisLongDate } from '../utils/parisDate.js';
 import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 import { CONTACT_EMAIL } from '../config/association.js';
 import { needsContact, usersNeedingContact } from '../services/extraContract.service.js';
@@ -39,20 +47,22 @@ export const getMyExtraContracts = asyncHandler(async (req, res) => {
   res.json({ success: true, data });
 });
 
-export const expressInterest = asyncHandler(async (req, res) => {
-  const kind = sorteDemandee(req);
-  const userId = req.user.id;
-
-  if (!req.user.emailVerified) {
-    throw new HttpForbiddenError('Confirmez votre adresse email avant de vous déclarer intéressé·e.');
-  }
+async function verifierEngagement(req, refusEmail) {
+  if (!req.user.emailVerified) throw new HttpForbiddenError(refusEmail);
   // Ton neutre : la réponse ne nomme jamais le partenaire.
-  if (await needsContact(userId, new Date())) {
+  if (await needsContact(req.user.id, new Date())) {
     throw new HttpForbiddenError(
       `Pour ce contrat, l'équipe fait le point avec vous : écrivez-nous à ${CONTACT_EMAIL}.`,
       'CONTACT_REQUIRED'
     );
   }
+}
+
+export const expressInterest = asyncHandler(async (req, res) => {
+  const kind = sorteDemandee(req);
+  const userId = req.user.id;
+
+  await verifierEngagement(req, 'Confirmez votre adresse email avant de vous déclarer intéressé·e.');
 
   try {
     const demande = await prisma.extraContractRequest.create({ data: { userId, kind }, select: MA_DEMANDE });
@@ -78,6 +88,177 @@ export const withdrawInterest = asyncHandler(async (req, res) => {
   await prisma.extraContractRequest.deleteMany({ where: { userId: req.user.id, kind } });
 
   res.json({ success: true, message: 'Intérêt retiré.' });
+});
+
+// COMMANDES DE L'ADHÉRENT
+
+// Le formulaire se recharge sur ce code : saison fermée, prix, date ou produit changés depuis son ouverture.
+const SAISON_CHANGEE = 'SEASON_CHANGED';
+const COMMANDES_VIVANTES = ['PENDING', 'ACCEPTED'];
+const INT_MAX = 2147483647;
+
+const MA_COMMANDE = {
+  id: true,
+  number: true,
+  status: true,
+  chequeCount: true,
+  notes: true,
+  totalCents: true,
+  createdAt: true,
+  processedAt: true,
+  season: { select: { id: true, kind: true, label: true, chequePayee: true } },
+  lines: {
+    select: {
+      productId: true,
+      dateId: true,
+      quantity: true,
+      unitPriceCents: true,
+      product: { select: { family: true, label: true } },
+      date: { select: { date: true } },
+    },
+    orderBy: [{ date: { date: 'asc' } }, { product: { position: 'asc' } }],
+  },
+};
+
+const aplatir = ({ lines, ...commande }) => ({
+  ...commande,
+  lines: lines.map(({ product, date, ...ligne }) => ({ ...ligne, date: date.date, family: product.family, label: product.label })),
+});
+
+// La saison ouverte : seulement les livraisons à venir, commandables jusqu'à la veille.
+export const getOpenSeason = asyncHandler(async (req, res) => {
+  const kind = sorteDemandee(req);
+
+  const saison = await prisma.extraContractSeason.findFirst({
+    where: { kind, status: 'OPEN' },
+    select: {
+      id: true,
+      kind: true,
+      label: true,
+      maxChequeCount: true,
+      chequePayee: true,
+      producer: { select: { name: true } },
+      dates: { where: { date: { gt: new Date() } }, orderBy: { date: 'asc' }, select: { id: true, date: true } },
+      products: {
+        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+        select: { id: true, family: true, label: true, description: true, unitPriceCents: true },
+      },
+    },
+  });
+
+  res.json({ success: true, data: { season: saison } });
+});
+
+export const createExtraContractOrder = asyncHandler(async (req, res) => {
+  const kind = sorteDemandee(req);
+  await verifierEngagement(req, 'Confirmez votre adresse email avant de commander.');
+
+  const parsed = ExtraContractOrderSchema.safeParse(req.body ?? {});
+  if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
+  const { seasonId, chequeCount, notes, expectedTotalCents, lines } = parsed.data;
+
+  if (new Set(lines.map((ligne) => `${ligne.productId}|${ligne.dateId}`)).size !== lines.length) {
+    throw new HttpBadRequestError('Un produit apparaît deux fois pour la même livraison');
+  }
+
+  const userId = req.user.id;
+  const now = new Date();
+
+  // Verrou par adhérent : deux envois simultanés ne font pas deux commandes vivantes.
+  const commande = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`extra-contract-order-${userId}`}))`;
+
+    const saison = await tx.extraContractSeason.findFirst({
+      where: { kind, status: 'OPEN' },
+      include: { dates: true, products: true },
+    });
+    if (!saison || saison.id !== seasonId) {
+      throw new HttpConflictError('Cette saison n\'est plus ouverte aux commandes : rechargez la page', SAISON_CHANGEE);
+    }
+    if (chequeCount > saison.maxChequeCount) {
+      throw new HttpBadRequestError(`Règlement en ${saison.maxChequeCount} chèque${saison.maxChequeCount > 1 ? 's' : ''} au plus`);
+    }
+
+    const vivante = await tx.extraContractOrder.findFirst({
+      where: { userId, seasonId, status: { in: COMMANDES_VIVANTES } },
+      select: { status: true },
+    });
+    if (vivante) {
+      throw new HttpConflictError(vivante.status === 'PENDING'
+        ? 'Vous avez déjà une commande en attente pour cette saison : retirez-la pour en envoyer une autre'
+        : 'Votre commande pour cette saison est déjà acceptée');
+    }
+
+    const produits = new Map(saison.products.map((produit) => [produit.id, produit]));
+    const dates = new Map(saison.dates.map((date) => [date.id, date]));
+    const lignes = lines.map(({ productId, dateId, quantity }) => {
+      const produit = produits.get(productId);
+      const date = dates.get(dateId);
+      if (!produit || !date) {
+        throw new HttpConflictError('Un produit ou une livraison de votre commande n\'est plus proposé : rechargez la page', SAISON_CHANGEE);
+      }
+      if (date.date <= now) {
+        throw new HttpConflictError(`La livraison du ${parisLongDate(date.date)} ne se commande plus : rechargez la page`, SAISON_CHANGEE);
+      }
+      return { productId, dateId, quantity, unitPriceCents: produit.unitPriceCents };
+    });
+
+    const totalCents = lignes.reduce((total, ligne) => total + ligne.quantity * ligne.unitPriceCents, 0);
+    if (totalCents > INT_MAX) throw new HttpBadRequestError('Commande trop importante');
+    // Le prix figé est celui que le formulaire a montré : s'il a bougé entre-temps, l'adhérent revoit sa commande.
+    if (totalCents !== expectedTotalCents) {
+      throw new HttpConflictError('Les prix ont changé depuis l\'ouverture du formulaire : vérifiez votre commande', SAISON_CHANGEE);
+    }
+
+    return tx.extraContractOrder.create({
+      data: { userId, seasonId, chequeCount, notes, totalCents, lines: { create: lignes } },
+      select: MA_COMMANDE,
+    });
+  }).catch((erreur) => {
+    // Date ou produit retiré par l'équipe pendant l'envoi.
+    if (erreur?.code === 'P2003') {
+      throw new HttpConflictError('Un produit ou une livraison de votre commande n\'est plus proposé : rechargez la page', SAISON_CHANGEE);
+    }
+    throw erreur;
+  });
+
+  res.status(httpStatusCodes.CREATED).json({
+    success: true,
+    message: 'Commande envoyée : elle devient votre contrat quand l\'équipe l\'accepte.',
+    data: aplatir(commande),
+  });
+});
+
+export const getMyExtraContractOrders = asyncHandler(async (req, res) => {
+  const commandes = await prisma.extraContractOrder.findMany({
+    where: { userId: req.user.id },
+    orderBy: { createdAt: 'desc' },
+    select: MA_COMMANDE,
+  });
+
+  res.json({ success: true, data: commandes.map(aplatir) });
+});
+
+// Seule une commande en attente se retire : acceptée, elle est devenue le contrat.
+export const withdrawExtraContractOrder = asyncHandler(async (req, res) => {
+  const where = { id: req.params.id, userId: req.user.id };
+
+  const { count } = await prisma.extraContractOrder.updateMany({
+    where: { ...where, status: 'PENDING' },
+    data: { status: 'WITHDRAWN' },
+  });
+
+  if (!count) {
+    const commande = await prisma.extraContractOrder.findFirst({ where, select: { status: true } });
+    if (!commande) throw new HttpNotFoundError('Commande introuvable');
+    if (commande.status === 'ACCEPTED') {
+      throw new HttpConflictError(`Votre commande est acceptée : c'est votre contrat. Pour la modifier, écrivez-nous à ${CONTACT_EMAIL}.`);
+    }
+    if (commande.status === 'REJECTED') throw new HttpConflictError('Cette commande a été refusée : rien à retirer');
+    return res.json({ success: true, message: 'Commande déjà retirée.' });
+  }
+
+  res.json({ success: true, message: 'Commande retirée.' });
 });
 
 // Les intérêts d'un compte supprimé attendent la purge : l'équipe ne les voit plus.
