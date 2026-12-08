@@ -489,10 +489,16 @@ const exportMe = asyncHandler(async (req, res) => {
             createdAt: true,
             subscriptionRequests: {
                 select: {
+                    // Copiées du profil à l'envoi : elles peuvent différer du profil actuel.
+                    firstName: true,
+                    lastName: true,
+                    email: true,
+                    phone: true,
                     type: true,
                     basketSize: true,
                     pricingType: true,
                     paymentType: true,
+                    message: true,
                     status: true,
                     createdAt: true,
                 }

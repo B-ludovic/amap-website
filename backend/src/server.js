@@ -264,7 +264,8 @@ app.post('/api/newsletters/:id/schedule', newsletterSendLimiter);
 app.use('/api/newsletters/unsubscribe', unsubscribeLimiter);
 app.use('/api/newsletters/resubscribe', unsubscribeLimiter);
 app.use('/api/newsletters', newslettersRoutes);
-app.use('/api/producer-inquiries', publicLimiter);
+// Sur le POST seul : les routes admin de ce chemin passent par adminLimiter.
+app.post('/api/producer-inquiries', publicLimiter);
 app.use('/api/producer-inquiries', producerInquiriesRoutes);
 app.use('/api/weekly-baskets', weeklyBasketsRoutes);
 app.use('/api/subscriptions/:id/contract', pdfLimiter);
