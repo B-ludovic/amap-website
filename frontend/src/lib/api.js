@@ -978,6 +978,28 @@ const api = {
     }
   },
 
+  extraContracts: {
+    getMine: async () => {
+      return fetchAPI('/extra-contracts/me', {
+        requiresAuth: true,
+      });
+    },
+
+    expressInterest: async (kind) => {
+      return fetchAPI(`/extra-contracts/${kind}/interest`, {
+        method: 'POST',
+        requiresAuth: true,
+      });
+    },
+
+    withdrawInterest: async (kind) => {
+      return fetchAPI(`/extra-contracts/${kind}/interest`, {
+        method: 'DELETE',
+        requiresAuth: true,
+      });
+    },
+  },
+
   producerInquiries: {
     submit: async (data) => {
       return fetchAPI('/producer-inquiries', {
