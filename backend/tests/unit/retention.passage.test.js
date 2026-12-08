@@ -31,6 +31,7 @@ vi.mock('../../src/config/database.js', () => {
       payment: { deleteMany: efface('rien') },
       subscription: { deleteMany: efface('rien') },
       subscriptionRequest: { deleteMany: efface('orphanRequests'), count: async () => 0 },
+      extraContractRequest: { deleteMany: efface('rien') },
       newsletter: { updateMany: efface('rien') },
       recipe: { updateMany: efface('rien') },
       user: { deleteMany: efface('users') },

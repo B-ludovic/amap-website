@@ -36,8 +36,14 @@ describe('Limiteurs dédiés des routes publiques', () => {
     ['get', '/api/recipes/52772', 'recipesRoutes', 'recipeLimiter'],
     ['get', '/api/auth/confirm/jeton', 'authRoutes', 'publicLimiter'],
     ['post', '/api/producer-access-requests', 'producerAccessRequestsRoutes', 'producerAccessLimiter'],
+    ['post', '/api/extra-contracts/EGGS/interest', 'extraContractsRoutes', 'publicLimiter'],
+    ['delete', '/api/extra-contracts/GROCERY/interest', 'extraContractsRoutes', 'publicLimiter'],
   ])('%s %s passe par %s puis %s', (verbe, url, routeur, limiteur) => {
     expect(limiteursAvant(verbe, url, routeur)).toContain(limiteur);
+  });
+
+  it('la lecture des contrats œufs et épicerie n\'entame pas le compteur des formulaires', () => {
+    expect(limiteursAvant('get', '/api/extra-contracts/me', 'extraContractsRoutes')).not.toContain('publicLimiter');
   });
 });
 

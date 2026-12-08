@@ -10,6 +10,7 @@ import api, { auth as authApi } from '../../lib/api';
 import { dayMonthYearLong } from '../../lib/format';
 import { CONTACT_EMAIL } from '../../constants/association';
 import PermanencesCard from '../../components/account/PermanencesCard';
+import ExtraContractsCard from '../../components/account/ExtraContractsCard';
 import '../../styles/public/compte.css';
 
 /* Formatage maison plutôt qu'Intl : le rendu doit être identique côté serveur
@@ -133,6 +134,8 @@ export default function ComptePage() {
   const [upcoming, setUpcoming] = useState(null);
   const [basket, setBasket] = useState(null);
   const [nextShift, setNextShift] = useState(null);
+  // null : la liste n'a pas pu être lue.
+  const [extraContracts, setExtraContracts] = useState(null);
   const [dataLoading, setDataLoading] = useState(true);
   // Instant relevé au chargement : le rendu ne lit pas l'horloge, il doit rester pur.
   const [loadedAt, setLoadedAt] = useState(null);
@@ -157,11 +160,12 @@ export default function ComptePage() {
     let cancelled = false;
 
     async function loadDashboard() {
-      // Trois sources indépendantes : l'échec de l'une ne doit pas vider les autres
-      const [subRes, basketRes, shiftsRes] = await Promise.allSettled([
+      // Quatre sources indépendantes : l'échec de l'une ne doit pas vider les autres
+      const [subRes, basketRes, shiftsRes, extraRes] = await Promise.allSettled([
         api.subscriptions.getMySubscription(),
         api.weeklyBaskets.getCurrent(),
         api.shifts.getMyShifts(),
+        api.extraContracts.getMine(),
       ]);
 
       if (cancelled) return;
@@ -176,6 +180,7 @@ export default function ComptePage() {
       if (shiftsRes.status === 'fulfilled') {
         setNextShift(nextConfirmedShift(shiftsRes.value?.data));
       }
+      if (extraRes.status === 'fulfilled') setExtraContracts(extraRes.value?.data ?? null);
 
       setDataLoading(false);
     }
@@ -268,6 +273,15 @@ export default function ComptePage() {
       setNextShift(nextConfirmedShift(response?.data));
     } catch {
       // La ligne garde sa dernière valeur ; la carte des permanences reste juste.
+    }
+  }, []);
+
+  const reloadExtraContracts = useCallback(async () => {
+    try {
+      const response = await api.extraContracts.getMine();
+      setExtraContracts(response?.data ?? null);
+    } catch {
+      // La carte garde la dernière liste lue ; le message du geste reste affiché.
     }
   }, []);
 
@@ -674,6 +688,10 @@ export default function ComptePage() {
                 </Link>
               </div>
             </article>
+          )}
+
+          {!dataLoading && (
+            <ExtraContractsCard contracts={extraContracts} onChange={reloadExtraContracts} />
           )}
         </div>
 

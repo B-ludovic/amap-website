@@ -109,6 +109,17 @@ const FAMILIES = [
         ]
       },
       {
+        title: 'Œufs et épicerie',
+        path: '/admin/contrats-oeufs-epicerie',
+        purpose: 'Les adhérents intéressés par le contrat œufs ou le contrat épicerie, en attendant leurs conditions.',
+        abilities: [
+          'Voir, pour chaque contrat, le nombre de personnes intéressées, leurs coordonnées et la date de leur intérêt.',
+          'Repérer au badge « Solidaire » l’adhérent dont le contrat légumes est au tarif solidaire.',
+          'Marquer une personne comme contactée, l’archiver ou la remettre en attente, et écrire une note interne.'
+        ],
+        hint: 'Tant que les conditions de ces deux contrats ne sont pas connues, le bouton de l’espace adhérent enregistre un simple intérêt, sans prix ni engagement : il aide à dimensionner les contrats avec les producteurs. L’adhérent peut le retirer à tout moment, la ligne disparaît alors de cet écran ; un compte supprimé en disparaît aussi. Une personne accompagnée par le Secours Catholique ne s’inscrit pas en ligne : son espace adhérent lui propose d’écrire à l’équipe, sans nommer le partenaire. Le site la reconnaît à un seul signe, un contrat légumes au tarif solidaire en cours ou à venir, et le badge « Solidaire » suit la même règle. Deux cas lui échappent : une personne dont la demande de contrat légumes n’est pas encore acceptée (en janvier par exemple, entre la fin de son contrat solidaire et l’acceptation de son renouvellement), et une personne accompagnée qui n’a pas de contrat légumes. Pour elles, l’espace adhérent montre à tous une phrase qui renvoie les personnes accompagnées vers l’équipe.'
+      },
+      {
         title: 'Trésorerie',
         path: '/admin/tresorerie',
         purpose: 'Tous les chèques de l’association, rangés du plus proche au plus lointain.',

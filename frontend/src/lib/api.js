@@ -978,6 +978,43 @@ const api = {
     }
   },
 
+  extraContracts: {
+    getMine: async () => {
+      return fetchAPI('/extra-contracts/me', {
+        requiresAuth: true,
+      });
+    },
+
+    expressInterest: async (kind) => {
+      return fetchAPI(`/extra-contracts/${kind}/interest`, {
+        method: 'POST',
+        requiresAuth: true,
+      });
+    },
+
+    withdrawInterest: async (kind) => {
+      return fetchAPI(`/extra-contracts/${kind}/interest`, {
+        method: 'DELETE',
+        requiresAuth: true,
+      });
+    },
+
+    getAll: async (params = {}) => {
+      const queryString = new URLSearchParams(params).toString();
+      return fetchAPI(`/extra-contracts${queryString ? `?${queryString}` : ''}`, {
+        requiresAuth: true,
+      });
+    },
+
+    updateStatus: async (id, { status, adminNotes }) => {
+      return fetchAPI(`/extra-contracts/${id}/status`, {
+        method: 'PUT',
+        body: { status, adminNotes },
+        requiresAuth: true,
+      });
+    },
+  },
+
   producerInquiries: {
     submit: async (data) => {
       return fetchAPI('/producer-inquiries', {

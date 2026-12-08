@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PAYMENT_TYPES } from './subscriptionPricing.js';
 import { normalizePhone } from './normalize.js';
+import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 
 /* Un champ numérique laissé vide dans un formulaire arrive en « » : sans ce
    filtre, la coercition le transformerait en 0 au lieu de le laisser vide. */
@@ -271,5 +272,19 @@ export const ApproveProducerAccessSchema = z.object({
 });
 
 export const RejectProducerAccessSchema = z.object({
+  adminNotes: texteFacultatif(2000, 'Notes'),
+});
+
+export const ExtraContractKindSchema = z.enum(Object.keys(EXTRA_CONTRACTS), { message: 'Contrat inconnu' });
+
+const ExtraContractStatus = z.enum(['PENDING', 'IN_PROGRESS', 'ARCHIVED'], { message: 'Statut invalide' });
+
+export const ExtraContractFiltersSchema = z.object({
+  kind: ExtraContractKindSchema.optional(),
+  status: ExtraContractStatus.optional(),
+});
+
+export const ExtraContractStatusSchema = z.object({
+  status: ExtraContractStatus,
   adminNotes: texteFacultatif(2000, 'Notes'),
 });

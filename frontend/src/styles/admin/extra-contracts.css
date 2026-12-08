@@ -1,0 +1,60 @@
+/* ÉCRAN « ŒUFS ET ÉPICERIE » : une liste par contrat */
+
+.admin-extra-panel + .admin-extra-panel {
+  margin-top: 24px;
+}
+
+.admin-extra-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.admin-extra-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.admin-extra-row {
+  --admin-cols: minmax(0, 1.2fr) minmax(0, 1.6fr) 110px 100px 64px;
+  --admin-col-gap: 16px;
+}
+
+.admin-extra-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.admin-extra-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  /* Le kit fixe les pilules à max-content, plus large qu’un téléphone. */
+  .admin-extra .admin-pills {
+    width: auto;
+    flex-wrap: wrap;
+  }
+
+  .admin-extra .admin-table-head {
+    display: none;
+  }
+
+  .admin-extra-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .admin-extra-row .admin-btn-link {
+    justify-self: start;
+  }
+}

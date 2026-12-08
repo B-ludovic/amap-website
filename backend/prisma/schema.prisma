@@ -42,6 +42,7 @@ model User {
 
   subscriptions       Subscription[]
   subscriptionRequests SubscriptionRequest[]
+  extraContractRequests ExtraContractRequest[]
   shiftVolunteers     ShiftVolunteer[]
   newsletters         Newsletter[]
   recipes             Recipe[]
@@ -140,6 +141,34 @@ enum RequestStatus {
   APPROVED      // Approuvé → abonnement créé
   REJECTED      // Refusé
   ARCHIVED      // Archivé
+}
+
+/* Contrats œufs et épicerie, tenus à part de Subscription, que tout le site lit
+   comme le contrat légumes. Sans conditions connues, une ligne vaut intérêt :
+   PENDING = reçu, IN_PROGRESS = l'équipe a pris contact. */
+model ExtraContractRequest {
+  id          String            @id @default(uuid())
+  userId      String
+  kind        ExtraContractKind
+  status      RequestStatus     @default(PENDING)
+  message     String?           @db.Text
+  adminNotes  String?           @db.Text
+  processedAt DateTime?
+  processedBy String?
+
+  // Restrict : la purge RGPD retire ces lignes elle-même, avant le compte.
+  user        User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([userId, kind])
+  @@index([kind, status])
+}
+
+enum ExtraContractKind {
+  EGGS
+  GROCERY
 }
 
 

@@ -14,6 +14,7 @@ const MENU_ITEMS = [
   { title: 'Utilisateurs', path: '/admin/utilisateurs' },
   { title: 'Demandes abonnements', path: '/admin/demandes-abonnements', badge: 'subscriptions' },
   { title: 'Abonnements', path: '/admin/abonnements' },
+  { title: 'Œufs et épicerie', path: '/admin/contrats-oeufs-epicerie' },
   { title: 'Trésorerie', path: '/admin/tresorerie' },
   { title: 'Tarifs', path: '/admin/tarifs' },
   { title: 'Candidatures de fermes', path: '/admin/demandes-producteurs', badge: 'producers' },
