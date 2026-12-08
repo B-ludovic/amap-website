@@ -32,8 +32,8 @@ class HttpUnauthorizedError extends HttpError {
 
 // 403 - user connecté mais pas les droits
 class HttpForbiddenError extends HttpError {
-  constructor(message = 'Accès interdit. Vous n\'avez pas les permissions nécessaires.') {
-    super(message, httpStatusCodes.FORBIDDEN);
+  constructor(message = 'Accès interdit. Vous n\'avez pas les permissions nécessaires.', code) {
+    super(message, httpStatusCodes.FORBIDDEN, code);
   }
 }
 
