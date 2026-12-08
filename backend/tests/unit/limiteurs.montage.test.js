@@ -36,6 +36,7 @@ describe('Limiteurs dédiés des routes publiques', () => {
     ['get', '/api/recipes/52772', 'recipesRoutes', 'recipeLimiter'],
     ['get', '/api/auth/confirm/jeton', 'authRoutes', 'publicLimiter'],
     ['post', '/api/producer-access-requests', 'producerAccessRequestsRoutes', 'producerAccessLimiter'],
+    ['post', '/api/producer-inquiries', 'producerInquiriesRoutes', 'publicLimiter'],
     ['post', '/api/extra-contracts/EGGS/interest', 'extraContractsRoutes', 'publicLimiter'],
     ['delete', '/api/extra-contracts/GROCERY/interest', 'extraContractsRoutes', 'publicLimiter'],
   ])('%s %s passe par %s puis %s', (verbe, url, routeur, limiteur) => {
@@ -44,6 +45,16 @@ describe('Limiteurs dédiés des routes publiques', () => {
 
   it('la lecture des contrats œufs et épicerie n\'entame pas le compteur des formulaires', () => {
     expect(limiteursAvant('get', '/api/extra-contracts/me', 'extraContractsRoutes')).not.toContain('publicLimiter');
+  });
+
+  // Ces routes sont celles de l'admin : sous le compteur des formulaires, une dizaine de gestes bloquait la liste.
+  it.each([
+    ['get', '/api/producer-inquiries'],
+    ['get', '/api/producer-inquiries/42'],
+    ['put', '/api/producer-inquiries/42/status'],
+    ['delete', '/api/producer-inquiries/42'],
+  ])('%s %s n\'entame pas le compteur des formulaires', (verbe, url) => {
+    expect(limiteursAvant(verbe, url, 'producerInquiriesRoutes')).not.toContain('publicLimiter');
   });
 });
 
