@@ -1015,6 +1015,71 @@ const api = {
     },
   },
 
+  // Saisons des contrats œufs et épicerie : dates, produits et prix, saisis par l'équipe.
+  extraContractSeasons: {
+    getAll: async () => fetchAPI('/extra-contract-seasons', { requiresAuth: true }),
+
+    getOne: async (id) => fetchAPI(`/extra-contract-seasons/${id}`, { requiresAuth: true }),
+
+    create: async (data) => fetchAPI('/extra-contract-seasons', {
+      method: 'POST',
+      body: data,
+      requiresAuth: true,
+    }),
+
+    update: async (id, data) => fetchAPI(`/extra-contract-seasons/${id}`, {
+      method: 'PUT',
+      body: data,
+      requiresAuth: true,
+    }),
+
+    setStatus: async (id, status) => fetchAPI(`/extra-contract-seasons/${id}/status`, {
+      method: 'PUT',
+      body: { status },
+      requiresAuth: true,
+    }),
+
+    addDate: async (id, date) => fetchAPI(`/extra-contract-seasons/${id}/dates`, {
+      method: 'POST',
+      body: { date },
+      requiresAuth: true,
+    }),
+
+    updateDate: async (id, dateId, date) => fetchAPI(`/extra-contract-seasons/${id}/dates/${dateId}`, {
+      method: 'PUT',
+      body: { date },
+      requiresAuth: true,
+    }),
+
+    deleteDate: async (id, dateId) => fetchAPI(`/extra-contract-seasons/${id}/dates/${dateId}`, {
+      method: 'DELETE',
+      requiresAuth: true,
+    }),
+
+    addProduct: async (id, data) => fetchAPI(`/extra-contract-seasons/${id}/products`, {
+      method: 'POST',
+      body: data,
+      requiresAuth: true,
+    }),
+
+    updateProduct: async (id, productId, data) => fetchAPI(`/extra-contract-seasons/${id}/products/${productId}`, {
+      method: 'PUT',
+      body: data,
+      requiresAuth: true,
+    }),
+
+    deleteProduct: async (id, productId) => fetchAPI(`/extra-contract-seasons/${id}/products/${productId}`, {
+      method: 'DELETE',
+      requiresAuth: true,
+    }),
+
+    reorderProducts: async (id, productIds) => fetchAPI(`/extra-contract-seasons/${id}/products/order`, {
+      method: 'PUT',
+      body: { productIds },
+      requiresAuth: true,
+    }),
+  },
+
   producerInquiries: {
     submit: async (data) => {
       return fetchAPI('/producer-inquiries', {

@@ -1,10 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
 import { useModal } from '../../../contexts/ModalContext';
 import AdminModal from '../../../components/admin/AdminModal';
+import ExtraSeasonModal from '../../../components/admin/ExtraSeasonModal';
 import { dayMonthYear, phone, plural } from '../../../lib/format';
+import { KIND_LABELS, SEASON_STATUS, count } from '../../../lib/extraContractSeasons';
 import '../../../styles/admin/extra-contracts.css';
 
 const STATUS = {
@@ -21,6 +25,77 @@ const FILTERS = [
 ];
 
 const personnes = (n) => `${n} ${plural(n, 'personne intéressée', 'personnes intéressées')}`;
+
+function SeasonsPanel() {
+  const router = useRouter();
+  const [seasons, setSeasons] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    api.extraContractSeasons.getAll()
+      .then((response) => {
+        if (current) setSeasons(response.data.seasons);
+      })
+      .catch((error) => {
+        if (current) setLoadError(error.message);
+      });
+    return () => { current = false; };
+  }, []);
+
+  const closeModal = (created, _message, season) => {
+    setCreating(false);
+    if (created) router.push(`/admin/contrats-oeufs-epicerie/saisons/${season.id}`);
+  };
+
+  return (
+    <section className="admin-panel admin-extra-seasons">
+      <div className="admin-panel-head">
+        <h2 className="admin-panel-title">Saisons</h2>
+        <button type="button" className="admin-btn-link" onClick={() => setCreating(true)}>
+          Nouvelle saison
+        </button>
+      </div>
+
+      {loadError ? (
+        <div className="form-alert">
+          <span className="form-alert-dot" />
+          <span className="form-alert-text">{loadError}</span>
+        </div>
+      ) : !seasons ? (
+        <p className="admin-empty">Chargement…</p>
+      ) : seasons.length === 0 ? (
+        <p className="admin-empty">Aucune saison pour l&apos;instant.</p>
+      ) : (
+        <ul className="admin-season-list">
+          {seasons.map((season) => {
+            const status = SEASON_STATUS[season.status] ?? { label: season.status, tone: '' };
+
+            return (
+              <li key={season.id} className="admin-table-row admin-season-row">
+                <div className="admin-season-name">
+                  <span className="admin-cell-strong">{season.label}</span>
+                  <span className="admin-cell-muted">{KIND_LABELS[season.kind] ?? season.kind} · {season.producer.name}</span>
+                </div>
+                <span><span className={`admin-badge ${status.tone}`}>{status.label}</span></span>
+                <span className="admin-cell-muted">
+                  {count(season.datesCount, 'date', 'dates')} · {count(season.productsCount, 'produit', 'produits')}
+                  {' · '}{count(season.ordersCount, 'commande', 'commandes')}
+                </span>
+                <Link href={`/admin/contrats-oeufs-epicerie/saisons/${season.id}`} className="admin-btn-link">
+                  Gérer<span className="sr-only"> — {season.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {creating && <ExtraSeasonModal season={null} onClose={closeModal} />}
+    </section>
+  );
+}
 
 export default function AdminExtraContractsPage() {
   const { showSuccess, showError } = useModal();
@@ -79,11 +154,13 @@ export default function AdminExtraContractsPage() {
         <div>
           <h1 className="admin-title">Contrats œufs et épicerie</h1>
           <p className="admin-title-lead">
-            Les adhérents qui se sont déclarés intéressés depuis leur espace, en attendant les
-            conditions des deux contrats : de quoi les dimensionner avec les producteurs.
+            Les saisons des deux contrats, avec leurs dates, leurs produits et leurs prix, puis les
+            adhérents qui se sont déclarés intéressés depuis leur espace.
           </p>
         </div>
       </div>
+
+      <SeasonsPanel />
 
       <div className="admin-pills">
         {FILTERS.map((item) => (

@@ -52,3 +52,103 @@
     justify-self: start;
   }
 }
+
+/* SAISONS : liste en tête de l'écran, puis détail d'une saison */
+
+.admin-extra-seasons {
+  margin-bottom: 24px;
+}
+
+.admin-season-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.admin-season-row {
+  --admin-cols: minmax(0, 1.6fr) 100px minmax(0, 1.6fr) 64px;
+  --admin-col-gap: 16px;
+}
+
+.admin-season-name,
+.admin-season-product-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-season-back {
+  display: inline-block;
+  margin-bottom: 18px;
+  text-decoration: none;
+}
+
+.admin-season-actions,
+.admin-season-head-actions,
+.admin-season-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+
+.admin-season-date {
+  --admin-cols: minmax(0, 1fr) 110px 150px;
+  --admin-col-gap: 16px;
+}
+
+.admin-season-family + .admin-season-family {
+  border-top: 1px solid var(--border-card);
+}
+
+.admin-season-family-title {
+  display: block;
+  margin: 0;
+  padding: 16px 20px 4px;
+}
+
+.admin-season-product {
+  --admin-cols: minmax(0, 1fr) 100px 90px 250px;
+  --admin-col-gap: 16px;
+}
+
+.admin-season-price {
+  font-family: var(--font-mono);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.admin-season-move {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border-card);
+  border-radius: var(--border-radius-sm);
+  background-color: var(--surface-page);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.admin-season-move:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (max-width: 760px) {
+  .admin-season-row,
+  .admin-season-date,
+  .admin-season-product {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .admin-season-price {
+    text-align: left;
+  }
+}
