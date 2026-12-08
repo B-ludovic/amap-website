@@ -50,6 +50,16 @@ const ACTION_LABELS = {
   CREATE_PRICING_GRID:               'Nouveaux prix du panier',
   DELETE_PRICING_GRID:               'Grille tarifaire retirée',
   FAILED_PRICING_GRID_WRITE:         'Grille tarifaire refusée',
+  CREATE_EXTRA_CONTRACT_SEASON:      'Saison créée (œufs, épicerie)',
+  UPDATE_EXTRA_CONTRACT_SEASON:      'Saison modifiée (œufs, épicerie)',
+  OPEN_EXTRA_CONTRACT_SEASON:        'Saison ouverte aux commandes',
+  CLOSE_EXTRA_CONTRACT_SEASON:       'Saison fermée aux commandes',
+  CREATE_EXTRA_CONTRACT_DATE:        'Date de livraison ajoutée',
+  UPDATE_EXTRA_CONTRACT_DATE:        'Date de livraison déplacée',
+  DELETE_EXTRA_CONTRACT_DATE:        'Date de livraison retirée',
+  CREATE_EXTRA_CONTRACT_PRODUCT:     'Produit de saison ajouté',
+  UPDATE_EXTRA_CONTRACT_PRODUCT:     'Produit de saison modifié',
+  DELETE_EXTRA_CONTRACT_PRODUCT:     'Produit de saison retiré',
 };
 
 export default function AdminJournalPage() {

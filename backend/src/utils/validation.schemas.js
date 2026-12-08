@@ -288,3 +288,46 @@ export const ExtraContractStatusSchema = z.object({
   status: ExtraContractStatus,
   adminNotes: texteFacultatif(2000, 'Notes'),
 });
+
+// SAISONS DES CONTRATS ŒUFS ET ÉPICERIE (ADMIN)
+
+const videEnNull = (max, libelle) => texteEffacable(max, libelle).transform((v) => (v === '' ? null : v));
+
+const entier = (requis, min, max, libelle) => z
+  .number({ error: requis })
+  .int(`${libelle} : nombre entier requis`)
+  .min(min, `${libelle} : ${min} minimum`)
+  .max(max, `${libelle} : ${max} maximum`);
+
+export const ExtraContractSeasonSchema = z.object({
+  kind:           ExtraContractKindSchema,
+  label:          texteRequis(120, 'Libellé requis', 'Libellé'),
+  producerId:     identifiant('Choisissez la ferme'),
+  maxChequeCount: entier('Nombre de chèques requis', 1, 12, 'Nombre de chèques'),
+  chequePayee:    texteRequis(120, 'Ordre des chèques requis', 'Ordre des chèques'),
+});
+
+// La sorte ne change plus après la création.
+export const UpdateExtraContractSeasonSchema = ExtraContractSeasonSchema.omit({ kind: true }).partial();
+
+export const ExtraContractSeasonStatusSchema = z.object({
+  status: z.enum(['OPEN', 'CLOSED'], { message: 'Statut invalide' }),
+});
+
+export const ExtraContractDateSchema = z.object({
+  date: z.iso.date({ error: (issue) => (issue.input ? 'Date invalide' : 'Date requise') }),
+});
+
+export const ExtraContractProductSchema = z.object({
+  family:         videEnNull(120, 'Famille'),
+  label:          texteRequis(200, 'Libellé requis', 'Libellé'),
+  description:    videEnNull(1000, 'Descriptif'),
+  unitPriceCents: entier('Prix requis', 1, 100000, 'Prix en centimes'),
+});
+
+export const UpdateExtraContractProductSchema = ExtraContractProductSchema.partial();
+
+export const ExtraContractProductOrderSchema = z.object({
+  productIds: z.array(identifiant('Produit invalide'), { error: 'Liste des produits requise' })
+    .min(1, 'Liste des produits requise').max(500, 'Liste des produits : 500 maximum'),
+});
