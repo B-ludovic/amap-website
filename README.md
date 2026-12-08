@@ -69,7 +69,7 @@ amap-website/
 ├── frontend/          # Application Next.js
 │   ├── src/
 │   │   ├── app/         # Pages, routes, sitemap.js, robots.js
-│   │   │   └── admin/   # Espace d'administration (18 écrans)
+│   │   │   └── admin/   # Espace d'administration (21 écrans)
 │   │   ├── components/  # Composants (account, admin, auth, common, home, layout)
 │   │   ├── constants/   # Association, abonnements, données structurées, icônes produits, recettes, nombres en toutes lettres
 │   │   ├── contexts/    # Contextes React (Auth, Modal)
@@ -88,7 +88,7 @@ amap-website/
 └── backend/           # API Express
     ├── src/
     │   ├── config/       # Chargement et contrôle de la configuration, adresse de contact, connexion Prisma / PostgreSQL
-    │   ├── controllers/  # Logique métier (21 contrôleurs)
+    │   ├── controllers/  # Logique métier (22 contrôleurs)
     │   ├── routes/       # Routes API
     │   ├── middlewares/  # Auth (cookie JWT), rôles, gestion d'erreurs, limiteurs de débit
     │   ├── services/     # Email, webhook Brevo, adresses écartées, diffusion des newsletters, contrats PDF, grilles tarifaires, recettes, audit, clôtures, absences des fermes, génération de paniers
@@ -487,9 +487,10 @@ fonctionnalité en moins, c'est un écran cassé.
 - Suppression du compte (RGPD art. 17)
 
 ### Pour les administrateurs
-Espace dédié de 20 écrans, pagination unifiée sur toutes les listes :
+Espace dédié de 21 écrans, pagination unifiée sur toutes les listes :
 - **Demandes d'abonnement** : période et nombre de distributions fixés à l'envoi, validation (refusée en cas de chevauchement avec un contrat de l'adhérent ou de période finie), refus, rattachement au compte utilisateur, génération du contrat PDF pré-rempli (Puppeteer + Handlebars)
 - **Abonnements** : activation, résiliation, pause individuelle (limite 2 semaines/an)
+- **Œufs et épicerie** : les adhérents intéressés par le contrat œufs ou le contrat épicerie, en attendant leurs conditions, avec le nombre d'intéressés par contrat, le badge « Solidaire » (contrat légumes au tarif solidaire en cours ou à venir) et le suivi de chaque personne (contactée, archivée, note interne)
 - **Fermetures** : fermetures collectives de l'AMAP (limite 3 semaines/an) avec newsletter automatique, contrôle de collision avec les permanences existantes
 - **Panier hebdomadaire** : composition manuelle ou génération automatique depuis le catalogue saisonnier — les fermes déclarées absentes sont écartées du tirage —, publication avec notification email aux abonnés actifs (envoi par batch)
 - **Distribution** : liste d'émargement, pointage optimiste des retraits, recherche instantanée d'un adhérent, note par adhérent, statistiques, export CSV généré par le serveur (compatible Excel, UTF-8 BOM) et tracé au journal d'audit
@@ -643,6 +644,7 @@ Le schéma Prisma comprend :
 - **SubscriptionRequest** - Demandes d'abonnement, avec la période, le nombre de distributions et la grille tarifaire fixés à l'envoi
 - **Subscription** - Abonnements (ANNUAL / DISCOVERY, SMALL / LARGE, tarif NORMAL / SOLIDARITY), nombre de distributions payées et lien vers la demande d'origine
 - **PricingGrid** - Registre des prix du panier, une ligne par date d'effet, à laquelle chaque demande et chaque contrat sont rattachés
+- **ExtraContractRequest** - Intérêt d'un adhérent pour le contrat œufs ou le contrat épicerie (`ExtraContractKind`), une ligne par personne et par contrat, en attendant leurs conditions ; tenu à part de `Subscription`, que le reste du site lit comme le contrat légumes
 - **SubscriptionPause** - Pauses individuelles (limite 2 semaines/an)
 - **AmapClosure** - Fermetures collectives (limite 3 semaines/an)
 - **Payment** - Suivi des paiements (statut, méthode)
