@@ -497,6 +497,10 @@ const exportMe = asyncHandler(async (req, res) => {
                     createdAt: true,
                 }
             },
+            extraContractRequests: {
+                select: { kind: true, status: true, createdAt: true },
+                orderBy: { createdAt: 'asc' },
+            },
             subscriptions: {
                 select: {
                     subscriptionNumber: true,

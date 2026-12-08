@@ -27,6 +27,7 @@ async function main() {
   await prisma.subscriptionPause.deleteMany();
   await prisma.subscription.deleteMany();
   await prisma.subscriptionRequest.deleteMany();
+  await prisma.extraContractRequest.deleteMany();
   await prisma.themeConfig.deleteMany();
   await prisma.product.deleteMany();
   // Les comptes avant les fiches : User.producerId est en Restrict.
