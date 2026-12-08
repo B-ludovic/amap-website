@@ -102,7 +102,7 @@ amap-website/
         ├── seed.js        # Jeu de données d'exemple
         ├── seed-safe.js   # Seed non destructif
         ├── seed-demo.js   # Catalogue saisonnier francilien + fermes de démonstration
-        └── migrations/    # 45 migrations
+        └── migrations/    # 59 migrations
 ```
 
 ## 🛠️ Installation
@@ -478,6 +478,7 @@ fonctionnalité en moins, c'est un écran cassé.
 ### Pour les adhérents
 - Inscription, connexion, réinitialisation de mot de passe, vérification d'email (avec renvoi possible de l'email de confirmation)
 - Demande d'abonnement en ligne (formule annuelle ou découverte, petit ou grand panier, tarif normal ou solidaire, règlement en 1, 2 ou 4 chèques) avec les montants exacts affichés avant l'envoi ; la période et le prix suivent le calendrier des adhésions, et le lien de l'email de renouvellement pré-remplit la demande
+- Intérêt pour le contrat œufs ou le contrat épicerie, déclaré ou retiré depuis l'espace adhérent en attendant leurs conditions ; une personne au tarif solidaire n'a pas de bouton, elle est invitée à écrire à l'équipe
 - Consultation du panier de la semaine avec horaire et adresse de retrait
 - Suggestions et recherche de recettes basées sur les légumes du panier
 - Proposition pour les permanences de distribution, validée ou refusée par l'équipe, avec désistement encadré
