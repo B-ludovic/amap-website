@@ -87,3 +87,14 @@ export function orderCounts(orders) {
   }
   return counts;
 }
+
+/* Le récapitulatif en bons de livraison : pour chaque date, les produits commandés
+   dans l'ordre de la saison, avec leur quantité et leur montant. */
+export function deliverySheets({ dates, products }) {
+  return dates.map((date) => ({
+    ...date,
+    lines: products
+      .filter((product) => product.cells[date.id])
+      .map((product) => ({ id: product.id, family: product.family, label: product.label, ...product.cells[date.id] })),
+  }));
+}

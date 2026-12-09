@@ -5,7 +5,10 @@ import { logAudit } from '../services/audit.service.js';
 import emailService from '../services/email.service.js';
 import { usersNeedingContact } from '../services/extraContract.service.js';
 import { acceptWithNumber, orderNumberPrefix } from '../services/extraContractNumber.service.js';
-import { parisLongDate } from '../utils/parisDate.js';
+import { seasonSummary, summaryCsv } from '../services/extraContractSummary.service.js';
+import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
+import { parisIsoDay, parisLongDate } from '../utils/parisDate.js';
+import { sendCsv, toCsv } from '../utils/csv.js';
 import { ExtraContractOrderDecisionSchema } from '../utils/validation.schemas.js';
 
 // Les commandes d'un compte supprimé attendent la purge : l'équipe ne les voit plus.
@@ -187,4 +190,23 @@ export const rejectSeasonOrder = asyncHandler(async (req, res) => {
     message: 'Commande refusée.',
     data: { id: commande.id, status: commande.status, number: commande.number },
   });
+});
+
+// RÉCAPITULATIF POUR LE PRODUCTEUR (ADMIN) : commandes acceptées seulement.
+async function recapitulatif(req) {
+  const recap = await seasonSummary(req.params.id);
+  if (!recap) throw new HttpNotFoundError('Saison introuvable');
+  return recap;
+}
+
+export const getSeasonSummary = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await recapitulatif(req) });
+});
+
+// Quantités additionnées, sans donnée personnelle : pas d'entrée au journal.
+export const exportSeasonSummary = asyncHandler(async (req, res) => {
+  const recap = await recapitulatif(req);
+  const { header, rows } = summaryCsv(recap);
+
+  sendCsv(res, `recapitulatif_${EXTRA_CONTRACTS[recap.season.kind].fileName}_${parisIsoDay()}.csv`, toCsv(header, rows));
 });

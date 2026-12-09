@@ -88,6 +88,11 @@ export default function AdminExtraSeasonOrdersPage() {
             Une commande dont une livraison est passée ne s&apos;accepte plus.
           </p>
         </div>
+        <div className="admin-season-actions">
+          <Link href={`/admin/contrats-oeufs-epicerie/saisons/${id}/recapitulatif`} className="admin-btn-link">
+            Récapitulatif producteur
+          </Link>
+        </div>
       </div>
 
       <div className="admin-pills">

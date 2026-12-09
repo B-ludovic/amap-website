@@ -1047,6 +1047,11 @@ const api = {
       requiresAuth: true,
     }),
 
+    // Commandes acceptées seulement : quantités et montants par produit et par livraison.
+    getSummary: async (id) => fetchAPI(`/extra-contract-seasons/${id}/summary`, { requiresAuth: true }),
+
+    exportSummary: async (id) => downloadCsv(`/extra-contract-seasons/${id}/summary/export`, 'recapitulatif.csv'),
+
     getAll: async () => fetchAPI('/extra-contract-seasons', { requiresAuth: true }),
 
     getOne: async (id) => fetchAPI(`/extra-contract-seasons/${id}`, { requiresAuth: true }),

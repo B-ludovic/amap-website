@@ -134,6 +134,9 @@ export default function AdminExtraSeasonPage() {
           <Link href={`/admin/contrats-oeufs-epicerie/saisons/${season.id}/commandes`} className="admin-btn-link">
             Commandes
           </Link>
+          <Link href={`/admin/contrats-oeufs-epicerie/saisons/${season.id}/recapitulatif`} className="admin-btn-link">
+            Récapitulatif
+          </Link>
           <button type="button" className="admin-btn-ghost" onClick={() => setModal({ type: 'season' })} disabled={busy}>
             Modifier
           </button>

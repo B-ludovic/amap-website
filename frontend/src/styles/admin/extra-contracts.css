@@ -266,3 +266,37 @@
     align-self: center;
   }
 }
+
+/* RÉCAPITULATIF POUR LE PRODUCTEUR : un bloc par livraison */
+
+.admin-summary-line {
+  --admin-cols: minmax(0, 1fr) 72px 90px;
+  --admin-col-gap: 16px;
+}
+
+.admin-summary-quantity {
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.admin-summary-head > span:not(:first-child) {
+  text-align: right;
+}
+
+/* Trois colonnes jusque sur téléphone : l'intitulé reste utile. */
+@media (max-width: 760px) {
+  .admin-extra .admin-summary-head {
+    display: grid;
+  }
+
+  .admin-summary-line .admin-season-price {
+    text-align: right;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-summary-line {
+    --admin-cols: minmax(0, 1fr) 56px 72px;
+    --admin-col-gap: 8px;
+  }
+}
