@@ -73,8 +73,9 @@ export const euroAmount = (value) => `${formatEuro(value)}${NBSP}€`;
    Les chèques de même montant sont regroupés, si bien que seul le dernier se
    détache lorsqu'il porte réellement un reliquat — quatre chèques identiques
    s'annoncent « 4 chèques de 57 € » et non « 3 puis 1 » —, et qu'un règlement en
-   une fois donne simplement « 1 chèque de 292,04 € ». */
-export function formatInstallments(amounts) {
+   une fois donne simplement « 1 chèque de 292,04 € ». Le mot change avec le
+   moyen : « 4 virements de 57 € ». */
+export function formatInstallments(amounts, mot = 'chèque') {
   const groups = [];
 
   for (const amount of amounts) {
@@ -84,7 +85,7 @@ export function formatInstallments(amounts) {
   }
 
   return groups
-    .map(({ amount, count }) => `${count} chèque${count > 1 ? 's' : ''} de ${euroAmount(amount)}`)
+    .map(({ amount, count }) => `${count} ${mot}${count > 1 ? 's' : ''} de ${euroAmount(amount)}`)
     .join(' et ');
 }
 
@@ -174,7 +175,11 @@ export function computeDueDates(startDate, paymentType = '1') {
 export const installmentsFor = (price) => Object.fromEntries(
   PAYMENT_TYPES.map((paymentType) => {
     const amounts = splitPayment(price, paymentType);
-    return [paymentType, { amounts, text: formatInstallments(amounts) }];
+    return [paymentType, {
+      amounts,
+      text: formatInstallments(amounts),
+      transferText: formatInstallments(amounts, 'virement'),
+    }];
   })
 );
 

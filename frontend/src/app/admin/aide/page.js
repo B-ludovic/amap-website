@@ -66,7 +66,7 @@ const FAMILIES = [
   {
     id: 'adherents',
     title: 'Les adhérents et leurs contrats',
-    lead: 'De la demande reçue sur le site jusqu’au chèque remis à la ferme.',
+    lead: 'De la demande reçue sur le site jusqu’au règlement : chèque remis à la ferme ou virement reçu.',
     screens: [
       {
         title: 'Utilisateurs',
@@ -102,9 +102,11 @@ const FAMILIES = [
           'Filtrer par état (actif, en attente, en pause, résilié) et par formule.',
           'Ouvrir une fiche : retraits déjà faits, retraits restants, pauses posées, point de retrait.',
           'Repérer au badge « Solidaire » les contrats au tarif solidaire.',
-          'Enregistrer les chèques reçus, en une, deux ou quatre fois — le contrat devient alors actif.',
+          'Enregistrer le règlement, en une, deux ou quatre fois : les chèques reçus, ou l’échéancier des virements — le contrat devient alors actif.',
+          'Pour des virements, donner à l’adhérent le libellé, le numéro du contrat ; l’IBAN de la ferme se remet en dehors du site.',
+          'Pointer un virement « reçu » d’un clic, quand la ferme signale son arrivée.',
           'Remettre à la ferme, d’un bouton, les chèques en main d’un contrat : ils passent « remis à la ferme », la ferme les encaisse chacun dans son mois.',
-          'Corriger un chèque : une saisie erronée, un chèque rejeté que la ferme signale (le contrat redevient dû d’autant) ou un chèque rendu.',
+          'Corriger un règlement : une saisie erronée, un chèque rejeté ou un virement manquant que la ferme signale (le contrat redevient dû d’autant), un chèque rendu ou un virement annulé.',
           'Mettre un contrat en pause (deux semaines par contrat au maximum), puis le reprendre.',
           'Résilier un contrat, ou rouvrir le contrat signé au format PDF.'
         ]
@@ -127,11 +129,11 @@ const FAMILIES = [
       {
         title: 'Trésorerie',
         path: '/admin/tresorerie',
-        purpose: 'Tous les chèques de l’association, rangés par mois d’encaissement.',
+        purpose: 'Tous les chèques et virements de l’association, rangés par mois d’encaissement.',
         abilities: [
-          'Voir d’un coup d’œil ce qui est en main, remis à la ferme ou rendu.',
-          'Filtrer par état : à traiter, en main, remis à la ferme, rejetés, rendus.',
-          'Repérer les chèques rejetés : on les corrige depuis la fiche du contrat.',
+          'Voir d’un coup d’œil les chèques en main et remis à la ferme, les virements attendus et reçus.',
+          'Filtrer par état : à traiter, chèques en main ou remis, virements attendus ou reçus, rejetés ou manquants, rendus ou annulés.',
+          'Repérer les chèques rejetés et les virements manquants : on les corrige depuis la fiche du contrat.',
           'Retrouver un chèque par adhérent, par numéro de contrat ou par numéro de chèque.'
         ]
       },

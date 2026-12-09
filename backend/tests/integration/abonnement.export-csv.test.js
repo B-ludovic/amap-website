@@ -138,7 +138,7 @@ describe('Export CSV des abonnements contre la base', () => {
     'Prix (€)': '980,00',
     'Réglé (€)': '490,00',
     'Reste dû (€)': '490,00',
-    'Chèques': '2',
+    'Règlements': '2',
     'Retraits restants': '49',
   });
 

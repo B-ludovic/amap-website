@@ -135,11 +135,11 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe('La base ne connaît que les quatre états du chèque', () => {
-  it('en main, remis à la ferme, rejeté, rendu', async () => {
+describe('La base connaît les états du chèque et du virement', () => {
+  it('en main, remis à la ferme, rejeté, rendu, et attendu pour un virement', async () => {
     const [{ valeurs }] = await prisma.$queryRaw`SELECT enum_range(NULL::"PaymentStatus")::text[] AS valeurs`;
 
-    expect(valeurs).toEqual(['RECEIVED', 'REMITTED', 'FAILED', 'RETURNED']);
+    expect(valeurs).toEqual(['RECEIVED', 'REMITTED', 'FAILED', 'RETURNED', 'EXPECTED']);
   });
 });
 
@@ -254,7 +254,8 @@ describe('Vue trésorerie', () => {
       expect(ligne).not.toHaveProperty('paidAt');
       expect(ligne).not.toHaveProperty('enRetard');
     }
-    expect(Object.keys(corps.data.summary).every((cle) => ['RECEIVED', 'REMITTED', 'FAILED', 'RETURNED'].includes(cle))).toBe(true);
+    expect(Object.keys(corps.data.summary)).toEqual(['CHEQUE', 'TRANSFER']);
+    expect(Object.keys(corps.data.summary.CHEQUE).every((cle) => ['RECEIVED', 'REMITTED', 'FAILED', 'RETURNED'].includes(cle))).toBe(true);
   });
 });
 

@@ -1,13 +1,13 @@
-/* Trésorerie — la vue d'ensemble des chèques, dans la DA admin.
+/* Trésorerie — la vue d'ensemble des chèques et virements, dans la DA admin.
 
-   Trois chiffres en tête, puis une seule carte-tableau où les mois se suivent,
+   Quatre chiffres en tête, puis une seule carte-tableau où les mois se suivent,
    séparés par une bande de sable. Un seul en-tête de colonnes pour tous les
    mois : deux tableaux côte à côte se décalent toujours d'un pixel, et l'œil du
    trésorier passe son temps à recaler les colonnes au lieu de lire. */
 
 .admin-treasury-tiles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 14px;
   margin-bottom: 22px;
 }

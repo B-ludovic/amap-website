@@ -4,6 +4,7 @@ import {
   getSubscriptionById,
   createSubscription,
   recordChequesReceived,
+  recordTransferSchedule,
   updatePayment,
   remitCheques,
   getTreasuryCheques,
@@ -59,6 +60,7 @@ router.get('/:id', authMiddleware, adminOnly, adminLimiter, getSubscriptionById)
 router.get('/:id/export', authMiddleware, adminOnly, adminLimiter, exportSubscription);
 router.post('/', authMiddleware, adminOnly, adminLimiter, createSubscription);
 router.post('/:id/cheques', authMiddleware, adminOnly, adminLimiter, recordChequesReceived);
+router.post('/:id/transfers', authMiddleware, adminOnly, adminLimiter, recordTransferSchedule);
 router.patch('/:id/cheques/:paymentId', paymentLimiter, authMiddleware, adminOnly, adminLimiter, updatePayment);
 router.post('/:id/cheques/remit', paymentLimiter, authMiddleware, adminOnly, adminLimiter, remitCheques);
 router.put('/:id/cancel', authMiddleware, adminOnly, adminLimiter, cancelSubscription);

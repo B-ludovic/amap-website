@@ -239,7 +239,7 @@ export default function AdminDashboard() {
 
       <section className="admin-panel">
         <div className="admin-panel-head">
-          <h2 className="admin-panel-title">Règlements — chèques reçus</h2>
+          <h2 className="admin-panel-title">Règlements — chèques et virements reçus</h2>
         </div>
         <div className="admin-settlements">
           <div className="admin-settlement">

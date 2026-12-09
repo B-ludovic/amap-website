@@ -48,7 +48,7 @@ describe('Remise à la ferme', () => {
   it('la fiche abonnement porte le bouton et compte les chèques en main', () => {
     const fiche = lire('src/app/admin/abonnements/page.js');
     expect(fiche).toContain('await api.subscriptions.remitCheques(selected.id);');
-    expect(fiche).toContain('const enMain = cheques.filter((cheque) => cheque.status === \'RECEIVED\').length;');
+    expect(fiche).toContain('const enMain = cheques.filter((cheque) => !isTransfer(cheque) && cheque.status === \'RECEIVED\').length;');
     expect(fiche).toContain('Remis à la ferme ({enMain})');
   });
 });
@@ -79,7 +79,7 @@ describe('Plus de banque ni de retard', () => {
 
   it('le tableau de bord compte ce qui est reçu', () => {
     const tableau = lire('src/app/admin/page.js');
-    expect(tableau).toContain('Règlements — chèques reçus');
+    expect(tableau).toContain('Règlements — chèques et virements reçus');
     expect(tableau).toContain('>Reçu<');
     expect(tableau).toContain('>Reste à recevoir<');
     expect(tableau).not.toMatch(/Encaissé|Reste à encaisser/);
@@ -88,7 +88,7 @@ describe('Plus de banque ni de retard', () => {
   it('l\'Aide décrit la remise et ne parle plus de dépôt en banque', () => {
     const aide = lire('src/app/admin/aide/page.js');
     expect(aide).toContain('Remettre à la ferme, d’un bouton, les chèques en main d’un contrat');
-    expect(aide).toContain('jusqu’au chèque remis à la ferme.');
+    expect(aide).toContain('jusqu’au règlement : chèque remis à la ferme ou virement reçu.');
     expect(aide).not.toMatch(/déposés en banque|en retard, en banque|ce qui reste à encaisser/);
   });
 });
