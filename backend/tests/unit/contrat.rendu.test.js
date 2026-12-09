@@ -60,6 +60,11 @@ describe('Contrat — texte de la cliente', () => {
     expect(html).toContain('Venir chercher chaque mercredi sa part de récolte');
   });
 
+  it('met les chèques à l\'ordre de « Les Trois Parcelles »', () => {
+    expect(html).toContain('Les chèques sont à libeller à l\'ordre de « Les Trois Parcelles ». Merci de noter le mois concerné par le');
+    expect(html).not.toMatch(/ordre de « Aux P'tits Pois/);
+  });
+
   it('parle de saison amapienne', () => {
     expect(html).toContain('La saison amapienne du');
     expect(html).not.toContain('La saison AMAP du');
