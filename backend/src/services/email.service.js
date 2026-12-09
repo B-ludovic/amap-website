@@ -285,6 +285,50 @@ class EmailService {
     }, { kind: 'PASSWORD_CHANGED', ref: user.id });
   }
 
+  async sendEmailChangeConfirmation(user, newEmail, token) {
+    const confirmUrl = `${process.env.FRONTEND_URL}/auth/confirm-email-change/${token}`;
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: newEmail,
+      subject: 'Confirmez votre nouvelle adresse email',
+      html: renderEmail({
+        title: 'Confirmez votre nouvelle adresse email',
+        content: `
+            <p>Bonjour ${escapeHtml(user.firstName)},</p>
+            <p>Vous avez demandé que votre compte Aux P'tits Pois utilise désormais cette adresse. Cliquez sur le bouton ci-dessous pour la confirmer :</p>
+            ${emailButton(confirmUrl, 'Confirmer cette adresse')}
+            <div class="warning"><strong>Ce lien est valable 24 heures.</strong> Passé ce délai, refaites la demande depuis votre espace adhérent.</div>
+            <p>Si vous n'êtes pas à l'origine de cette demande, ignorez cet email : cette adresse ne sera pas rattachée au compte.</p>
+            <p style="font-size:13px;">
+              Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br>
+              <a href="${confirmUrl}" style="word-break:break-all;">${confirmUrl}</a>
+            </p>
+            <p>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(newEmail, 'car cette adresse vient d\'être proposée pour un compte'),
+      }),
+    }, { kind: 'EMAIL_CHANGE_CONFIRMATION', ref: user.id });
+  }
+
+  // user porte encore l'ancienne adresse : c'est elle que l'avis prévient.
+  async sendEmailChanged(user, changeLe = new Date()) {
+    return this.#send({
+      from: EMAIL_FROM,
+      to: user.email,
+      subject: 'L\'adresse email de votre compte a été modifiée',
+      html: renderEmail({
+        title: 'L\'adresse email de votre compte a été modifiée',
+        content: `
+            <p>Bonjour ${escapeHtml(user.firstName)},</p>
+            <p>L'adresse email de votre compte Aux P'tits Pois a été remplacée le ${dateEtHeure(changeLe)}. La connexion et nos emails passent désormais par la nouvelle adresse ; celle-ci ne recevra plus rien.</p>
+            <p><strong>Si c'était vous</strong>, il n'y a rien d'autre à faire.</p>
+            <div class="warning"><strong>Si ce n'était pas vous :</strong> quelqu'un connaît votre mot de passe. Écrivez-nous sans attendre à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</div>
+            <p>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNoteSansCompte(user.email, 'car l\'adresse email de votre compte vient d\'être modifiée'),
+      }),
+    }, { kind: 'EMAIL_CHANGED', ref: user.id });
+  }
+
   /* Accusé d'effacement. Le compte est fermé sur-le-champ, les données partent
      à échéance : dire les deux temps évite qu'un adhérent croie ses données
      déjà détruites, ou au contraire conservées sans terme. C'est aussi la seule

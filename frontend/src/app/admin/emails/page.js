@@ -28,6 +28,8 @@ const KIND_LABELS = {
   ACCOUNT_ALREADY_EXISTS:           'Compte déjà existant',
   PASSWORD_RESET:                   'Mot de passe oublié',
   PASSWORD_CHANGED:                 'Mot de passe modifié',
+  EMAIL_CHANGE_CONFIRMATION:        'Confirmation d’une nouvelle adresse',
+  EMAIL_CHANGED:                    'Adresse email modifiée',
   ACCOUNT_DELETED:                  'Compte supprimé',
   ROLE_CHANGED:                     'Rôle modifié',
   SUBSCRIPTION_REQUEST_CONFIRMATION:'Demande d\'abonnement reçue',

@@ -12,6 +12,7 @@ import { isTransfer } from '../../lib/payments';
 import { CONTACT_EMAIL } from '../../constants/association';
 import PermanencesCard from '../../components/account/PermanencesCard';
 import ExtraContractsCard from '../../components/account/ExtraContractsCard';
+import ProfileCard from '../../components/account/ProfileCard';
 import '../../styles/public/compte.css';
 
 /* Formatage maison plutôt qu'Intl : le rendu doit être identique côté serveur
@@ -711,42 +712,11 @@ export default function ComptePage() {
 
         <div className="account-aside">
 
-          {/* Coordonnées */}
-          <article className="account-card">
-            <div className="account-card-head">
-              <h2 className="account-card-title">Mes informations</h2>
-            </div>
-            <div className="account-info-body">
-              <div className="account-info-row">
-                <div className="account-label">Nom complet</div>
-                <div className="account-info-value">{user.firstName} {user.lastName}</div>
-              </div>
-              <div className="account-info-row">
-                <div className="account-label">Email</div>
-                <div className="account-info-value is-mono">{user.email}</div>
-              </div>
-              {user.phone && (
-                <div className="account-info-row">
-                  <div className="account-label">Téléphone</div>
-                  <div className="account-info-value is-mono">{user.phone}</div>
-                </div>
-              )}
-              {user.address && (
-                <div className="account-info-row">
-                  <div className="account-label">Adresse</div>
-                  <div className="account-info-value is-address">{user.address}</div>
-                </div>
-              )}
-              <div className="account-info-row">
-                <div className="account-label">Rôle</div>
-                <span className="account-role">{ROLE_LABEL[user.role] ?? user.role}</span>
-              </div>
-
-              <Link href="/contact" className="btn btn-secondary account-btn account-btn-block">
-                Modifier mes informations
-              </Link>
-            </div>
-          </article>
+          <ProfileCard
+            user={user}
+            roleLabel={ROLE_LABEL[user.role] ?? user.role}
+            onSaved={(next) => updateUser({ ...user, ...next })}
+          />
 
           {/* Emails */}
           <article className="account-card">

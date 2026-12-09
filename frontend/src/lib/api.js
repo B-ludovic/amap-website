@@ -361,6 +361,26 @@ export const auth = {
     return fetchAPI('/auth/me');
   },
 
+  updateMe: async (profile) => {
+    return fetchAPI('/auth/me', {
+      method: 'PATCH',
+      body: profile,
+    });
+  },
+
+  requestEmailChange: async (email, password) => {
+    return fetchAPI('/auth/me/email', {
+      method: 'POST',
+      body: { email, password },
+    });
+  },
+
+  confirmEmailChange: async (token) => {
+    return fetchAPI(`/auth/confirm-email-change/${encodeURIComponent(token)}`, {
+      method: 'POST',
+    });
+  },
+
   acceptCgu: async (version) => {
     return fetchAPI('/auth/cgu', {
       method: 'POST',

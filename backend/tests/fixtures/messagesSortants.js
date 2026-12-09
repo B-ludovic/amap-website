@@ -44,6 +44,15 @@ export function messagesSortants(emails) {
       envoyer: () => emails.sendPasswordChanged(adherente),
     },
     {
+      nom: 'nouvelle adresse à confirmer', methode: 'sendEmailChangeConfirmation', kind: 'EMAIL_CHANGE_CONFIRMATION', public: 'adherent',
+      envoyer: () => emails.sendEmailChangeConfirmation(adherente, 'camille.nouvelle@example.org', 'jeton-de-test'),
+    },
+    {
+      // L'ancienne adresse n'ouvre plus aucun compte : comme un candidat, elle écrit à l'association.
+      nom: 'adresse email modifiée', methode: 'sendEmailChanged', kind: 'EMAIL_CHANGED', public: 'candidat',
+      envoyer: () => emails.sendEmailChanged(adherente),
+    },
+    {
       nom: 'demande d\'abonnement reçue', methode: 'sendSubscriptionRequestConfirmation', kind: 'SUBSCRIPTION_REQUEST_CONFIRMATION', public: 'adherent',
       envoyer: () => emails.sendSubscriptionRequestConfirmation(demandeAbonnement),
     },

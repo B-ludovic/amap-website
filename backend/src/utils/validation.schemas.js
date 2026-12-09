@@ -28,13 +28,41 @@ export const CguAcceptanceSchema = z.object({
   version: cguEnVigueur('Acceptez les conditions générales d\'utilisation pour continuer.'),
 });
 
+const NOM_VALIDE = /^[\p{L}\p{M}\s'’-]+$/u;
+const TELEPHONE_VALIDE = /^[0-9+\s.-]{6,20}$/;
+
 export const RegisterSchema = z.object({
   email: z.string().trim().toLowerCase().email('Email invalide').max(200, 'Email : 200 caractères maximum'),
-  firstName: z.string().trim().min(1, 'Prénom requis').max(80, 'Prénom : 80 caractères maximum').regex(/^[\p{L}\p{M}\s'’-]+$/u, 'Prénom invalide'),
-  lastName: z.string().trim().min(1, 'Nom requis').max(80, 'Nom : 80 caractères maximum').regex(/^[\p{L}\p{M}\s'’-]+$/u, 'Nom invalide'),
-  phone: z.string().trim().regex(/^[0-9+\s.-]{6,20}$/, 'Téléphone invalide').transform(normalizePhone),
+  firstName: z.string().trim().min(1, 'Prénom requis').max(80, 'Prénom : 80 caractères maximum').regex(NOM_VALIDE, 'Prénom invalide'),
+  lastName: z.string().trim().min(1, 'Nom requis').max(80, 'Nom : 80 caractères maximum').regex(NOM_VALIDE, 'Nom invalide'),
+  phone: z.string().trim().regex(TELEPHONE_VALIDE, 'Téléphone invalide').transform(normalizePhone),
   cguVersion: cguEnVigueur('Acceptez les conditions générales d\'utilisation pour créer votre compte.'),
   newsletterOptIn: z.boolean().default(false),
+});
+
+const champAdresse = (max, libelle) =>
+  z.string({ error: `${libelle} invalide` }).trim().max(max, `${libelle} : ${max} caractères maximum`).default('');
+
+/* Mêmes règles qu'à l'inscription. L'adresse va par trois champs, tous remplis ou
+   tous vides : vides, elle est effacée. */
+export const ProfileSchema = z.object({
+  firstName: z.string({ error: 'Prénom requis' }).trim().min(1, 'Prénom requis').max(80, 'Prénom : 80 caractères maximum').regex(NOM_VALIDE, 'Prénom invalide'),
+  lastName: z.string({ error: 'Nom requis' }).trim().min(1, 'Nom requis').max(80, 'Nom : 80 caractères maximum').regex(NOM_VALIDE, 'Nom invalide'),
+  phone: z.string({ error: 'Téléphone requis' }).trim().min(1, 'Téléphone requis').regex(TELEPHONE_VALIDE, 'Téléphone invalide').transform(normalizePhone),
+  street: champAdresse(200, 'Adresse'),
+  postalCode: champAdresse(10, 'Code postal'),
+  city: champAdresse(100, 'Ville'),
+}).superRefine(({ street, postalCode, city }, ctx) => {
+  const remplis = [street, postalCode, city].filter(Boolean).length;
+  if (remplis > 0 && remplis < 3) {
+    ctx.addIssue({ code: 'custom', message: 'Adresse incomplète : remplissez la rue, le code postal et la ville, ou laissez les trois vides.' });
+  } else if (remplis === 3 && !/^\d{5}$/.test(postalCode)) {
+    ctx.addIssue({ code: 'custom', message: 'Code postal invalide (5 chiffres)' });
+  }
+});
+
+export const EmailChangeSchema = z.object({
+  email: z.string({ error: 'Email requis' }).trim().toLowerCase().email('Email invalide').max(200, 'Email : 200 caractères maximum'),
 });
 
 export const ProducerSchema = z.object({

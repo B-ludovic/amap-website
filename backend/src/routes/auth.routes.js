@@ -4,6 +4,9 @@ import {
   login,
   logout,
   getMe,
+  updateMe,
+  requestEmailChange,
+  confirmEmailChange,
   acceptCgu,
   exportMe,
   deleteMe,
@@ -31,6 +34,8 @@ router.post('/login', login);
    requête POST, qui reste donc réservée à un geste humain. */
 router.post('/confirm/:token', confirmEmail);
 
+router.post('/confirm-email-change/:token', confirmEmailChange);
+
 // Renvoyer l'email de confirmation
 router.post('/resend-confirmation', resendConfirmationEmail);
 
@@ -45,6 +50,11 @@ router.post('/logout', authMiddleware, logout);
 
 // Récupérer les informations de l'utilisateur connecté
 router.get('/me', authMiddleware, getMe);
+
+router.patch('/me', authMiddleware, updateMe);
+
+// Redemande le mot de passe : limiteur de la connexion, monté dans server.js.
+router.post('/me/email', authMiddleware, requestEmailChange);
 
 // Acceptation des CGU en vigueur
 router.post('/cgu', authMiddleware, acceptCgu);

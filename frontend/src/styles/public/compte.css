@@ -598,6 +598,39 @@
   margin-top: 20px;
 }
 
+.account-info-body .account-btn + .account-btn {
+  margin-top: 10px;
+}
+
+.account-profile-form {
+  display: grid;
+  gap: 14px;
+  padding-top: 14px;
+}
+
+.account-profile-row {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 12px;
+}
+
+.account-profile-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.account-profile-actions .account-btn,
+.account-profile-actions .account-btn + .account-btn {
+  margin-top: 0;
+}
+
+.account-profile-feedback {
+  margin: 16px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
 /* ---------- Carte « permanences » ---------- */
 
 .account-shifts-body {
