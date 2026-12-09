@@ -19,7 +19,7 @@ export const COMMANDE_PDF = {
   id: true,
   number: true,
   status: true,
-  chequeCount: true,
+  paymentCount: true,
   notes: true,
   totalCents: true,
   processedAt: true,
@@ -28,7 +28,7 @@ export const COMMANDE_PDF = {
     select: {
       kind: true,
       chequePayee: true,
-      maxChequeCount: true,
+      maxPaymentCount: true,
       producer: { select: { name: true, address: true, postalCode: true, city: true, email: true, phone: true } },
       dates: { select: { id: true, date: true }, orderBy: { date: 'asc' } },
     },
@@ -118,10 +118,10 @@ export function prepareExtraContractData(order) {
     deliveryDays: dates.map(({ date }) => jourMois.format(date)),
 
     chequePayee: season.chequePayee,
-    chequeRange: season.maxChequeCount > 1 ? `1 à ${season.maxChequeCount}` : '1',
-    chequeOptions: Array.from({ length: Math.max(season.maxChequeCount, order.chequeCount) }, (_, rang) => ({
+    chequeRange: season.maxPaymentCount > 1 ? `1 à ${season.maxPaymentCount}` : '1',
+    chequeOptions: Array.from({ length: Math.max(season.maxPaymentCount, order.paymentCount) }, (_, rang) => ({
       label: `${rang + 1} chèque${rang ? 's' : ''}`,
-      checked: rang + 1 === order.chequeCount,
+      checked: rang + 1 === order.paymentCount,
     })),
 
     dateHeaders: dates.map(({ date }) => jourMoisChiffres.format(date)),

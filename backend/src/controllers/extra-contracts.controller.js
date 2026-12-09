@@ -18,6 +18,7 @@ import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 import { CONTACT_EMAIL } from '../config/association.js';
 import { needsContact, usersNeedingContact } from '../services/extraContract.service.js';
 import { loadContractOrder, sendExtraContractPdf } from '../services/extraContractPdf.service.js';
+import { canPayInTwo } from '../utils/extraContractPayments.js';
 
 const MA_DEMANDE = { kind: true, status: true, createdAt: true };
 
@@ -25,7 +26,8 @@ const MA_COMMANDE = {
   id: true,
   number: true,
   status: true,
-  chequeCount: true,
+  paymentMethod: true,
+  paymentCount: true,
   notes: true,
   totalCents: true,
   createdAt: true,
@@ -156,7 +158,8 @@ export const getOpenSeason = asyncHandler(async (req, res) => {
       id: true,
       kind: true,
       label: true,
-      maxChequeCount: true,
+      maxPaymentCount: true,
+      secondPaymentDate: { select: { id: true, date: true } },
       chequePayee: true,
       producer: { select: { name: true, address: true, postalCode: true, city: true, email: true } },
       dates: { where: { date: { gt: new Date() } }, orderBy: { date: 'asc' }, select: { id: true, date: true } },
@@ -176,7 +179,7 @@ export const createExtraContractOrder = asyncHandler(async (req, res) => {
 
   const parsed = ExtraContractOrderSchema.safeParse(req.body ?? {});
   if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
-  const { seasonId, chequeCount, notes, expectedTotalCents, lines } = parsed.data;
+  const { seasonId, paymentMethod, paymentCount, notes, expectedTotalCents, lines } = parsed.data;
 
   if (new Set(lines.map((ligne) => `${ligne.productId}|${ligne.dateId}`)).size !== lines.length) {
     throw new HttpBadRequestError('Un produit apparaît deux fois pour la même livraison');
@@ -196,8 +199,8 @@ export const createExtraContractOrder = asyncHandler(async (req, res) => {
     if (!saison || saison.id !== seasonId) {
       throw new HttpConflictError('Cette saison n\'est plus ouverte aux commandes : rechargez la page', SAISON_CHANGEE);
     }
-    if (chequeCount > saison.maxChequeCount) {
-      throw new HttpBadRequestError(`Règlement en ${saison.maxChequeCount} chèque${saison.maxChequeCount > 1 ? 's' : ''} au plus`);
+    if (paymentCount > saison.maxPaymentCount) {
+      throw new HttpBadRequestError(`Règlement en ${saison.maxPaymentCount} fois au plus`);
     }
 
     const vivante = await tx.extraContractOrder.findFirst({
@@ -231,8 +234,16 @@ export const createExtraContractOrder = asyncHandler(async (req, res) => {
       throw new HttpConflictError('Les prix ont changé depuis l\'ouverture du formulaire : vérifiez votre commande', SAISON_CHANGEE);
     }
 
+    if (paymentCount === 2) {
+      const premiereLivraison = new Date(Math.min(...lignes.map((ligne) => dates.get(ligne.dateId).date.getTime())));
+      const livraisonDuSecond = dates.get(saison.secondPaymentDateId)?.date ?? null;
+      if (!canPayInTwo({ totalCents, firstDelivery: premiereLivraison, secondPaymentDelivery: livraisonDuSecond })) {
+        throw new HttpConflictError('En 1 fois : votre première livraison tombe le jour du 2e règlement ou après.', SAISON_CHANGEE);
+      }
+    }
+
     return tx.extraContractOrder.create({
-      data: { userId, seasonId, chequeCount, notes, totalCents, lines: { create: lignes } },
+      data: { userId, seasonId, paymentMethod, paymentCount, notes, totalCents, lines: { create: lignes } },
       select: MA_COMMANDE,
     });
   }).catch((erreur) => {

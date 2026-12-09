@@ -26,7 +26,7 @@ const ligne = (p, dateId, quantity, unitPriceCents = p.unitPriceCents) =>
 const commande = (champs = {}) => ({
   number: 'EPI-2027-001',
   status: 'ACCEPTED',
-  chequeCount: 2,
+  paymentCount: 2,
   notes: null,
   totalCents: 6400,
   processedAt: new Date('2027-05-12T10:00:00Z'),
@@ -34,7 +34,7 @@ const commande = (champs = {}) => ({
   season: {
     kind: 'GROCERY',
     chequePayee: 'Les trois parcelles',
-    maxChequeCount: 2,
+    maxPaymentCount: 2,
     producer: { name: 'Ferme du test', address: '3 chemin du Test', postalCode: '45300', city: 'Testville', email: 'ferme@example.fr', phone: null },
     dates: DATES,
   },
@@ -100,7 +100,7 @@ describe('Contrat épicerie — données du gabarit', () => {
       { label: '2 chèques', checked: true },
     ]);
 
-    const unSeul = prepareExtraContractData(commande({ chequeCount: 1, season: { ...commande().season, maxChequeCount: 1 } }));
+    const unSeul = prepareExtraContractData(commande({ paymentCount: 1, season: { ...commande().season, maxPaymentCount: 1 } }));
     expect(unSeul.chequeRange).toBe('1');
     expect(unSeul.chequeOptions).toEqual([{ label: '1 chèque', checked: true }]);
   });

@@ -34,7 +34,7 @@ const commande = (user, lignes, reglements) => prisma.extraContractOrder.create(
     userId: user.id,
     seasonId: saison.id,
     status: 'ACCEPTED',
-    chequeCount: reglements.length,
+    paymentCount: reglements.length,
     totalCents: lignes.reduce((total, l) => total + l.quantity * l.unitPriceCents, 0),
     lines: { create: lignes },
     payments: { create: reglements },

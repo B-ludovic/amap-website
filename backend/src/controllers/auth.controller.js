@@ -654,7 +654,7 @@ const exportMe = asyncHandler(async (req, res) => {
                 select: {
                     number: true,
                     status: true,
-                    chequeCount: true,
+                    paymentCount: true,
                     paymentMethod: true,
                     notes: true,
                     totalCents: true,

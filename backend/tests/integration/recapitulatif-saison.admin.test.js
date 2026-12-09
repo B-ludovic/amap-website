@@ -47,7 +47,7 @@ const commande = async (status, lignes, champs = {}) => {
       userId: user.id,
       seasonId: s.saison.id,
       status,
-      chequeCount: 1,
+      paymentCount: 1,
       totalCents: lignes.reduce((total, [, , quantity, prix]) => total + quantity * prix, 0),
       lines: { create: lignes.map(([produit, date, quantity, unitPriceCents]) => ({ productId: produit.id, dateId: date.id, quantity, unitPriceCents })) },
     },

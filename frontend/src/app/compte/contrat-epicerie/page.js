@@ -15,6 +15,8 @@ import {
   cleanQuantity,
   orderLines,
   orderPageState,
+  paymentPlan,
+  paymentSentence,
   quantitiesFromOrder,
   shortDay,
 } from '../../../lib/extraContractOrder';
@@ -26,6 +28,8 @@ import '../../../styles/public/extra-contract-order.css';
 const KIND = 'GROCERY';
 const FORM_ID = 'extra-order-form';
 const mailto = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Contrat épicerie')}`;
+const METHODS = { CHEQUE: 'Chèque', TRANSFER: 'Virement' };
+const NO_METHOD = 'Choisissez un moyen de règlement.';
 
 async function readAll() {
   const [season, contracts] = await Promise.all([
@@ -64,7 +68,8 @@ export default function ContratEpiceriePage() {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [quantities, setQuantities] = useState({});
-  const [chequeCount, setChequeCount] = useState(1);
+  const [paymentMethod, setPaymentMethod] = useState(null);
+  const [paymentCount, setPaymentCount] = useState(1);
   const [notes, setNotes] = useState('');
   const [sending, setSending] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -157,7 +162,7 @@ export default function ContratEpiceriePage() {
       >
         <p className="subrequest-lede">
           Votre commande {order.number} de {euroCents(order.totalCents)} est acceptée au nom de la ferme :
-          c’est votre contrat avec elle, réglé en {count(order.chequeCount, 'chèque', 'chèques')} à l’ordre
+          c’est votre contrat avec elle, réglé en {count(order.paymentCount, 'chèque', 'chèques')} à l’ordre
           de « {order.season.chequePayee} ». Pour la modifier, <a href={mailto}>écrivez à l’AMAP</a>.
         </p>
         <div className="extra-order-recap">
@@ -178,7 +183,8 @@ export default function ContratEpiceriePage() {
         try {
           await api.extraContracts.withdrawOrder(order.id);
           setQuantities(quantitiesFromOrder(order));
-          setChequeCount(order.chequeCount);
+          setPaymentMethod(order.paymentMethod);
+          setPaymentCount(order.paymentCount);
           setNotes(order.notes ?? '');
         } catch (error) {
           setFeedback(error.message);
@@ -236,7 +242,7 @@ export default function ContratEpiceriePage() {
 
   const groups = groupByFamily(season.products);
   const total = cellsTotal(season.products, season.dates, quantities).cents;
-  const cheques = Math.min(chequeCount, season.maxChequeCount);
+  const plan = paymentPlan(season, quantities, paymentCount);
 
   const setQuantity = (productId, dateId, value) => {
     setQuantities((current) => ({ ...current, [cellKey(productId, dateId)]: cleanQuantity(value) }));
@@ -249,12 +255,17 @@ export default function ContratEpiceriePage() {
       setFeedback('Choisissez au moins un produit.');
       return;
     }
+    if (!paymentMethod) {
+      setFeedback(NO_METHOD);
+      return;
+    }
     setSending(true);
     setFeedback('');
     try {
       const response = await api.extraContracts.createOrder(KIND, {
         seasonId: season.id,
-        chequeCount: cheques,
+        paymentMethod,
+        paymentCount: plan.count,
         notes,
         expectedTotalCents: total,
         lines,
@@ -386,24 +397,45 @@ export default function ContratEpiceriePage() {
                 </div>
 
                 <div className="side-block">
-                  {season.maxChequeCount > 1 ? (
-                    <>
-                      <label className="side-block-label" htmlFor="chequeCount">Règlement</label>
-                      <select
-                        id="chequeCount"
-                        className="select"
-                        value={cheques}
-                        onChange={(event) => setChequeCount(Number(event.target.value))}
+                  <p className="side-block-label">Règlement</p>
+                  <div className="subrequest-method" role="group" aria-label="Moyen de règlement">
+                    {Object.entries(METHODS).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`subrequest-method-btn ${paymentMethod === value ? 'is-active' : ''}`}
+                        aria-pressed={paymentMethod === value}
+                        onClick={() => {
+                          setPaymentMethod(value);
+                          setFeedback((current) => (current === NO_METHOD ? '' : current));
+                        }}
                       >
-                        {Array.from({ length: season.maxChequeCount }, (_, index) => index + 1).map((n) => (
-                          <option key={n} value={n}>{count(n, 'chèque', 'chèques')}</option>
-                        ))}
-                      </select>
-                    </>
-                  ) : (
-                    <p className="side-block-label">Règlement en 1 chèque</p>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {plan.canSplit && (
+                    <select
+                      className="select"
+                      aria-label="Nombre de règlements"
+                      value={plan.count}
+                      onChange={(event) => setPaymentCount(Number(event.target.value))}
+                    >
+                      <option value={1}>En 1 fois</option>
+                      <option value={2}>En 2 fois</option>
+                    </select>
                   )}
-                  <p className="subrequest-note extra-order-payee">À l’ordre de « {season.chequePayee} ».</p>
+                  <p className="subrequest-note extra-order-payment">{paymentSentence(paymentMethod, plan, season.chequePayee)}</p>
+                  {plan.secondTooEarly && (
+                    <p className="subrequest-note extra-order-payment">
+                      En 1 fois&nbsp;: votre première livraison tombe le jour du 2e règlement ou après.
+                    </p>
+                  )}
+                  {paymentMethod === 'TRANSFER' && (
+                    <p className="subrequest-note extra-order-payment">
+                      L’équipe vous communique ses coordonnées bancaires&nbsp;; votre numéro de contrat sert de libellé.
+                    </p>
+                  )}
                 </div>
 
                 <div className="side-block extra-order-submit">

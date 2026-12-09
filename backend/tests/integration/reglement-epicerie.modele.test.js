@@ -38,7 +38,7 @@ beforeAll(async () => {
     include: { dates: { orderBy: { date: 'asc' } } },
   });
   commande = await prisma.extraContractOrder.create({
-    data: { userId: adherent.id, seasonId: saison.id, chequeCount: 1, totalCents: 1000 },
+    data: { userId: adherent.id, seasonId: saison.id, paymentCount: 1, totalCents: 1000 },
   });
   reglement = await prisma.extraContractPayment.create({
     data: { orderId: commande.id, dateId: saison.dates[0].id, amountCents: 1000 },

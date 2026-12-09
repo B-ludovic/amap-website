@@ -18,7 +18,7 @@ const LIVE = ['PENDING', 'ACCEPTED'];
 function orderSummary(order) {
   const total = euroCents(order.totalCents);
   if (order.status === 'ACCEPTED') {
-    return `Contrat n° ${order.number} · ${total} · ${count(order.chequeCount, 'chèque', 'chèques')} à l’ordre de « ${order.season.chequePayee} »`;
+    return `Contrat n° ${order.number} · ${total} · ${count(order.paymentCount, 'chèque', 'chèques')} à l’ordre de « ${order.season.chequePayee} »`;
   }
   return `Commande du ${dayMonthYearLong(order.createdAt)} · ${total} · attend l’équipe`;
 }

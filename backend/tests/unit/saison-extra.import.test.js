@@ -27,7 +27,7 @@ describe('Saison lue dans le fichier local', () => {
     expect(saison).toMatchObject({
       kind: 'GROCERY',
       label: 'Contrat épicerie 2027',
-      maxChequeCount: 2,
+      maxPaymentCount: 2,
       chequePayee: 'Ferme fictive',
       producerName: 'Ferme fictive',
       dates: ['2027-09-01', '2027-06-02'],
@@ -62,7 +62,7 @@ describe('Saison lue dans le fichier local', () => {
   });
 
   it('refuse un fichier sans ordre des chèques, sans produit ou d\'une sorte inconnue', () => {
-    expect(() => seasonFromFile(fichier({ payment: { chequeCounts: [1] } }))).toThrow('Saison : Ordre des chèques requis');
+    expect(() => seasonFromFile(fichier({ payment: { chequeCounts: [1] } }))).toThrow('Saison : Bénéficiaire des règlements requis');
     expect(() => seasonFromFile(fichier({ families: [] }))).toThrow('Aucun produit');
     expect(() => seasonFromFile(fichier({ kind: 'MIEL' }))).toThrow('Saison : Contrat inconnu');
   });

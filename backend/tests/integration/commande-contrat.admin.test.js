@@ -68,7 +68,7 @@ const journal = (action) => prisma.auditLog.findMany({ where: { adminId: admin.i
 
 const saison = async (label, jours) => {
   const creee = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', label: `${label} ${MARQUE}`, producerId: ferme.id, maxChequeCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { kind: 'GROCERY', label: `${label} ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   const dates = [];
   for (const jour of jours) {
@@ -85,7 +85,7 @@ const commande = async (user, sais, dates = sais.dates, champs = {}) => prisma.e
   data: {
     userId: user.id,
     seasonId: sais.id,
-    chequeCount: 1,
+    paymentCount: 1,
     notes: 'Pâtes : fusilli',
     totalCents: dates.length * 900,
     ...champs,
@@ -237,7 +237,7 @@ describe('Acceptation', () => {
     const [envoyee] = courriels.sendExtraContractOrderAccepted.mock.calls[0];
     expect(envoyee).toMatchObject({
       number: `EPI-${ANNEE}-001`,
-      chequeCount: 1,
+      paymentCount: 1,
       notes: 'Pâtes : fusilli',
       user: { email: ana.email, firstName: 'Commande' },
       season: { kind: 'GROCERY', label: s.lointaine.label, chequePayee: 'Ferme du test' },

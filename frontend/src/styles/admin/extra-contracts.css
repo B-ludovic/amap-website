@@ -300,3 +300,8 @@
     --admin-col-gap: 8px;
   }
 }
+
+/* L'aide sous le bénéficiaire allonge la rangée : les deux champs restent calés en haut. */
+.extra-season-payments-row .admin-form-field {
+  align-content: start;
+}

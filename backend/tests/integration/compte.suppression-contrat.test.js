@@ -71,7 +71,7 @@ const commande = (user, status, date) => prisma.extraContractOrder.create({
     userId: user.id,
     seasonId: saison.id,
     status,
-    chequeCount: 1,
+    paymentCount: 1,
     totalCents: 520,
     lines: { create: [{ productId: saison.products[0].id, dateId: date.id, quantity: 1, unitPriceCents: 520 }] },
   },

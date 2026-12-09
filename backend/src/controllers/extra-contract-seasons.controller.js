@@ -54,6 +54,17 @@ async function fermeExistante(producerId) {
   if (!ferme) throw new HttpBadRequestError('Ferme introuvable');
 }
 
+async function livraisonDuSecondReglement(saison, dateId) {
+  const dates = await prisma.extraContractDate.findMany({
+    where: { seasonId: saison.id },
+    orderBy: { date: 'asc' },
+    select: { id: true },
+  });
+  if (!dates.slice(1).some((date) => date.id === dateId)) {
+    throw new HttpBadRequestError('La livraison du 2e règlement doit être une date de cette saison, après la première.');
+  }
+}
+
 const AVEC_LIGNES = { _count: { select: { lines: true } } };
 
 async function dateDeLaSaison(saison, dateId) {
@@ -142,7 +153,7 @@ export const createSeason = asyncHandler(async (req, res) => {
   await logAudit(req, 'CREATE_EXTRA_CONTRACT_SEASON', 'IMPORTANT', cibleSaison(saison), {
     kind: saison.kind,
     producerId: saison.producerId,
-    maxChequeCount: saison.maxChequeCount,
+    maxPaymentCount: saison.maxPaymentCount,
     chequePayee: saison.chequePayee,
   });
 
@@ -160,6 +171,7 @@ export const updateSeason = asyncHandler(async (req, res) => {
 
   const avant = await saisonOu404(req.params.id);
   if (envoye.producerId) await fermeExistante(envoye.producerId);
+  if (envoye.secondPaymentDateId) await livraisonDuSecondReglement(avant, envoye.secondPaymentDateId);
 
   const saison = await prisma.extraContractSeason.update({ where: { id: avant.id }, data: envoye });
 
@@ -199,6 +211,9 @@ export const updateSeasonStatus = asyncHandler(async (req, res) => {
       const produits = await tx.extraContractProduct.count({ where: { seasonId: avant.id } });
       if (!dates || !produits) {
         throw new HttpConflictError('Une saison s\'ouvre avec au moins une date et un produit');
+      }
+      if (avant.maxPaymentCount === 2 && !avant.secondPaymentDateId) {
+        throw new HttpConflictError('Choisissez la livraison du 2e règlement avant d\'ouvrir la saison.');
       }
     }
 

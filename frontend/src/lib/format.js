@@ -54,6 +54,14 @@ export function longDayMonth(value) {
   return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
 }
 
+/* « 2 juin », « 1er septembre » — dans une phrase, sans le jour ni l'année */
+export function dayMonth(value) {
+  const date = toDate(value);
+  if (!date) return '—';
+  const day = date.getDate();
+  return `${day === 1 ? '1er' : day} ${MONTHS[date.getMonth()]}`;
+}
+
 /* « 19 août 2026 » — colonnes et méta, mois abrégé */
 export function dayMonthYear(value) {
   const date = toDate(value);
