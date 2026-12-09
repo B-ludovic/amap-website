@@ -239,15 +239,15 @@ export default function AdminDashboard() {
 
       <section className="admin-panel">
         <div className="admin-panel-head">
-          <h2 className="admin-panel-title">Règlements — chèques encaissés</h2>
+          <h2 className="admin-panel-title">Règlements — chèques et virements reçus</h2>
         </div>
         <div className="admin-settlements">
           <div className="admin-settlement">
-            <span className="admin-mono-label admin-settlement-label">Encaissé</span>
+            <span className="admin-mono-label admin-settlement-label">Reçu</span>
             <div className="admin-settlement-value">{euroRound(stats.collected)}</div>
           </div>
           <div className="admin-settlement">
-            <span className="admin-mono-label admin-settlement-label">Reste à encaisser</span>
+            <span className="admin-mono-label admin-settlement-label">Reste à recevoir</span>
             <div className="admin-settlement-value admin-settlement-value-due">{euroRound(stats.outstanding)}</div>
           </div>
           <div className="admin-settlement">

@@ -22,6 +22,7 @@ function RegisterForm({ onSubmit, loading }) {
     lastName: '',
     phone: '',
     cguAccepted: false,
+    newsletterOptIn: false,
   });
 
   const [errors, setErrors] = useState({});
@@ -323,10 +324,28 @@ function RegisterForm({ onSubmit, loading }) {
           {errors.cguAccepted && (
             <span id="reg-cgu-error" className="field-error">{errors.cguAccepted}</span>
           )}
+
+          <label htmlFor="newsletterOptIn" className="register-consent">
+            <input
+              type="checkbox"
+              id="newsletterOptIn"
+              name="newsletterOptIn"
+              className="register-consent-box"
+              checked={formData.newsletterOptIn}
+              onChange={handleChange}
+              disabled={loading}
+            />
+            <span className="register-consent-text">
+              Je souhaite recevoir la lettre d&apos;information de l&apos;AMAP : le panier de la
+              semaine, les recettes, les nouvelles des producteurs. Je peux me désinscrire à tout
+              moment.
+            </span>
+          </label>
           <p className="register-consent-note">
             L&apos;association Aux P&apos;tits Pois traite vos données pour gérer votre
-            abonnement, organiser les distributions et vous écrire au sujet de l&apos;AMAP. Vos
-            droits sont détaillés dans les{' '}
+            abonnement, organiser les distributions, vous écrire au sujet de votre contrat et, si
+            vous cochez la case, vous envoyer la lettre d&apos;information. Vos droits sont
+            détaillés dans les{' '}
             <a href="/mentions-legales" target="_blank" rel="noopener noreferrer">
               mentions légales
             </a>.

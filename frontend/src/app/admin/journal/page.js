@@ -29,6 +29,7 @@ const ACTION_LABELS = {
   CANCEL_SUBSCRIPTION:          'Annulation abonnement',
   UPDATE_SUBSCRIPTION_STATUS:   'Mise à jour abonnement',
   EXPORT_SUBSCRIPTIONS:         'Export abonnements',
+  RECORD_TRANSFER_SCHEDULE:     'Échéancier de virements enregistré',
   RETENTION_JOB_RUN:            'Passage de rétention',
   RETENTION_JOB_FAILED:         'Rétention interrompue',
   CREATE_PRODUCER_ACCESS_REQUEST:    'Demande d\'accès producteur',

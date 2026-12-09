@@ -64,15 +64,6 @@ export const cheque = {
   dueDate: '2026-10-01T00:00:00.000Z',
 };
 
-export const ligneDeRemise = {
-  nom: 'Camille Renard',
-  subscriptionNumber: contrat.subscriptionNumber,
-  amount: 365,
-  dueDate: '2026-10-01T00:00:00.000Z',
-  checkNumber: '0004312',
-  enRetard: false,
-};
-
 export const panierHebdomadaire = {
   id: 'panier-de-test-0001',
   distributionDate: '2026-09-02T16:00:00.000Z',

@@ -6,6 +6,7 @@ import { asyncHandler } from '../middlewares/error.middleware.js';
 import emailService from '../services/email.service.js';
 import {
   HttpBadRequestError,
+  HttpConflictError,
   HttpUnauthorizedError,
   HttpNotFoundError,
   httpStatusCodes,
@@ -18,6 +19,8 @@ import { confirmPassword } from '../services/reauth.service.js';
 import { announceWithdrawal, releaseUpcomingShifts } from '../services/shiftRelease.service.js';
 import { revokeProducerAccess } from '../services/producerAccess.service.js';
 import { DELETED_ACCOUNT_RETENTION_DAYS } from '../jobs/dataRetention.job.js';
+import { CONTACT_EMAIL } from '../config/association.js';
+import { parisIsoDay, parisMidnight } from '../utils/parisDate.js';
 
 /* Coût du hachage des mots de passe.
 
@@ -146,7 +149,7 @@ const register = asyncHandler(async (req, res) => {
     const registerCheck = RegisterSchema.safeParse(req.body);
     if (!registerCheck.success) throw new HttpBadRequestError(registerCheck.error.issues[0].message);
 
-    const { email, firstName, lastName, phone, cguVersion } = registerCheck.data;
+    const { email, firstName, lastName, phone, cguVersion, newsletterOptIn } = registerCheck.data;
 
     const pwdCheck = PasswordSchema.safeParse(password);
     if (!pwdCheck.success) throw new HttpBadRequestError(pwdCheck.error.issues[0].message);
@@ -182,6 +185,7 @@ const register = asyncHandler(async (req, res) => {
             firstName: normalizeFirstName(firstName),
             lastName: normalizeLastName(lastName),
             phone,
+            newsletterOptIn,
             emailVerified: false,
             emailVerifyToken: emailVerifyTokenHash,
             emailVerifyTokenExpiry,
@@ -588,12 +592,12 @@ const exportMe = asyncHandler(async (req, res) => {
                     payments: {
                         select: {
                             amount: true,
+                            method: true,
                             status: true,
                             checkNumber: true,
                             receivedAt: true,
                             dueDate: true,
-                            depositedAt: true,
-                            paidAt: true,
+                            remittedAt: true,
                         }
                     },
                 }
@@ -688,6 +692,22 @@ const exportMe = asyncHandler(async (req, res) => {
     });
 });
 
+/* Contrat en cours : abonnement en attente, actif ou en pause, ou commande de
+   contrat annexe acceptée dont une livraison reste à venir, aujourd'hui compris. */
+async function hasRunningContract(userId, now = new Date()) {
+    const debutDuJour = parisMidnight(parisIsoDay(now));
+    const [abonnements, commandes] = await Promise.all([
+        prisma.subscription.count({
+            where: { userId, status: { in: ['PENDING', 'ACTIVE', 'PAUSED'] } },
+        }),
+        prisma.extraContractOrder.count({
+            where: { userId, status: 'ACCEPTED', lines: { some: { date: { date: { gte: debutDuJour } } } } },
+        }),
+    ]);
+
+    return abonnements + commandes > 0;
+}
+
 // Suppression du compte — soft delete + déconnexion immédiate (RGPD art. 17)
 const deleteMe = asyncHandler(async (req, res) => {
     const user = await prisma.user.findUnique({ where: { id: req.user.id } });
@@ -704,6 +724,12 @@ const deleteMe = asyncHandler(async (req, res) => {
         if (activeAdminCount <= 1) {
             throw new HttpBadRequestError('Impossible de supprimer le dernier administrateur');
         }
+    }
+
+    if (await hasRunningContract(user.id)) {
+        throw new HttpConflictError(
+            `Votre compte porte un contrat en cours : sa suppression passe par l'équipe, qui règle la fin du contrat avec le producteur. Écrivez-nous à ${CONTACT_EMAIL}.`
+        );
     }
 
     await confirmPassword(req, req.body?.password, {

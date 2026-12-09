@@ -20,7 +20,7 @@ const FAMILIES = [
           'Voir le nombre d’adhérents, de contrats en cours, de fermes partenaires et de demandes qui attendent une réponse.',
           'Suivre la liste « à faire cette semaine » : chaque ligne mène droit à l’écran concerné.',
           'Préparer la prochaine distribution : la date, le nombre de paniers, les bénévoles inscrits.',
-          'Savoir où en sont les règlements : ce qui est encaissé, ce qui reste à encaisser.'
+          'Savoir où en sont les règlements : ce qui est reçu, ce qui reste à recevoir.'
         ]
       },
       {
@@ -66,7 +66,7 @@ const FAMILIES = [
   {
     id: 'adherents',
     title: 'Les adhérents et leurs contrats',
-    lead: 'De la demande reçue sur le site jusqu’au chèque encaissé.',
+    lead: 'De la demande reçue sur le site jusqu’au règlement : chèque remis à la ferme ou virement reçu.',
     screens: [
       {
         title: 'Utilisateurs',
@@ -102,8 +102,11 @@ const FAMILIES = [
           'Filtrer par état (actif, en attente, en pause, résilié) et par formule.',
           'Ouvrir une fiche : retraits déjà faits, retraits restants, pauses posées, point de retrait.',
           'Repérer au badge « Solidaire » les contrats au tarif solidaire.',
-          'Enregistrer les chèques reçus, en une, deux ou quatre fois — le contrat devient alors actif.',
-          'Corriger une saisie de chèque erronée.',
+          'Enregistrer le règlement, en une, deux ou quatre fois : les chèques reçus, ou l’échéancier des virements — le contrat devient alors actif.',
+          'Pour des virements, donner à l’adhérent le libellé, le numéro du contrat ; l’IBAN de la ferme se remet en dehors du site.',
+          'Pointer un virement « reçu » d’un clic, quand la ferme signale son arrivée.',
+          'Remettre à la ferme, d’un bouton, les chèques en main d’un contrat : ils passent « remis à la ferme », la ferme les encaisse chacun dans son mois.',
+          'Corriger un règlement : une saisie erronée, un chèque rejeté ou un virement manquant que la ferme signale (le contrat redevient dû d’autant), un chèque rendu ou un virement annulé.',
           'Mettre un contrat en pause (deux semaines par contrat au maximum), puis le reprendre.',
           'Résilier un contrat, ou rouvrir le contrat signé au format PDF.'
         ]
@@ -126,11 +129,11 @@ const FAMILIES = [
       {
         title: 'Trésorerie',
         path: '/admin/tresorerie',
-        purpose: 'Tous les chèques de l’association, rangés du plus proche au plus lointain.',
+        purpose: 'Tous les chèques et virements de l’association, rangés par mois d’encaissement.',
         abilities: [
-          'Voir d’un coup d’œil ce qui est en main, en retard, en banque et déjà encaissé.',
-          'Sélectionner plusieurs chèques et les passer ensemble « déposés en banque », puis « encaissés ».',
-          'Signaler un chèque rejeté : le contrat concerné redevient dû d’autant.',
+          'Voir d’un coup d’œil les chèques en main et remis à la ferme, les virements attendus et reçus.',
+          'Filtrer par état : à traiter, chèques en main ou remis, virements attendus ou reçus, rejetés ou manquants, rendus ou annulés.',
+          'Repérer les chèques rejetés et les virements manquants : on les corrige depuis la fiche du contrat.',
           'Retrouver un chèque par adhérent, par numéro de contrat ou par numéro de chèque.'
         ]
       },

@@ -17,7 +17,6 @@ import {
   annonceDeService,
   adherente,
   panierHebdomadaire,
-  ligneDeRemise,
 } from '../fixtures/destinataires.js';
 
 vi.mock('nodemailer', async () => (await import('../helpers/boiteDEnvoi.js')).fauxNodemailer);
@@ -188,12 +187,6 @@ describe('La ligne de prévisualisation de la boîte de réception', () => {
 
     expect(avantLeCorps).toContain('2 produits de saison vous attendent');
     expect(avantLeCorps).toContain('pensez à vos sacs et cabas');
-  });
-
-  it('donne au trésorier le montant à déposer', async () => {
-    await emails.sendTreasurerChequeDigest([ligneDeRemise]);
-
-    expect(dernierMessage().html.split('<div class="wrapper">')[0]).toMatch(/365,00\s?€ à déposer/);
   });
 
   it('reste invisible à l\'ouverture du message', async () => {

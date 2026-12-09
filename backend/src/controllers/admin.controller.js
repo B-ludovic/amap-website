@@ -1009,9 +1009,9 @@ const getStats = asyncHandler(async (req, res) => {
     where: { status: 'UNREAD' }
   });
 
-  /* Règlements : l'AMAP encaisse des chèques échelonnés, donc le montant
-     encaissé se lit sur `paidAmount` et le reste dû sur l'écart au prix du
-     contrat. Seuls les contrats vivants entrent dans le calcul. */
+  /* Règlements : `paidAmount` compte les chèques reçus, en main ou remis à la
+     ferme ; le reste dû est l'écart au prix du contrat. Seuls les contrats
+     vivants entrent dans le calcul. */
   const engagedStatuses = ['ACTIVE', 'PAUSED'];
   const amounts = await prisma.subscription.aggregate({
     where: { status: { in: engagedStatuses } },

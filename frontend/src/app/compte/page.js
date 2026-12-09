@@ -7,7 +7,8 @@ import Image from 'next/image';
 import { useAuth } from '../../contexts/AuthContext';
 import { useModal } from '../../contexts/ModalContext';
 import api, { auth as authApi } from '../../lib/api';
-import { dayMonthYearLong } from '../../lib/format';
+import { dayMonthYearLong, parisMonthYear } from '../../lib/format';
+import { isTransfer } from '../../lib/payments';
 import { CONTACT_EMAIL } from '../../constants/association';
 import PermanencesCard from '../../components/account/PermanencesCard';
 import ExtraContractsCard from '../../components/account/ExtraContractsCard';
@@ -37,18 +38,38 @@ const SIZE_LABEL = { SMALL: 'petit panier', LARGE: 'grand panier' };
 const SIZE_WEIGHT = { SMALL: '2 à 4 kg', LARGE: '6 à 8 kg' };
 const ROLE_LABEL = { MEMBER: 'Adhérent', VOLUNTEER: 'Bénévole', ADMIN: 'Administrateur', PRODUCER: 'Producteur' };
 
-/* Le sort de chaque chèque, dit du point de vue de celui qui l'a écrit. Un
-   adhérent ne se demande pas dans quel état est une ligne de sa fiche : il se
-   demande quand la somme quittera son compte. La phrase répond donc à ça, et la
-   date qu'elle porte change de nature selon l'étape — une échéance tant que rien
-   n'est parti, un fait accompli ensuite. */
+/* Le sort de chaque échéance, dit du point de vue de l'adhérent : le mois où la
+   ferme encaisse le chèque, celui noté au dos, ou le mois du virement. */
 const CHEQUE_PHRASE = {
-  RECEIVED: (cheque, date) => `à encaisser le ${date(cheque.dueDate)}`,
-  DEPOSITED: (cheque, date) => `remis en banque le ${date(cheque.depositedAt ?? cheque.dueDate)}`,
-  SUCCEEDED: (cheque, date) => `encaissé le ${date(cheque.paidAt ?? cheque.dueDate)}`,
+  RECEIVED: (cheque) => `encaissement par la ferme en ${parisMonthYear(cheque.dueDate)}`,
+  REMITTED: (cheque) => `remis à la ferme, encaissement en ${parisMonthYear(cheque.dueDate)}`,
   FAILED: () => 'rejeté par la banque — contactez-nous',
   RETURNED: () => 'rendu'
 };
+
+const TRANSFER_PHRASE = {
+  EXPECTED: (virement) => `virement attendu en ${parisMonthYear(virement.dueDate)}`,
+  RECEIVED: (virement) => `virement de ${parisMonthYear(virement.dueDate)}, reçu par la ferme`,
+  FAILED: () => 'virement manquant — contactez-nous',
+  RETURNED: () => 'annulé'
+};
+
+const paymentPhrase = (payment) => (
+  (isTransfer(payment) ? TRANSFER_PHRASE : CHEQUE_PHRASE)[payment.status] ?? (() => payment.status)
+)(payment);
+
+/* « 4 chèques » ou « 4 virements », et ce que dit la ligne sous le nombre. */
+function reglementResume(lignes) {
+  const parVirement = lignes.some(isTransfer);
+  const prochaine = nextCheque(lignes);
+  return {
+    parVirement,
+    nombre: `${lignes.length} ${plural(lignes.length, parVirement ? 'virement' : 'chèque', parVirement ? 'virements' : 'chèques')}`,
+    suite: prochaine
+      ? `prochain ${parVirement ? 'virement' : 'encaissement'} en ${parisMonthYear(prochaine.dueDate)}`
+      : parVirement ? 'aucun virement à venir' : 'tous encaissés'
+  };
+}
 
 /* La maquette pose une quantité à droite de chaque ligne du panier ; le modèle
    de données n'en porte pas (WeeklyBasketItem n'a que le produit). La catégorie
@@ -123,6 +144,13 @@ function nextConfirmedShift(myShifts) {
   return (myShifts ?? [])
     .filter((volunteer) => volunteer.status === 'CONFIRMED' && toDate(volunteer.shift?.distributionDate) >= now)
     .sort((a, b) => new Date(a.shift.distributionDate) - new Date(b.shift.distributionDate))[0] ?? null;
+}
+
+/* La prochaine échéance : chèque en main ou remis, virement attendu, mois à venir. */
+function nextCheque(cheques) {
+  const now = Date.now();
+  return cheques.find((cheque) => ['RECEIVED', 'REMITTED', 'EXPECTED'].includes(cheque.status)
+    && toDate(cheque.dueDate) >= now) ?? null;
 }
 
 export default function ComptePage() {
@@ -312,11 +340,9 @@ export default function ComptePage() {
     : null;
   const progress = totalWeeks ? Math.round((currentWeek / totalWeeks) * 100) : 0;
 
-  /* Les chèques arrivent déjà triés par échéance. Le prochain encaissement est
-     le premier que l'association détient encore : ceux qui sont partis en banque
-     ne demandent plus rien à l'adhérent. */
+  // Les échéances arrivent déjà triées par mois d'encaissement.
   const cheques = subscription?.payments ?? [];
-  const prochainEncaissement = cheques.find((cheque) => cheque.status === 'RECEIVED') ?? null;
+  const reglement = reglementResume(cheques);
 
   const pauses = subscription?.pauses ?? [];
   const pauseDaysUsed = pauses.reduce(
@@ -327,7 +353,7 @@ export default function ComptePage() {
   const pausesLeft = Math.max(0, PAUSE_WEEKS_ALLOWED - pauseWeeksUsed);
 
   const upcomingCheques = upcoming?.payments ?? [];
-  const upcomingNextCheque = upcomingCheques.find((cheque) => cheque.status === 'RECEIVED') ?? null;
+  const upcomingReglement = reglementResume(upcomingCheques);
 
   const pickup = subscription?.pickupLocation;
   const nextPickupDate = basket?.distributionDate ?? null;
@@ -495,38 +521,27 @@ export default function ComptePage() {
                       {totalWeeks ? `soit ${euro(subscription.price / totalWeeks)} la semaine` : 'sur la saison'}
                     </div>
                   </div>
-                  {/* « Reste 888 € » s'affichait ici à quelqu'un qui avait remis
-                      son enveloppe le mois précédent : l'espace adhérent ne
-                      connaissait que le montant encaissé, pas les chèques
-                      détenus. Il dit maintenant ce que l'association a en main
-                      et quand le prochain partira en banque — la seule question
-                      que se pose celui qui doit provisionner son compte. */}
+                  {/* Nombre d'échéances et mois de la prochaine. */}
                   <div className="account-sub-stat">
                     <div className="account-label">Règlement</div>
                     <div className="account-sub-amount">
-                      {cheques.length > 0
-                        ? `${cheques.length} ${plural(cheques.length, 'chèque', 'chèques')}`
-                        : euro(subscription.paidAmount)}
+                      {cheques.length > 0 ? reglement.nombre : euro(subscription.paidAmount)}
                     </div>
                     <div className="account-sub-hint">
-                      {cheques.length === 0
-                        ? 'à remettre lors d’une permanence'
-                        : prochainEncaissement
-                          ? `prochain encaissement le ${dayMonthYearLong(prochainEncaissement.dueDate)}`
-                          : 'tous encaissés'}
+                      {cheques.length === 0 ? 'à remettre lors d’une permanence' : reglement.suite}
                     </div>
                   </div>
                 </div>
 
                 {cheques.length > 0 && (
                   <div className="account-cheques">
-                    <div className="account-label">Vos chèques</div>
+                    <div className="account-label">{reglement.parVirement ? 'Vos virements' : 'Vos chèques'}</div>
                     <ul className="account-cheques-list">
                       {cheques.map((cheque) => (
                         <li key={cheque.id} className="account-cheques-item">
                           <span className="account-cheques-amount">{euro(cheque.amount)}</span>
                           <span className="account-cheques-state">
-                            {(CHEQUE_PHRASE[cheque.status] ?? (() => cheque.status))(cheque, dayMonthYearLong)}
+                            {paymentPhrase(cheque)}
                           </span>
                           {cheque.checkNumber && (
                             <span className="account-cheques-number">n° {cheque.checkNumber}</span>
@@ -534,6 +549,11 @@ export default function ComptePage() {
                         </li>
                       ))}
                     </ul>
+                    {reglement.parVirement && (
+                      <p className="account-cheques-note">
+                        Libellé à indiquer sur chaque virement : <strong>{subscription.subscriptionNumber}</strong>.
+                      </p>
+                    )}
                     <p className="account-cheques-note">
                       Une suspension de panier ne modifie pas ces montants : l’engagement
                       couvre la saison entière, c’est ce qui permet au producteur de semer
@@ -642,16 +662,10 @@ export default function ComptePage() {
                   <div className="account-sub-stat">
                     <div className="account-label">Règlement</div>
                     <div className="account-sub-amount">
-                      {upcomingCheques.length > 0
-                        ? `${upcomingCheques.length} ${plural(upcomingCheques.length, 'chèque', 'chèques')}`
-                        : 'En attente'}
+                      {upcomingCheques.length > 0 ? upcomingReglement.nombre : 'En attente'}
                     </div>
                     <div className="account-sub-hint">
-                      {upcomingCheques.length === 0
-                        ? 'à remettre lors d’une permanence'
-                        : upcomingNextCheque
-                          ? `prochain encaissement le ${dayMonthYearLong(upcomingNextCheque.dueDate)}`
-                          : 'tous encaissés'}
+                      {upcomingCheques.length === 0 ? 'à remettre lors d’une permanence' : upcomingReglement.suite}
                     </div>
                   </div>
                 </div>
@@ -743,7 +757,7 @@ export default function ComptePage() {
               <p className="account-data-text">
                 {user.newsletterOptIn
                   ? 'Vous recevez la lettre d’information de l’AMAP : le panier de la semaine, les recettes, les nouvelles des producteurs.'
-                  : 'Vous ne recevez plus la lettre d’information de l’AMAP.'}
+                  : 'Vous ne recevez pas la lettre d’information de l’AMAP.'}
               </p>
               <p className="account-mail-note">
                 Les annonces qui touchent à votre contrat — fermeture de l&apos;AMAP, distribution
@@ -759,7 +773,7 @@ export default function ComptePage() {
                   {newsletterStatus === 'working' && 'Enregistrement…'}
                   {newsletterStatus === 'idle' && (user.newsletterOptIn
                     ? 'Ne plus recevoir la lettre d’information'
-                    : 'Recevoir de nouveau la lettre d’information')}
+                    : 'Recevoir la lettre d’information')}
                 </button>
               </div>
             </div>

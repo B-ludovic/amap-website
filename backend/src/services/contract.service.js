@@ -67,7 +67,7 @@ async function launchBrowser() {
 class ContractService {
   // Générer le contrat PDF pour un abonnement //
   
-  async generateContract(subscription, user, paymentType = '1') {
+  async generateContract(subscription, user, paymentType = '1', method = 'CHEQUE') {
     const isDev = process.env.NODE_ENV !== 'production';
     if (isDev) {
       console.log('[DEV] Génération contrat pour subscription ID:', subscription?.id);
@@ -94,7 +94,7 @@ class ContractService {
     }
 
     // Préparer les données
-    const data = this.prepareContractData(subscription, user, paymentType);
+    const data = this.prepareContractData(subscription, user, paymentType, method);
     if (logoBase64) data.logoBase64 = logoBase64;
 
     // Générer le HTML
@@ -137,7 +137,7 @@ class ContractService {
 
   // Préparer les données pour le template //
 
-  prepareContractData(subscription, user, paymentType = '1') {
+  prepareContractData(subscription, user, paymentType = '1', method = 'CHEQUE') {
     const subscriptionTypeLabel = subscription.type === 'ANNUAL' 
       ? 'Abonnement Annuel' 
       : 'Abonnement Découverte (3 mois)';
@@ -210,7 +210,10 @@ class ContractService {
        Aucun tarif n'est modifié ici — on énonce un nombre que le serveur
        calculait déjà pour créer l'abonnement, et qu'il gardait pour lui. */
     const memberAmount = euroAmount(subscription.price);
-    const memberInstallments = formatInstallments(splitPayment(subscription.price, paymentType));
+    const memberInstallments = formatInstallments(
+      splitPayment(subscription.price, paymentType),
+      method === 'TRANSFER' ? 'virement' : 'chèque'
+    );
 
     /* Année de la saison, déduite de l'abonnement et non écrite dans le gabarit.
        Elle y figurait en dur — « Saison 2026 », « débité début janvier 2026 » —
@@ -287,9 +290,10 @@ class ContractService {
       isAnnual: subscription.type === 'ANNUAL',
       isSmallBasket: subscription.basketSize === 'SMALL',
       isSolidarity: subscription.pricingType === 'SOLIDARITY',
-      isPayment1: paymentType === '1',
-      isPayment2: paymentType === '2',
-      isPayment4: paymentType === '4',
+      // Le contrat ne connaît que le chèque : aucune case pour un payeur par virement.
+      isPayment1: method === 'CHEQUE' && paymentType === '1',
+      isPayment2: method === 'CHEQUE' && paymentType === '2',
+      isPayment4: method === 'CHEQUE' && paymentType === '4',
 
       // Date du jour et ville de signature
       contractDate: new Date().toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' }),

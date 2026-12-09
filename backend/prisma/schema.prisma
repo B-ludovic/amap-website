@@ -28,16 +28,15 @@ model User {
 
   tokenVersion     Int       @default(1)
 
-  // Opposition à la lettre d'information. Le booléen porte l'état du jour, la
-  // date porte la preuve : l'article 21 du RGPD demande de pouvoir montrer quand
-  // l'opposition a été exercée, pas seulement qu'elle l'est.
+  // Lettre d'information : accord donné par une case décochée à l'inscription.
+  // Le booléen porte l'état du jour, la date porte la preuve du retrait.
   //
   // Aucun jeton de désabonnement stocké ici : le lien des emails est signé à la
   // volée (src/utils/unsubscribeToken.js). Une colonne de jetons aurait exigé
   // d'en semer un dans chaque ligne existante le jour de la migration, puis de
   // n'en oublier aucune à la création d'un compte — deux occasions de laisser un
   // adhérent sans lien valide.
-  newsletterOptIn    Boolean   @default(true)
+  newsletterOptIn    Boolean   @default(false)
   newsletterOptOutAt DateTime?
 
   subscriptions       Subscription[]
@@ -547,28 +546,26 @@ model Payment {
   subscriptionId    String
   amount            Float
   status            PaymentStatus @default(RECEIVED)
+  // Un seul moyen par contrat : tout en chèques ou tout en virements.
+  method            PaymentMethod @default(CHEQUE)
 
   // Relevé si le trésorier en a le temps, jamais exigé : on ne saisit pas un
   // numéro à sept chiffres debout devant une file d'attente.
   checkNumber       String?
 
-  // receivedAt est la remise en main propre, createdAt la saisie. Elles
-  // coïncident à une permanence, pas quand le pointage se fait le lendemain.
-  receivedAt        DateTime
+  // Chèque : la remise en main propre. Virement : le jour où l'arrivée est
+  // pointée, vide tant qu'il est attendu. createdAt est la saisie.
+  receivedAt        DateTime?
 
-  // Dépôt prévu, déplaçable : une échéance est un plan, pas un engagement.
+  // Mois d'encaissement par la ferme (celui écrit au dos d'un chèque) ; déplaçable.
   dueDate           DateTime
-  depositedAt       DateTime?
-  paidAt            DateTime?
+  remittedAt        DateTime?
 
   // Garde anti-doublon de l'avis envoyé à l'adhérent avant l'encaissement, sur
   // le modèle de Subscription.renewalReminderSentAt.
   reminderSentAt    DateTime?
 
-  // Même garde, côté trésorier. Deux colonnes et non une : les deux rappels ne
-  // partent pas au même moment (30 jours avant pour l'adhérent, 7 jours avant
-  // pour le dépôt) et l'un ne doit pas éteindre l'autre. Cette date-ci est
-  // relevée à chaque relance, ce qui espace les rappels d'un chèque oublié.
+  // Plus écrite ni lue depuis le retrait du récapitulatif au trésorier.
   treasurerNotifiedAt DateTime?
 
   subscription      Subscription @relation(fields: [subscriptionId], references: [id])
@@ -581,11 +578,16 @@ model Payment {
 }
 
 enum PaymentStatus {
-  RECEIVED    // dans la pochette du trésorier
-  DEPOSITED   // remis en banque, encaissement en attente
-  SUCCEEDED   // encaissé
-  FAILED      // rejeté, sans provision
-  RETURNED    // rendu à l'adhérent, contrat annulé
+  EXPECTED    // virement attendu
+  RECEIVED    // chèque dans la pochette du trésorier ; virement reçu par la ferme
+  REMITTED    // chèque remis à la ferme, qui l'encaisse dans son mois
+  FAILED      // chèque rejeté ou virement manquant, signalé par la ferme
+  RETURNED    // chèque rendu ou virement annulé, contrat résilié
+}
+
+enum PaymentMethod {
+  CHEQUE
+  TRANSFER
 }
 
 
@@ -1035,6 +1037,7 @@ enum AuditAction {
   LIFT_EMAIL_SUPPRESSION
   // Critique — de l'argent entre en base, ou en sort
   RECORD_CHEQUES_RECEIVED
+  RECORD_TRANSFER_SCHEDULE
   UPDATE_PAYMENT_STATUS
   FAILED_PAYMENT_REAUTH
   /* Passage du job de rétention, consigné même quand il n'a rien purgé : sans

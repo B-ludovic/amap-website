@@ -34,6 +34,7 @@ export const RegisterSchema = z.object({
   lastName: z.string().trim().min(1, 'Nom requis').max(80, 'Nom : 80 caractères maximum').regex(/^[\p{L}\p{M}\s'’-]+$/u, 'Nom invalide'),
   phone: z.string().trim().regex(/^[0-9+\s.-]{6,20}$/, 'Téléphone invalide').transform(normalizePhone),
   cguVersion: cguEnVigueur('Acceptez les conditions générales d\'utilisation pour créer votre compte.'),
+  newsletterOptIn: z.boolean().default(false),
 });
 
 export const ProducerSchema = z.object({

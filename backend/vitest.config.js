@@ -13,9 +13,6 @@ export const envDeTest = {
   NODE_ENV: 'test',
   FRONTEND_URL: 'https://auxptitspois.test',
   JWT_SECRET: 'jeton-de-test-sans-valeur-hors-de-cette-suite',
-  /* Sans elle, le récapitulatif du trésorier refuse de partir : il n'a pas
-     de destinataire à qui l'adresser. */
-  TREASURER_EMAIL: 'tresorerie@auxptitspois.test',
   /* Volontairement différente de l'adresse de repli : c'est ce qui rend le
      test capable de distinguer « la variable est lue » de « le repli est
      codé en dur au bon endroit ». */

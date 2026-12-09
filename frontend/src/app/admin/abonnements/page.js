@@ -7,27 +7,9 @@ import AdminModal from '../../../components/admin/AdminModal';
 import AdminPagination from '../../../components/admin/AdminPagination';
 import ChequesModal from '../../../components/admin/ChequesModal';
 import ChequeCorrectionModal from '../../../components/admin/ChequeCorrectionModal';
-import { monthYear, numericDate, euro, plural } from '../../../lib/format';
+import { monthYear, numericDate, euro, plural, parisMonthYear } from '../../../lib/format';
+import { paymentStatus, isTransfer } from '../../../lib/payments';
 import '../../../styles/admin/subscriptions.css';
-
-/* Le statut d'un chèque décrit un lieu — la pochette du trésorier, la banque, le
-   compte — plutôt qu'un état abstrait. « acquis » marque ceux dont la date
-   affichée est un fait accompli et non une échéance à venir. */
-const CHEQUE_STATUS = {
-  RECEIVED: { label: 'En main', tone: 'admin-badge-amber', acquis: false },
-  DEPOSITED: { label: 'Déposé', tone: 'admin-badge-brown', acquis: true },
-  SUCCEEDED: { label: 'Encaissé', tone: 'admin-badge-green', acquis: true },
-  FAILED: { label: 'Rejeté', tone: 'admin-badge-red', acquis: true },
-  RETURNED: { label: 'Rendu', tone: '', acquis: true }
-};
-
-/* Le pas suivant du chèque, quand il en a un. Ces deux mouvements suivent le
-   trajet du papier et se font d'un clic : c'est le geste répété du trésorier.
-   Tout le reste passe par la correction, et donc par le mot de passe. */
-const NEXT_STEP = {
-  RECEIVED: { status: 'DEPOSITED', label: 'Déposer en banque' },
-  DEPOSITED: { status: 'SUCCEEDED', label: 'Marquer encaissé' }
-};
 
 const STATUS = {
   ACTIVE: { label: 'Actif', tone: 'admin-badge-green' },
@@ -71,7 +53,8 @@ export default function AdminSubscriptionsPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [chequesOpen, setChequesOpen] = useState(false);
+  // Moyen de la modale d'enregistrement ouverte : 'CHEQUE', 'TRANSFER' ou null.
+  const [reglementOuvert, setReglementOuvert] = useState(null);
   const [chequeACorriger, setChequeACorriger] = useState(null);
 
   const debounceRef = useRef(null);
@@ -133,13 +116,34 @@ export default function AdminSubscriptionsPage() {
     }
   };
 
-  const avancerCheque = async (cheque) => {
-    const pas = NEXT_STEP[cheque.status];
-    if (!pas) return;
+  // Tous les chèques en main du contrat quittent la pochette ensemble.
+  const remettreALaFerme = () => {
+    const enMain = (selected.payments ?? []).filter((cheque) => !isTransfer(cheque) && cheque.status === 'RECEIVED');
+    const total = enMain.reduce((somme, cheque) => somme + cheque.amount, 0);
 
+    showConfirm(
+      'Remis à la ferme',
+      `${enMain.length} ${plural(enMain.length, 'chèque', 'chèques')} du contrat ${selected.subscriptionNumber}, pour ${euro(total)}, ${plural(enMain.length, 'sera marqué remis', 'seront marqués remis')} à la ferme.`,
+      async () => {
+        setBusy(true);
+        try {
+          await api.subscriptions.remitCheques(selected.id);
+          await reloadSelected();
+          showSuccess('Remise enregistrée', `${enMain.length} ${plural(enMain.length, 'chèque remis', 'chèques remis')} à la ferme.`);
+        } catch (error) {
+          showError('Erreur', error.message);
+        } finally {
+          setBusy(false);
+        }
+      }
+    );
+  };
+
+  // La ferme a signalé l'arrivée d'un virement : un pas en avant, sans mot de passe.
+  const virementRecu = async (virement) => {
     setBusy(true);
     try {
-      await api.subscriptions.updateCheque(selected.id, cheque.id, { status: pas.status });
+      await api.subscriptions.updateCheque(selected.id, virement.id, { status: 'RECEIVED' });
       await reloadSelected();
     } catch (error) {
       showError('Erreur', error.message);
@@ -240,14 +244,15 @@ export default function AdminSubscriptionsPage() {
   const daysUsed = selected ? pauseDaysUsed(selected.pauses) : 0;
   const due = selected ? Math.max(0, selected.price - selected.paidAmount) : 0;
 
-  /* Les chèques ne se saisissent qu'une fois. Tant qu'aucun n'est enregistré et
-     que le contrat n'est pas clos, la remise reste à faire — y compris sur un
-     contrat déjà actif, cas de ceux créés avant ce suivi. */
+  /* Le règlement ne se saisit qu'une fois, en chèques ou en virements. Tant que
+     rien n'est enregistré et que le contrat n'est pas clos, il reste à faire —
+     y compris sur un contrat déjà actif, cas de ceux créés avant ce suivi. */
   const cheques = selected?.payments ?? [];
   const remiseAFaire = selected !== null
     && cheques.length === 0
     && selected.status !== 'CANCELLED'
     && selected.status !== 'EXPIRED';
+  const enMain = cheques.filter((cheque) => !isTransfer(cheque) && cheque.status === 'RECEIVED').length;
 
   return (
     <div className="admin-subs">
@@ -429,35 +434,31 @@ export default function AdminSubscriptionsPage() {
             )}
           </dl>
 
-          {/* Les chèques eux-mêmes. « X € encaissé » ne disait pas où était
-              l'argent : détenu par l'association, parti en banque, ou crédité.
-              Chaque bande le dit, avec la date à laquelle elle doit partir. */}
+          {/* Chaque échéance : où en est-elle, et le mois où la ferme l'encaisse. */}
           {cheques.length > 0 && (
             <div className="admin-cheques-list">
               {cheques.map((cheque, index) => {
-                const etat = CHEQUE_STATUS[cheque.status] ?? { label: cheque.status, tone: '', acquis: true };
+                const etat = paymentStatus(cheque);
                 return (
                   <article key={cheque.id} className="admin-cheques-row">
                     <span className="admin-cheques-row-rank">{index + 1}</span>
                     <span className="admin-cheques-row-amount">{euro(cheque.amount)}</span>
                     <span className="admin-cheques-row-date">
-                      {etat.acquis
-                        ? numericDate(cheque.depositedAt ?? cheque.paidAt ?? cheque.dueDate)
-                        : `à déposer le ${numericDate(cheque.dueDate)}`}
+                      {isTransfer(cheque) ? 'virement de ' : 'encaissement en '}{parisMonthYear(cheque.dueDate)}
                     </span>
                     {cheque.checkNumber && (
                       <span className="admin-cheques-row-number">n° {cheque.checkNumber}</span>
                     )}
                     <span className={`admin-badge ${etat.tone}`}>{etat.label}</span>
                     <span className="admin-cheques-row-actions">
-                      {NEXT_STEP[cheque.status] && (
+                      {isTransfer(cheque) && cheque.status === 'EXPECTED' && (
                         <button
                           type="button"
                           className="admin-btn-link"
-                          onClick={() => avancerCheque(cheque)}
+                          onClick={() => virementRecu(cheque)}
                           disabled={busy}
                         >
-                          {NEXT_STEP[cheque.status].label}
+                          Reçu
                         </button>
                       )}
                       <button
@@ -479,8 +480,18 @@ export default function AdminSubscriptionsPage() {
             {/* L'activation n'est plus un geste séparé : elle découle de la
                 remise. Un contrat actif a donc toujours son règlement en face. */}
             {remiseAFaire && (
-              <button type="button" className="admin-btn-primary" onClick={() => setChequesOpen(true)}>
+              <button type="button" className="admin-btn-primary" onClick={() => setReglementOuvert('CHEQUE')}>
                 Chèques reçus
+              </button>
+            )}
+            {remiseAFaire && (
+              <button type="button" className="admin-btn-primary" onClick={() => setReglementOuvert('TRANSFER')}>
+                Échéancier de virements
+              </button>
+            )}
+            {enMain > 0 && (
+              <button type="button" className="admin-btn-primary" onClick={remettreALaFerme} disabled={busy}>
+                Remis à la ferme ({enMain})
               </button>
             )}
             <button type="button" className="admin-btn-ghost" onClick={handleContract}>
@@ -510,13 +521,17 @@ export default function AdminSubscriptionsPage() {
         </AdminModal>
       )}
 
-      {selected && chequesOpen && (
+      {selected && reglementOuvert && (
         <ChequesModal
           subscription={selected}
-          onClose={() => setChequesOpen(false)}
+          method={reglementOuvert}
+          onClose={() => setReglementOuvert(null)}
           onRecorded={() => {
-            setChequesOpen(false);
-            showSuccess('Chèques enregistrés', 'Le règlement est rattaché au contrat.');
+            showSuccess(
+              reglementOuvert === 'TRANSFER' ? 'Échéancier enregistré' : 'Chèques enregistrés',
+              'Le règlement est rattaché au contrat.'
+            );
+            setReglementOuvert(null);
             refresh();
           }}
         />

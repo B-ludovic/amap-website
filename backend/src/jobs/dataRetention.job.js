@@ -175,7 +175,7 @@ async function purgeProducerInquiries() {
      alors sur updatedAt, qui porte la date du dernier geste administratif. */
   const { count } = await prisma.producerInquiry.deleteMany({
     where: {
-      status: { in: ['REJECTED', 'ARCHIVED'] },
+      status: { in: ['ACCEPTED', 'REJECTED', 'ARCHIVED'] },
       OR: [
         { respondedAt: { lte: cutoff } },
         { respondedAt: null, updatedAt: { lte: cutoff } },

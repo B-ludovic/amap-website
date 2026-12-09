@@ -54,7 +54,17 @@ const RecordChequesSchema = z.object({
   checkNumbers: z.array(z.string().trim().max(20)).optional()
 });
 
-const PaymentStatusSchema = z.enum(['RECEIVED', 'DEPOSITED', 'SUCCEEDED', 'FAILED', 'RETURNED']);
+// Échéancier de virements : même modalité et même calendrier que les chèques.
+const RecordTransfersSchema = z.object({
+  paymentType: z.enum(PAYMENT_TYPES, { message: 'Modalité de règlement invalide' })
+});
+
+const PaymentStatusSchema = z.enum(['EXPECTED', 'RECEIVED', 'REMITTED', 'FAILED', 'RETURNED']);
+
+const STATUSES_BY_METHOD = {
+  CHEQUE: ['RECEIVED', 'REMITTED', 'FAILED', 'RETURNED'],
+  TRANSFER: ['EXPECTED', 'RECEIVED', 'FAILED', 'RETURNED']
+};
 
 const UpdatePaymentSchema = z.object({
   status: PaymentStatusSchema.optional(),
@@ -63,10 +73,10 @@ const UpdatePaymentSchema = z.object({
   password: z.string().optional()
 });
 
-/* Ce que l'association détient réellement : le chèque est dans la pochette, à la
-   banque, ou crédité. Un chèque rejeté ou rendu à l'adhérent ne couvre plus
-   rien, et le contrat redevient dû d'autant. */
-const HELD_STATUSES = ['RECEIVED', 'DEPOSITED', 'SUCCEEDED'];
+/* Ce qui couvre le contrat : le chèque est dans la pochette ou remis à la ferme,
+   le virement est arrivé. Un virement attendu ne couvre encore rien ; un chèque
+   rejeté ou rendu, un virement manquant ou annulé non plus. */
+const HELD_STATUSES = ['RECEIVED', 'REMITTED'];
 
 /* paidAmount est un reflet, jamais une saisie : il se relit depuis les chèques à
    chaque fois qu'un seul d'entre eux bouge, dans la même transaction. Deux
@@ -84,25 +94,30 @@ const recomputePaidAmount = async (tx, subscriptionId) => {
   return held;
 };
 
-/* Le chèque avance sans cérémonie : de la pochette du trésorier à la banque, de
-   la banque au compte. Ces deux pas-là suivent le trajet du papier, on les fait
-   soixante fois dans une soirée, ils ne demandent rien.
+/* Un seul pas en avant ne demande rien : le chèque quitte la pochette pour la
+   ferme, le virement attendu arrive.
 
-   Tout le reste — revenir en arrière, constater un rejet, rendre les chèques —
-   retire de l'argent au contrat ou efface un fait déjà consigné. Ceux-là
+   Tout le reste — revenir en arrière, constater un rejet ou un manque, rendre,
+   annuler — retire de l'argent au contrat ou efface un fait déjà consigné. Ceux-là
    demandent le mot de passe. */
-const FORWARD_STEP = { RECEIVED: 'DEPOSITED', DEPOSITED: 'SUCCEEDED' };
+const FORWARD_STEP = {
+  CHEQUE: { RECEIVED: 'REMITTED' },
+  TRANSFER: { EXPECTED: 'RECEIVED' }
+};
 
-const requiresReauth = (from, to) => FORWARD_STEP[from] !== to;
+const requiresReauth = (method, from, to) => FORWARD_STEP[method][from] !== to;
 
-/* Les dates suivent le statut plutôt que de traîner derrière lui : un chèque
-   ramené « en main » n'a plus été déposé, et un chèque rejeté l'a bien été. */
+/* La date suit le statut plutôt que de traîner derrière lui : un chèque ramené
+   « en main » n'a plus été remis, un virement ramené « attendu » n'est pas
+   arrivé, et un chèque rejeté l'a bien été remis. */
 const stampsFor = (status, payment, now) => ({
-  RECEIVED: { depositedAt: null, paidAt: null },
-  DEPOSITED: { depositedAt: payment.depositedAt ?? now, paidAt: null },
-  SUCCEEDED: { depositedAt: payment.depositedAt ?? now, paidAt: payment.paidAt ?? now },
-  FAILED: { paidAt: null },
-  RETURNED: { depositedAt: null, paidAt: null }
+  EXPECTED: { receivedAt: null },
+  RECEIVED: payment.method === 'TRANSFER'
+    ? { receivedAt: payment.receivedAt ?? now }
+    : { remittedAt: null },
+  REMITTED: { remittedAt: payment.remittedAt ?? now },
+  FAILED: {},
+  RETURNED: { remittedAt: null }
 }[status]);
 
 // GRILLE TARIFAIRE (PUBLIC)
@@ -422,36 +437,34 @@ const createSubscription = asyncHandler(async (req, res) => {
   });
 });
 
-/* REMISE DES CHÈQUES (ADMIN) — c'est elle qui active l'abonnement.
+/* RÈGLEMENTS (ADMIN) — c'est leur enregistrement qui active l'abonnement.
 
-   Elle remplace l'ancien bouton « Activer », qui basculait le statut sans que
+   Il remplace l'ancien bouton « Activer », qui basculait le statut sans que
    rien n'atteste d'un règlement : on pouvait avoir un abonnement actif, des
    paniers livrés chaque semaine, et pas un centime en face. Ici l'activation
    n'est plus un geste séparé, c'est la conséquence d'un fait — le trésorier
-   tient les chèques.
+   tient les chèques, ou l'échéancier des virements est posé.
 
-   D'où le sens du statut PENDING, qui devient précis : contrat édité, chèques
-   pas encore remis. Et d'où l'absence d'un état « en attente de réception » sur
-   les paiements : une ligne n'existe que parce que le papier est là.
+   D'où le sens du statut PENDING, qui devient précis : contrat édité,
+   règlement pas encore enregistré.
 
-   Un seul geste pour toute la remise, et non un pointage chèque par chèque.
-   L'adhérent tend une enveloppe, l'administrateur indique combien elle contient,
-   le reste se déduit : les montants du prix, les échéances du calendrier de
-   saison. Les numéros se saisissent après coup, pour ceux qui en ont le temps. */
-const recordChequesReceived = asyncHandler(async (req, res) => {
+   Un seul geste pour tout le règlement. Les montants se déduisent du prix, les
+   échéances du calendrier de saison, le même pour les deux moyens. Un chèque
+   naît en main, avec la date de remise ; un virement naît attendu, sans date de
+   réception, et ne couvre le contrat qu'une fois arrivé. */
+const MESSAGES_ENREGISTREMENT = {
+  CHEQUE: (n) => `${n} chèque${n > 1 ? 's' : ''} enregistré${n > 1 ? 's' : ''}`,
+  TRANSFER: (n) => `Échéancier de ${n} virement${n > 1 ? 's' : ''} enregistré`
+};
+
+const enregistrerReglements = async (req, res, { method, paymentType, receivedAt = null, checkNumbers = [] }) => {
   const { id } = req.params;
-
-  const parsed = RecordChequesSchema.safeParse(req.body);
-  if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
-
-  const { paymentType, receivedAt, checkNumbers = [] } = parsed.data;
-  const remiseLe = receivedAt ?? new Date();
 
   const subscription = await prisma.subscription.findUnique({
     where: { id },
     include: {
       payments: { select: { id: true } },
-      // Pour le message d'activation, quand la remise fait basculer le contrat.
+      // Pour le message d'activation, quand le règlement fait basculer le contrat.
       user: { select: { id: true, email: true, firstName: true } },
       pickupLocation: true
     }
@@ -461,10 +474,10 @@ const recordChequesReceived = asyncHandler(async (req, res) => {
     throw new HttpNotFoundError('Abonnement introuvable');
   }
 
-  /* Deux remises pour un même abonnement doubleraient l'engagement en base. La
-     correction passe par la marche arrière, pas par une seconde saisie. */
+  /* Deux enregistrements pour un même abonnement doubleraient l'engagement en
+     base. La correction passe par la marche arrière, pas par une seconde saisie. */
   if (subscription.payments.length > 0) {
-    throw new HttpConflictError('Les chèques de cet abonnement ont déjà été enregistrés');
+    throw new HttpConflictError('Le règlement de cet abonnement a déjà été enregistré');
   }
 
   if (subscription.status === 'CANCELLED' || subscription.status === 'EXPIRED') {
@@ -474,10 +487,10 @@ const recordChequesReceived = asyncHandler(async (req, res) => {
   const amounts = splitPayment(subscription.price, paymentType);
   const dueDates = computeDueDates(subscription.startDate, paymentType);
 
-  /* La somme des chèques vaut le prix par construction — le dernier est calculé
-     par soustraction. On le vérifie tout de même avant d'écrire : c'est le seul
-     endroit du projet où de l'argent entre en base, et une garantie qu'on ne
-     contrôle jamais finit par ne plus en être une. */
+  /* La somme des échéances vaut le prix par construction — la dernière est
+     calculée par soustraction. On le vérifie tout de même avant d'écrire : c'est
+     le seul endroit du projet où de l'argent entre en base, et une garantie
+     qu'on ne contrôle jamais finit par ne plus en être une. */
   const total = Number(amounts.reduce((somme, montant) => somme + montant, 0).toFixed(2));
 
   if (total !== subscription.price) {
@@ -491,22 +504,24 @@ const recordChequesReceived = asyncHandler(async (req, res) => {
 
     for (const [index, amount] of amounts.entries()) {
       payments.push(await tx.payment.create({
-        data: {
-          subscriptionId: id,
-          amount,
-          status: 'RECEIVED',
-          receivedAt: remiseLe,
-          dueDate: dueDates[index],
-          checkNumber: checkNumbers[index]?.trim() || null
-        }
+        data: method === 'TRANSFER'
+          ? { subscriptionId: id, method, amount, status: 'EXPECTED', receivedAt: null, dueDate: dueDates[index] }
+          : {
+            subscriptionId: id,
+            method,
+            amount,
+            status: 'RECEIVED',
+            receivedAt,
+            dueDate: dueDates[index],
+            checkNumber: checkNumbers[index]?.trim() || null
+          }
       }));
     }
 
-    /* paidAmount reflète ce que l'association détient, pas ce qu'elle a encaissé :
-       l'engagement est couvert dès que le papier est là. Il se relit depuis les
-       chèques, ici comme partout ailleurs.
+    /* paidAmount reflète ce que l'association détient, pas ce qu'elle a encaissé.
+       Il se relit depuis les lignes, ici comme partout ailleurs.
 
-       Le statut ne passe à ACTIVE que depuis PENDING : enregistrer les chèques
+       Le statut ne passe à ACTIVE que depuis PENDING : enregistrer le règlement
        d'un abonnement en pause ne doit pas le réveiller. */
     await recomputePaidAmount(tx, id);
 
@@ -517,16 +532,15 @@ const recordChequesReceived = asyncHandler(async (req, res) => {
     return { payments, updated };
   });
 
-  await logAudit(req, 'RECORD_CHEQUES_RECEIVED', 'CRITICAL', {
+  await logAudit(req, method === 'TRANSFER' ? 'RECORD_TRANSFER_SCHEDULE' : 'RECORD_CHEQUES_RECEIVED', 'CRITICAL', {
     type: 'SUBSCRIPTION',
     id,
     label: subscription.subscriptionNumber
   }, {
     paymentType,
-    receivedAt: remiseLe,
+    ...(method === 'CHEQUE' && { receivedAt, numbered: checkNumbers.filter(Boolean).length }),
     amounts,
     dueDates,
-    numbered: checkNumbers.filter(Boolean).length,
     before: { status: subscription.status, paidAmount: subscription.paidAmount },
     after: { status: updated.status, paidAmount: updated.paidAmount }
   });
@@ -543,16 +557,36 @@ const recordChequesReceived = asyncHandler(async (req, res) => {
 
   res.status(httpStatusCodes.CREATED).json({
     success: true,
-    message: `${payments.length} chèque${payments.length > 1 ? 's' : ''} enregistré${payments.length > 1 ? 's' : ''}`,
+    message: MESSAGES_ENREGISTREMENT[method](payments.length),
     data: { subscription: updated, payments }
+  });
+};
+
+const recordChequesReceived = asyncHandler(async (req, res) => {
+  const parsed = RecordChequesSchema.safeParse(req.body);
+  if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
+
+  const { paymentType, receivedAt, checkNumbers = [] } = parsed.data;
+  await enregistrerReglements(req, res, {
+    method: 'CHEQUE',
+    paymentType,
+    receivedAt: receivedAt ?? new Date(),
+    checkNumbers
   });
 });
 
-/* DÉPLACER UN CHÈQUE (ADMIN)
+const recordTransferSchedule = asyncHandler(async (req, res) => {
+  const parsed = RecordTransfersSchema.safeParse(req.body);
+  if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
 
-   Suit le papier plutôt qu'un état abstrait : il quitte la pochette du trésorier
-   pour la banque, la banque pour le compte. Ces deux pas se font sans cérémonie,
-   parce qu'on les répète et qu'ils ne retirent rien à personne.
+  await enregistrerReglements(req, res, { method: 'TRANSFER', paymentType: parsed.data.paymentType });
+});
+
+/* DÉPLACER UNE LIGNE DE RÈGLEMENT (ADMIN)
+
+   Le chèque quitte la pochette du trésorier pour la ferme, le virement attendu
+   arrive : ces pas se font sans cérémonie, parce qu'on les répète et qu'ils ne
+   retirent rien à personne.
 
    La marche arrière, elle, demande le mot de passe. Non pour savoir qui agit —
    la session le dit déjà et le journal l'écrit — mais pour établir que la
@@ -578,12 +612,22 @@ const updatePayment = asyncHandler(async (req, res) => {
   });
 
   if (!payment || payment.subscriptionId !== id) {
-    throw new HttpNotFoundError('Chèque introuvable pour ce contrat');
+    throw new HttpNotFoundError('Règlement introuvable pour ce contrat');
+  }
+
+  if (status !== undefined && !STATUSES_BY_METHOD[payment.method].includes(status)) {
+    throw new HttpBadRequestError(payment.method === 'TRANSFER'
+      ? 'Un virement est attendu, reçu, manquant ou annulé'
+      : 'Un chèque est en main, remis à la ferme, rejeté ou rendu');
+  }
+
+  if (payment.method === 'TRANSFER' && checkNumber) {
+    throw new HttpBadRequestError('Un virement n\'a pas de numéro de chèque');
   }
 
   const cible = { type: 'SUBSCRIPTION', id, label: payment.subscription.subscriptionNumber };
   const changeDeStatut = status !== undefined && status !== payment.status;
-  const marcheArriere = changeDeStatut && requiresReauth(payment.status, status);
+  const marcheArriere = changeDeStatut && requiresReauth(payment.method, payment.status, status);
 
   if (marcheArriere) {
     /* req.user est un extrait choisi par le middleware, sans l'empreinte du mot
@@ -636,6 +680,7 @@ const updatePayment = asyncHandler(async (req, res) => {
 
   await logAudit(req, 'UPDATE_PAYMENT_STATUS', marcheArriere ? 'CRITICAL' : 'IMPORTANT', cible, {
     paymentId,
+    method: payment.method,
     montant: payment.amount,
     marcheArriere,
     before: { status: payment.status, dueDate: payment.dueDate, checkNumber: payment.checkNumber },
@@ -645,22 +690,61 @@ const updatePayment = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    message: marcheArriere ? 'Correction enregistrée' : 'Chèque mis à jour',
+    message: marcheArriere ? 'Correction enregistrée' : 'Règlement mis à jour',
     data: { payment: updated, paidAmount: held }
+  });
+});
+
+/* REMISE À LA FERME (ADMIN) — tous les chèques en main d'un contrat d'un coup,
+   comme ils quittent la pochette : une transaction, une ligne au journal. */
+const remitCheques = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+
+  const subscription = await prisma.subscription.findUnique({
+    where: { id },
+    select: { id: true, subscriptionNumber: true }
+  });
+  if (!subscription) throw new HttpNotFoundError('Abonnement introuvable');
+
+  const now = new Date();
+
+  const { remis, held } = await prisma.$transaction(async (tx) => {
+    const enMain = await tx.payment.findMany({
+      where: { subscriptionId: id, method: 'CHEQUE', status: 'RECEIVED' },
+      select: { id: true, amount: true }
+    });
+    if (enMain.length === 0) throw new HttpConflictError('Aucun chèque en main pour ce contrat');
+
+    await tx.payment.updateMany({
+      where: { id: { in: enMain.map((payment) => payment.id) }, method: 'CHEQUE', status: 'RECEIVED' },
+      data: { status: 'REMITTED', remittedAt: now }
+    });
+
+    return { remis: enMain, held: await recomputePaidAmount(tx, id) };
+  });
+
+  await logAudit(req, 'UPDATE_PAYMENT_STATUS', 'IMPORTANT', {
+    type: 'SUBSCRIPTION', id, label: subscription.subscriptionNumber
+  }, {
+    geste: 'REMIT_TO_FARM',
+    paymentIds: remis.map((payment) => payment.id),
+    montant: Number(remis.reduce((total, payment) => total + payment.amount, 0).toFixed(2)),
+    paidAmount: held
+  });
+
+  res.json({
+    success: true,
+    message: `${remis.length} ${remis.length > 1 ? 'chèques remis' : 'chèque remis'} à la ferme`,
+    data: { count: remis.length, paidAmount: held }
   });
 });
 
 /* VUE TRÉSORERIE (ADMIN)
 
-   La fiche d'abonnement montre les chèques d'un adhérent ; cette vue-ci montre
-   tous les chèques de l'association, du plus proche au plus lointain. Ce sont
-   deux questions différentes : « où en est le contrat de Claire » d'un côté,
-   « qu'est-ce que je porte à la banque lundi » de l'autre.
-
-   Même matière que le récapitulatif envoyé au trésorier par chequeReminder.job,
-   à ceci près que l'email pousse les échéances imminentes tandis que l'écran
-   laisse tout consulter. Le regroupement par mois est fait côté navigateur :
-   c'est de la présentation, la base n'a pas à la connaître.
+   La fiche d'abonnement montre les règlements d'un adhérent ; cette vue-ci montre
+   tous les chèques et virements de l'association, par mois d'encaissement. Le regroupement
+   par mois est fait côté navigateur : c'est de la présentation, la base n'a pas
+   à la connaître.
 
    Pas de pagination. Une AMAP compte quelques dizaines d'adhérents et un à
    quatre chèques chacun ; le tout tient dans une réponse, et le trésorier a
@@ -680,24 +764,18 @@ const getTreasuryCheques = asyncHandler(async (req, res) => {
     orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }]
   });
 
-  const debutDuJour = new Date();
-  debutDuJour.setHours(0, 0, 0, 0);
-
   /* Le total est calculé sur les lignes qu'on renvoie, et non par un groupBy
      séparé : deux requêtes, ce sont deux instants, et l'écran finirait par
      afficher un chiffre que sa propre liste contredit. */
-  const summary = {};
-  const compter = (cle, montant) => {
-    const seau = summary[cle] ?? (summary[cle] = { count: 0, amount: 0 });
+  const summary = { CHEQUE: {}, TRANSFER: {} };
+  const compter = (method, status, montant) => {
+    const seau = summary[method][status] ?? (summary[method][status] = { count: 0, amount: 0 });
     seau.count += 1;
     seau.amount = Number((seau.amount + montant).toFixed(2));
   };
 
   const cheques = payments.map((payment) => {
-    const enRetard = payment.status === 'RECEIVED' && payment.dueDate < debutDuJour;
-
-    compter(payment.status, payment.amount);
-    if (enRetard) compter('LATE', payment.amount);
+    compter(payment.method, payment.status, payment.amount);
 
     return {
       id: payment.id,
@@ -707,13 +785,12 @@ const getTreasuryCheques = asyncHandler(async (req, res) => {
       member: `${payment.subscription.user.firstName} ${payment.subscription.user.lastName}`,
       email: payment.subscription.user.email,
       amount: payment.amount,
+      method: payment.method,
       status: payment.status,
       dueDate: payment.dueDate,
       receivedAt: payment.receivedAt,
-      depositedAt: payment.depositedAt,
-      paidAt: payment.paidAt,
-      checkNumber: payment.checkNumber,
-      enRetard
+      remittedAt: payment.remittedAt,
+      checkNumber: payment.checkNumber
     };
   });
 
@@ -891,7 +968,7 @@ const resumeSubscription = asyncHandler(async (req, res) => {
   });
 });
 
-/* Les chèques de l'adhérent, dans l'ordre où ils partiront en banque.
+/* Les chèques de l'adhérent, dans l'ordre où la ferme les encaissera.
    C'est lui qui les a écrits : il a le droit de savoir ce que
    l'association en a fait, et surtout quand le prochain sera encaissé.
    Sans cela son espace lui annonce « reste 888 € » alors qu'il a remis
@@ -903,10 +980,10 @@ const MEMBER_PAYMENTS = {
   select: {
     id: true,
     amount: true,
+    method: true,
     status: true,
     dueDate: true,
-    depositedAt: true,
-    paidAt: true,
+    remittedAt: true,
     checkNumber: true
   },
   orderBy: { dueDate: 'asc' }
@@ -1041,7 +1118,8 @@ const generateContractFromSubscription = asyncHandler(async (req, res) => {
       },
       pickupLocation: true,
       pricingGrid: true,
-      request: { select: { paymentType: true } }
+      request: { select: { paymentType: true } },
+      payments: { select: { method: true } }
     }
   });
 
@@ -1054,11 +1132,14 @@ const generateContractFromSubscription = asyncHandler(async (req, res) => {
     throw new HttpForbiddenError('Accès refusé à ce contrat');
   }
 
-  // 2. La modalité de paiement vient de la demande qui a créé le contrat
-  const paymentType = subscription.request?.paymentType ?? '1';
+  /* 2. La modalité vient de la demande qui a créé le contrat ; pour des
+     virements, de l'échéancier enregistré. */
+  const virements = subscription.payments.filter((payment) => payment.method === 'TRANSFER').length;
+  const method = virements > 0 ? 'TRANSFER' : 'CHEQUE';
+  const paymentType = virements > 0 ? String(virements) : subscription.request?.paymentType ?? '1';
 
   // 3. Générer le PDF
-  const pdfBuffer = await contractService.generateContract(subscription, subscription.user, paymentType);
+  const pdfBuffer = await contractService.generateContract(subscription, subscription.user, paymentType, method);
 
   // 4. Renvoyer le PDF en inline pour affichage dans le navigateur
   res.setHeader('Content-Type', 'application/pdf');
@@ -1078,7 +1159,7 @@ const CSV_STATUS = { ACTIVE: 'Actif', PAUSED: 'En pause', PENDING: 'En attente',
 const CSV_HEADER = [
   'N° abonnement', 'Nom', 'Prénom', 'Email', 'Téléphone',
   'Type', 'Panier', 'Tarif', 'Début', 'Fin', 'Statut', 'Point de retrait',
-  'Prix (€)', 'Réglé (€)', 'Reste dû (€)', 'Chèques', 'Retraits restants'
+  'Prix (€)', 'Réglé (€)', 'Reste dû (€)', 'Règlements', 'Retraits restants'
 ];
 
 const CSV_INCLUDE = {
@@ -1089,7 +1170,7 @@ const CSV_INCLUDE = {
 
 const euroCell = (amount) => amount.toFixed(2).replace('.', ',');
 
-// « Réglé » est paidAmount : ce que l'association détient, chèques rejetés ou rendus exclus.
+// « Réglé » est paidAmount : chèques détenus et virements reçus, rien d'autre.
 const csvRow = (sub) => [
   sub.subscriptionNumber,
   sub.user.lastName,
@@ -1153,7 +1234,9 @@ export {
   getSubscriptionById,
   createSubscription,
   recordChequesReceived,
+  recordTransferSchedule,
   updatePayment,
+  remitCheques,
   getTreasuryCheques,
   cancelSubscription,
   pauseSubscription,

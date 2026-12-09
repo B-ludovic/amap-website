@@ -25,7 +25,7 @@ Ce projet est un site complet permettant de gérer une AMAP de A à Z :
 - 🛒 Gestion des paniers hebdomadaires (création manuelle ou génération automatique depuis le catalogue saisonnier)
 - 👥 Gestion des adhérents, demandes et abonnements
 - 💶 Prix du panier réglés par le bureau avec une date d'effet, calculés en un seul endroit du formulaire public au contrat PDF signé
-- 🧾 Suivi de trésorerie : le cycle des chèques, de la pochette du trésorier à l'encaissement
+- 🧾 Suivi de trésorerie : le cycle des chèques, de la pochette du trésorier à la remise à la ferme
 - 🚜 Présentation des producteurs et des produits locaux
 - 📅 Organisation des permanences de distribution et de l'émargement
 - 📧 Communication avec les membres (newsletters, emails transactionnels)
@@ -143,7 +143,6 @@ Variables attendues dans `backend/.env` :
 | `BREVO_SMTP_USER` | Login SMTP Brevo (Settings → SMTP et API) |
 | `BREVO_SMTP_KEY` | Clé SMTP Brevo |
 | `EMAIL_FROM` | Adresse d'expédition des emails |
-| `TREASURER_EMAIL` | Boîte du trésorier, qui reçoit la liste des chèques à remettre en banque |
 | `CONTACT_EMAIL` | Adresse à laquelle les adhérents écrivent (formulaire de contact, six messages) |
 | `FRONTEND_URL` | URL du frontend (liens dans les emails + origine CORS autorisée) |
 | `BREVO_WEBHOOK_SECRET` | Laissez-passer du webhook Brevo (voir « Retours du relais ») |
@@ -152,7 +151,7 @@ Variables attendues dans `backend/.env` :
 | `PUPPETEER_DISABLE_SANDBOX` | Facultative. `true` si l'hébergeur refuse le bac à sable de Chromium |
 | `CSRF_TOKEN_ENABLED` | Facultative. À ne poser qu'avec un jeton anti-CSRF réellement en place (voir plus bas) |
 
-> `DATABASE_URL`, `JWT_SECRET` et `FRONTEND_URL` sont obligatoires : le serveur s'arrête au démarrage si l'une manque. `BREVO_SMTP_USER`, `BREVO_SMTP_KEY` et `TREASURER_EMAIL` bloquent le démarrage en production seulement — en développement, un avertissement signale ce qui ne partira pas. `BREVO_WEBHOOK_SECRET` et `JOBS_SECRET` ne bloquent jamais : leur absence est annoncée au démarrage, et la route qu'ils gardent refuse alors tout appel.
+> `DATABASE_URL`, `JWT_SECRET` et `FRONTEND_URL` sont obligatoires : le serveur s'arrête au démarrage si l'une manque. `BREVO_SMTP_USER` et `BREVO_SMTP_KEY` bloquent le démarrage en production seulement — en développement, un avertissement signale ce qui ne partira pas. `BREVO_WEBHOOK_SECRET` et `JOBS_SECRET` ne bloquent jamais : leur absence est annoncée au démarrage, et la route qu'ils gardent refuse alors tout appel.
 
 > `CSRF_TOKEN_ENABLED` existe pour arrêter une erreur précise : le cookie d'authentification en `SameSite=Lax` est aujourd'hui la seule défense anti-CSRF de l'application, et le serveur refuse de démarrer si on le passe en `None` ou `Strict` sans poser cette variable. La poser revient à déclarer qu'un double-submit cookie a été ajouté dans le même commit.
 
@@ -248,7 +247,6 @@ FRONTEND_URL=https://auxptitspois.fr
 BREVO_SMTP_USER=...        # login SMTP Brevo (Settings → SMTP et API)
 BREVO_SMTP_KEY=...         # clé SMTP Brevo
 EMAIL_FROM=...             # adresse d'expédition, sur le domaine signé chez Brevo
-TREASURER_EMAIL=...        # boîte du trésorier, exigée en production
 CONTACT_EMAIL=...          # adresse de contact, identique à NEXT_PUBLIC_CONTACT_EMAIL
 BREVO_WEBHOOK_SECRET=...   # laissez-passer du webhook (openssl rand -hex 32)
 JOBS_SECRET=...            # laissez-passer de l'horloge des jobs (openssl rand -hex 32)
@@ -434,7 +432,7 @@ Ce que chaque retour déclenche :
 | `spam`, `unsubscribed` | le sort est noté | la lettre d'information est coupée, les messages du contrat continuent |
 
 La plainte pour spam ne coupe pas tout, et c'est délibéré : l'adhérent a un
-contrat en cours, l'avis de dépôt de son chèque doit continuer d'arriver. Il s'est
+contrat en cours, l'avis d'encaissement de son chèque doit continuer d'arriver. Il s'est
 plaint de la lettre d'information, c'est elle qu'on arrête.
 
 Tout se lit ensuite dans **Administration → Suivi des emails**, où les adresses
@@ -500,7 +498,7 @@ Espace dédié de 24 écrans, pagination unifiée sur toutes les listes :
 - **Producteurs / Produits** : fiches fermes détaillées (commune, distance au point de retrait, certification, détail libre type « Surface : 4 hectares », année d'entrée dans l'AMAP), saisonnalité des produits, tailles de panier éligibles, déclaration des absences d'une ferme (ses produits sortent de la génération du panier le temps de l'absence)
 - **Candidatures de fermes** : traitement des candidatures avec emails d'acceptation/refus
 - **Communication** : newsletters rich-text (Tiptap), envoi groupé, programmation, brouillons
-- **Trésorerie** : le cycle de vie des chèques (en main → en banque → encaissé ou rejeté), organisé autour de la remise du mois, avec les mêmes libellés que sur la fiche d'abonnement
+- **Trésorerie** : tous les chèques et virements par mois d'encaissement — chèque en main → remis à la ferme, ou rejeté, ou rendu ; virement attendu → reçu, ou manquant, ou annulé —, avec les mêmes libellés que sur la fiche d'abonnement, où un bouton remet à la ferme tous les chèques en main d'un contrat et où chaque virement se pointe reçu d'un clic. Un contrat se règle tout en chèques ou tout en virements, en 1, 2 ou 4 fois sur le même calendrier ; l'échéancier des virements l'active, seul un virement reçu compte dans le réglé, et l'IBAN de la ferme se remet en dehors du site
 - **Tarifs** : prix du panier à la semaine, programmés à une date d'effet avec l'aperçu de chaque formule avant et après, historique des prix et nombre de contrats rattachés à chacun
 - **Messages** : boîte de réception du formulaire de contact (lu / non-lu / archivé)
 - **Suivi des emails** : ce qui est parti et ce que le relais en a fait (remis, rejeté, signalé indésirable), adresses écartées des envois après un rejet définitif et remise en circulation d'un bouton — voir « Retours du relais » plus haut
@@ -535,7 +533,7 @@ Les neuf tâches :
 - **Rappel de renouvellement** : à partir du 1er décembre, email aux abonnés dont le contrat finit le 31 décembre, avec un lien vers une demande pré-remplie pour l'année suivante, sauf s'ils ont déjà renouvelé (une seule fois par abonnement, voir « Calendrier des adhésions »)
 - **Clôture des abonnements échus** : passage en `EXPIRED` des contrats arrivés au terme, avec email d'avis — sauf pour les contrats échus depuis plus de 7 jours, clôturés en silence, et pour qui a déjà un contrat qui prend la suite
 - **Entrée et sortie de pause** : balayage horaire de toute la base pour activer et terminer les pauses individuelles à leur date, tracé au journal d'audit
-- **Rappels du cycle du chèque** : l'adhérent est prévenu 30 jours avant le dépôt de son chèque, le trésorier reçoit la liste de remise 7 jours avant, avec relance des chèques toujours en pochette
+- **Avis d'encaissement** : l'adhérent est prévenu 30 jours avant le mois où la ferme encaisse son chèque
 - **Purge RGPD** : suppression définitive des comptes supprimés depuis 90 jours et des inscriptions non vérifiées depuis 30 jours, en transaction et sur prédicat relationnel (un compte restauré entre-temps échappe à la purge) ; chaque passage est consigné au journal d'audit, même quand il n'a rien purgé. Seul job qui détruit, elle attend une heure après chaque déploiement (repéré par `RENDER_GIT_COMMIT`), le temps de vérifier la version mise en ligne — un simple réveil, lui, ne la retient pas
 - **Génération du panier** : chaque jeudi à 2h (Europe/Paris) pour la distribution du mercredi suivant, tirage dans le catalogue de la saison en cours et hors fermes absentes, sautée si une fermeture couvre la semaine
 - **Reprise d'annonce de panier** : une notification de publication interrompue en plein envoi (redéploiement, crash) est terminée au redémarrage, sans doubler les adresses déjà servies
@@ -619,7 +617,7 @@ Le prix d'un contrat ne s'écrit nulle part à la main : il se déduit de deux n
 
 ### Design & Sécurité
 - Design responsive (desktop, tablet, mobile), design tokens centralisés dans `frontend/src/styles/variables.css`
-- **Démarrage bloquant sur configuration incomplète** : sans `DATABASE_URL`, `JWT_SECRET` ou `FRONTEND_URL`, le serveur refuse de démarrer au lieu de répondre 200 sur `/api/health` en ratant toutes les connexions ; les identifiants SMTP et l'adresse du trésorier sont exigés en production et avertis bruyamment en développement
+- **Démarrage bloquant sur configuration incomplète** : sans `DATABASE_URL`, `JWT_SECRET` ou `FRONTEND_URL`, le serveur refuse de démarrer au lieu de répondre 200 sur `/api/health` en ratant toutes les connexions ; les identifiants SMTP sont exigés en production et avertis bruyamment en développement
 - **Base chiffrée au repos** par l'hébergeur : AES-256 sur la base Render, réplicas et sauvegardes compris, sauvegardes stockées dans la même région ; leur durée de rétention dépend du plan, et le plan Free n'en fait aucune
 - **Authentification par cookie `httpOnly`** (`SameSite=Lax`, `Secure` en production, 7 jours), invisible du JavaScript client
 - **Révocation de session** : un compteur `tokenVersion` en base invalide instantanément tous les tokens émis (déconnexion, réinitialisation de mot de passe, suppression du compte) ; le rôle et l'état du compte sont relus en base à chaque requête, si bien qu'un changement de rôle prend effet dès la requête suivante sans fermer la session
@@ -745,7 +743,6 @@ configuration et refuse tout ce qui pourrait coûter ou s'emballer (voir
 **Le serveur refuse de démarrer :**
 - Message « Variables d'environnement manquantes » : `DATABASE_URL`, `JWT_SECRET` ou `FRONTEND_URL` n'est pas défini
 - Message « Identifiants SMTP manquants » en production : renseignez `BREVO_SMTP_USER` et `BREVO_SMTP_KEY` (voir `.env.example`, qui détaille où les récupérer dans Brevo)
-- Message « TREASURER_EMAIL manquante » en production : renseignez la boîte du trésorier, une vraie adresse relevée et non l'adresse d'envoi
 - Message « Cookie d'authentification en SameSite=… sans protection CSRF » : le cookie a quitté `SameSite=Lax` sans jeton anti-CSRF (voir `CSRF_TOKEN_ENABLED`)
 
 **Retrouver une action dans les logs Render :**

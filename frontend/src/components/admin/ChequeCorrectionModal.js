@@ -1,11 +1,11 @@
 'use client';
 
-/* Correction d'un chèque — la marche arrière.
+/* Correction d'un chèque ou d'un virement — la marche arrière.
 
-   Avancer un chèque suit le trajet du papier et ne demande rien : il quitte la
-   pochette pour la banque, la banque pour le compte. Revenir en arrière, ou
-   constater un rejet, c'est autre chose : on retire de l'argent au contrat ou on
-   efface un fait déjà consigné. D'où le mot de passe.
+   Le pas en avant ne demande rien : le chèque quitte la pochette pour la ferme,
+   le virement attendu arrive. Revenir en arrière, constater un rejet ou un
+   manque, rendre ou annuler, c'est autre chose : on retire de l'argent au
+   contrat ou on efface un fait déjà consigné. D'où le mot de passe.
 
    Ce qu'il prouve, et ce qu'il ne prouve pas : il établit que la personne devant
    le clavier est bien celle de la session, et non quelqu'un qui a ramassé la
@@ -16,25 +16,39 @@
 import { useState } from 'react';
 import AdminModal from './AdminModal';
 import api from '../../lib/api';
-import { euro, numericDate } from '../../lib/format';
+import { euro, parisMonthYear } from '../../lib/format';
 
-/* Les destinations possibles, décrites par le lieu où se trouve le chèque
+/* Les destinations possibles, décrites par ce qui est arrivé au règlement
    plutôt que par un état abstrait. */
-const DESTINATIONS = [
-  { value: 'RECEIVED', label: 'En main', detail: 'le chèque est dans la pochette, rien n’est parti en banque' },
-  { value: 'DEPOSITED', label: 'Déposé', detail: 'remis en banque, encaissement en attente' },
-  { value: 'SUCCEEDED', label: 'Encaissé', detail: 'la somme est arrivée sur le compte' },
-  { value: 'FAILED', label: 'Rejeté', detail: 'sans provision — le contrat redevient dû d’autant' },
-  { value: 'RETURNED', label: 'Rendu', detail: 'restitué à l’adhérent, contrat annulé' }
-];
+const DESTINATIONS = {
+  CHEQUE: [
+    { value: 'RECEIVED', label: 'En main', detail: 'le chèque est dans la pochette, pas encore remis à la ferme' },
+    { value: 'REMITTED', label: 'Remis à la ferme', detail: 'la ferme l’encaisse dans son mois' },
+    { value: 'FAILED', label: 'Rejeté', detail: 'signalé par la ferme — le contrat redevient dû d’autant' },
+    { value: 'RETURNED', label: 'Rendu', detail: 'restitué à l’adhérent, contrat annulé' }
+  ],
+  TRANSFER: [
+    { value: 'EXPECTED', label: 'Attendu', detail: 'la ferme ne l’a pas encore signalé' },
+    { value: 'RECEIVED', label: 'Reçu', detail: 'arrivé sur le compte de la ferme' },
+    { value: 'FAILED', label: 'Manquant', detail: 'signalé par la ferme — le contrat redevient dû d’autant' },
+    { value: 'RETURNED', label: 'Annulé', detail: 'plus attendu, ou remboursé par la ferme — contrat résilié' }
+  ]
+};
+
+const TEXTES = {
+  CHEQUE: { title: 'Corriger un chèque', nom: 'Chèque', mois: 'encaissement en', question: 'Où se trouve réellement ce chèque ?' },
+  TRANSFER: { title: 'Corriger un virement', nom: 'Virement', mois: 'virement de', question: 'Où en est réellement ce virement ?' }
+};
 
 export default function ChequeCorrectionModal({ subscriptionId, cheque, onClose, onCorrected }) {
+  const method = cheque.method === 'TRANSFER' ? 'TRANSFER' : 'CHEQUE';
+  const textes = TEXTES[method];
   const [status, setStatus] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const destinations = DESTINATIONS.filter((d) => d.value !== cheque.status);
+  const destinations = DESTINATIONS[method].filter((d) => d.value !== cheque.status);
 
   const corriger = async () => {
     setError('');
@@ -52,26 +66,26 @@ export default function ChequeCorrectionModal({ subscriptionId, cheque, onClose,
   };
 
   return (
-    <AdminModal title="Corriger un chèque" width="520px" onClose={onClose}>
+    <AdminModal title={textes.title} width="520px" onClose={onClose}>
       <dl className="def-list admin-sub-follow">
         <div className="def-row">
-          <dt className="def-label">Chèque</dt>
+          <dt className="def-label">{textes.nom}</dt>
           <dd className="def-value">
             {euro(cheque.amount)}
             {cheque.checkNumber ? ` · n° ${cheque.checkNumber}` : ''}
-            {' · échéance '}{numericDate(cheque.dueDate)}
+            {` · ${textes.mois} `}{parisMonthYear(cheque.dueDate)}
           </dd>
         </div>
         <div className="def-row">
           <dt className="def-label">État actuel</dt>
           <dd className="def-value">
-            {DESTINATIONS.find((d) => d.value === cheque.status)?.label ?? cheque.status}
+            {DESTINATIONS[method].find((d) => d.value === cheque.status)?.label ?? cheque.status}
           </dd>
         </div>
       </dl>
 
       <div className="admin-cheques-field">
-        <span className="admin-field-label">Où se trouve réellement ce chèque ?</span>
+        <span className="admin-field-label">{textes.question}</span>
         <div className="admin-cheques-destinations">
           {destinations.map(({ value, label, detail }) => (
             <button

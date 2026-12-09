@@ -1,12 +1,12 @@
 'use client';
 
-/* Remise des chèques.
+/* Remise des chèques, ou échéancier des virements.
 
-   C'est l'écran de la permanence : l'adhérent tend une enveloppe, on saisit ce
-   qu'elle contient. Un seul geste pour toute la remise, et non un pointage
-   chèque par chèque — le nombre suffit, le serveur en déduit les montants
-   depuis le prix du contrat et les échéances depuis le calendrier de saison
-   imprimé sur le contrat.
+   Pour les chèques, c'est l'écran de la permanence : l'adhérent tend une
+   enveloppe, on saisit ce qu'elle contient. Pour les virements, on pose le
+   nombre d'échéances : chacune naît attendue. Dans les deux cas le nombre
+   suffit, le serveur en déduit les montants depuis le prix du contrat et les
+   échéances depuis le calendrier de saison imprimé sur le contrat.
 
    C'est aussi cette action qui active le contrat. Elle remplace l'ancien
    « Activer », qui basculait le statut sans qu'aucun règlement ne soit
@@ -19,13 +19,26 @@ import { useModal } from '../../contexts/ModalContext';
 import api from '../../lib/api';
 import { inputDate, euro } from '../../lib/format';
 
-const MODALITES = [
-  { value: '1', label: '1 chèque' },
-  { value: '2', label: '2 chèques' },
-  { value: '4', label: '4 chèques' }
-];
+const MODALITES = ['1', '2', '4'];
 
-export default function ChequesModal({ subscription, onClose, onRecorded }) {
+const MOYENS = {
+  CHEQUE: {
+    title: 'Chèques reçus',
+    question: 'Combien de chèques l’enveloppe contient-elle ?',
+    mot: ['chèque', 'chèques'],
+    submit: 'Enregistrer la remise'
+  },
+  TRANSFER: {
+    title: 'Échéancier de virements',
+    question: 'En combien de virements ?',
+    mot: ['virement', 'virements'],
+    submit: 'Enregistrer l’échéancier'
+  }
+};
+
+export default function ChequesModal({ subscription, method = 'CHEQUE', onClose, onRecorded }) {
+  const moyen = MOYENS[method];
+  const virements = method === 'TRANSFER';
   const { showError } = useModal();
 
   const [paymentType, setPaymentType] = useState('');
@@ -41,11 +54,15 @@ export default function ChequesModal({ subscription, onClose, onRecorded }) {
   const enregistrer = async () => {
     setBusy(true);
     try {
-      await api.subscriptions.recordCheques(subscription.id, {
-        paymentType,
-        receivedAt,
-        checkNumbers: Array.from({ length: nombre }, (_, index) => checkNumbers[index] ?? '')
-      });
+      if (virements) {
+        await api.subscriptions.recordTransfers(subscription.id, { paymentType });
+      } else {
+        await api.subscriptions.recordCheques(subscription.id, {
+          paymentType,
+          receivedAt,
+          checkNumbers: Array.from({ length: nombre }, (_, index) => checkNumbers[index] ?? '')
+        });
+      }
       onRecorded();
     } catch (error) {
       showError('Erreur', error.message);
@@ -55,7 +72,7 @@ export default function ChequesModal({ subscription, onClose, onRecorded }) {
   };
 
   return (
-    <AdminModal title="Chèques reçus" width="560px" onClose={onClose}>
+    <AdminModal title={moyen.title} width="560px" onClose={onClose}>
       <div className="admin-sub-identity">
         <span className="admin-sub-identity-ref">{subscription.subscriptionNumber}</span>
         <span className="admin-sub-identity-name">
@@ -71,9 +88,9 @@ export default function ChequesModal({ subscription, onClose, onRecorded }) {
       </dl>
 
       <div className="admin-cheques-field">
-        <span className="admin-field-label">Combien de chèques l&apos;enveloppe contient-elle ?</span>
+        <span className="admin-field-label">{moyen.question}</span>
         <div className="admin-cheques-choice">
-          {MODALITES.map(({ value, label }) => (
+          {MODALITES.map((value) => (
             <button
               key={value}
               type="button"
@@ -81,29 +98,41 @@ export default function ChequesModal({ subscription, onClose, onRecorded }) {
               aria-pressed={paymentType === value}
               onClick={() => setPaymentType(value)}
             >
-              {label}
+              {value} {value === '1' ? moyen.mot[0] : moyen.mot[1]}
             </button>
           ))}
         </div>
 
-        {/* La phrase est celle imprimée sur le contrat, mot pour mot : c'est ce
-            que l'adhérent a signé et ce qu'il doit y avoir dans l'enveloppe. */}
-        {ventilation && <p className="admin-cheques-preview">{ventilation.text}</p>}
+        {/* Pour les chèques, la phrase est celle imprimée sur le contrat, mot pour
+            mot : c'est ce que l'adhérent a signé et ce qu'il doit y avoir dans
+            l'enveloppe. */}
+        {ventilation && (
+          <p className="admin-cheques-preview">{virements ? ventilation.transferText : ventilation.text}</p>
+        )}
       </div>
 
-      <div className="admin-cheques-field">
-        <label className="admin-field-label" htmlFor="cheques-received-at">Date de remise</label>
-        <input
-          id="cheques-received-at"
-          type="date"
-          className="admin-input"
-          value={receivedAt}
-          max={inputDate(new Date())}
-          onChange={(event) => setReceivedAt(event.target.value)}
-        />
-      </div>
+      {virements && (
+        <p className="admin-cheques-preview">
+          Libellé à indiquer sur chaque virement : <strong>{subscription.subscriptionNumber}</strong>.
+          L&apos;IBAN de la ferme se remet à l&apos;adhérent en dehors du site.
+        </p>
+      )}
 
-      {nombre > 0 && (
+      {!virements && (
+        <div className="admin-cheques-field">
+          <label className="admin-field-label" htmlFor="cheques-received-at">Date de remise</label>
+          <input
+            id="cheques-received-at"
+            type="date"
+            className="admin-input"
+            value={receivedAt}
+            max={inputDate(new Date())}
+            onChange={(event) => setReceivedAt(event.target.value)}
+          />
+        </div>
+      )}
+
+      {!virements && nombre > 0 && (
         <div className="admin-cheques-field">
           <span className="admin-field-label">Numéros des chèques — facultatif</span>
           <div className="admin-cheques-numbers">
@@ -138,7 +167,7 @@ export default function ChequesModal({ subscription, onClose, onRecorded }) {
           onClick={enregistrer}
           disabled={busy || !paymentType}
         >
-          {busy ? 'Enregistrement…' : 'Enregistrer la remise'}
+          {busy ? 'Enregistrement…' : moyen.submit}
         </button>
         <button type="button" className="admin-btn-ghost" onClick={onClose} disabled={busy}>
           Annuler

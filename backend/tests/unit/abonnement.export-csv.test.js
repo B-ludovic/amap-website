@@ -82,7 +82,7 @@ describe('Export CSV d\'un abonnement', () => {
       'Prix (€)': '612,50',
       'Réglé (€)': '306,25',
       'Reste dû (€)': '306,25',
-      'Chèques': '2',
+      'Règlements': '2',
       'Retraits restants': '40',
     });
   });

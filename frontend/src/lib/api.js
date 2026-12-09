@@ -818,6 +818,15 @@ const api = {
       });
     },
 
+    // Échéancier de virements : il active le contrat, chaque virement naît attendu.
+    recordTransfers: async (id, { paymentType } = {}) => {
+      return fetchAPI(`/subscriptions/${id}/transfers`, {
+        method: 'POST',
+        requiresAuth: true,
+        body: { paymentType },
+      });
+    },
+
     /* Tous les chèques de l'association, pour la page de trésorerie. La fiche
        d'abonnement répond « où en est ce contrat » ; celle-ci répond « qu'est-ce
        que je porte à la banque lundi ». */
@@ -836,6 +845,13 @@ const api = {
         method: 'PATCH',
         requiresAuth: true,
         body: changes,
+      });
+    },
+
+    remitCheques: async (subscriptionId) => {
+      return fetchAPI(`/subscriptions/${subscriptionId}/cheques/remit`, {
+        method: 'POST',
+        requiresAuth: true,
       });
     },
 
