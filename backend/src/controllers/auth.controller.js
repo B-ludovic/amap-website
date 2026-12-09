@@ -654,12 +654,24 @@ const exportMe = asyncHandler(async (req, res) => {
                 select: {
                     number: true,
                     status: true,
-                    chequeCount: true,
+                    paymentCount: true,
+                    paymentMethod: true,
                     notes: true,
                     totalCents: true,
                     createdAt: true,
                     processedAt: true,
                     season: { select: { kind: true, label: true } },
+                    payments: {
+                        select: {
+                            amountCents: true,
+                            status: true,
+                            checkNumber: true,
+                            receivedAt: true,
+                            remittedAt: true,
+                            date: { select: { date: true } },
+                        },
+                        orderBy: { date: { date: 'asc' } },
+                    },
                     lines: {
                         select: {
                             quantity: true,
@@ -773,8 +785,9 @@ const exportMe = asyncHandler(async (req, res) => {
         producer: nomDeFerme.has(producerId) ? { name: nomDeFerme.get(producerId) } : null,
     }));
 
-    const extraContractOrders = user.extraContractOrders.map(({ lines, ...commande }) => ({
+    const extraContractOrders = user.extraContractOrders.map(({ lines, payments, ...commande }) => ({
         ...commande,
+        payments: payments.map(({ date, ...reglement }) => ({ date: date.date, ...reglement })),
         lines: lines.map(({ product, date, ...ligne }) => ({
             date: date.date,
             family: product.family,

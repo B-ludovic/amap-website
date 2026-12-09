@@ -1,4 +1,4 @@
-import { MONTHS_SHORT, toDate } from './format';
+import { MONTHS_SHORT, dayMonth, euro, euroRound, toDate } from './format';
 
 const LIVE = ['PENDING', 'ACCEPTED'];
 
@@ -36,6 +36,52 @@ export function orderLines(season, quantities) {
     }
   }
   return lines;
+}
+
+// En 2 fois : le 1er arrondi à l'euro, le 2e prend le reste ; même règle que le serveur (utils/extraContractPayments.js).
+export function splitInTwo(totalCents) {
+  const first = Math.round(totalCents / 200) * 100;
+  return [first, totalCents - first];
+}
+
+/* Règlement de la commande saisie : le 1er tombe à la première livraison
+   commandée, le 2e à la livraison désignée dans la saison, seulement si elle la
+   suit et si chaque part vaut quelque chose. */
+export function paymentPlan(season, quantities, wanted) {
+  const totalCents = cellsTotal(season.products, season.dates, quantities).cents;
+  const first = season.dates.find((date) => cellsTotal(season.products, [date], quantities).cents > 0) ?? null;
+  const second = season.secondPaymentDate ?? null;
+  const offersTwo = season.maxPaymentCount >= 2 && Boolean(second);
+  const secondTooEarly = Boolean(offersTwo && first && toDate(second.date) <= toDate(first.date));
+  const [firstCents, secondCents] = splitInTwo(totalCents);
+  const canSplit = Boolean(offersTwo && first && !secondTooEarly && firstCents > 0 && secondCents > 0);
+  const count = canSplit && wanted === 2 ? 2 : 1;
+  let payments = [];
+  if (first) {
+    payments = count === 2
+      ? [{ cents: firstCents, date: first.date }, { cents: secondCents, date: second.date }]
+      : [{ cents: totalCents, date: first.date }];
+  }
+  return { offersTwo, canSplit, secondTooEarly, count, payments };
+}
+
+const amount = (cents) => (cents % 100 === 0 ? euroRound(cents / 100) : euro(cents / 100));
+const quoted = (name) => `«\u00a0${name}\u00a0»`;
+
+// La phrase du bloc Règlement, une fois le moyen choisi et un produit commandé.
+export function paymentSentence(method, plan, payee) {
+  const [first, second] = plan.payments;
+  if (!method || !first) {
+    return `Règlement en ${plan.offersTwo ? '1 ou 2 fois' : '1 fois'}, par chèque ou par virement.`;
+  }
+  if (method === 'CHEQUE') {
+    return second
+      ? `2 chèques à l’ordre de ${quoted(payee)}\u00a0: ${amount(first.cents)}, encaissé à votre première livraison, le ${dayMonth(first.date)}, puis ${amount(second.cents)}, encaissé le ${dayMonth(second.date)}.`
+      : `1 chèque de ${amount(first.cents)} à l’ordre de ${quoted(payee)}, encaissé à votre première livraison, le ${dayMonth(first.date)}.`;
+  }
+  return second
+    ? `2 virements sur le compte de ${quoted(payee)}\u00a0: ${amount(first.cents)}, attendu pour votre première livraison, le ${dayMonth(first.date)}, puis ${amount(second.cents)}, attendu pour le ${dayMonth(second.date)}.`
+    : `1 virement de ${amount(first.cents)} sur le compte de ${quoted(payee)}, attendu pour votre première livraison, le ${dayMonth(first.date)}.`;
 }
 
 export const quantitiesFromOrder = (order) => Object.fromEntries(

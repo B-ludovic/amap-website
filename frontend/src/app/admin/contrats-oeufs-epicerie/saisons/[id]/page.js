@@ -9,7 +9,7 @@ import { useModal } from '../../../../../contexts/ModalContext';
 import ExtraSeasonModal from '../../../../../components/admin/ExtraSeasonModal';
 import ExtraSeasonDateModal from '../../../../../components/admin/ExtraSeasonDateModal';
 import ExtraSeasonProductModal from '../../../../../components/admin/ExtraSeasonProductModal';
-import { dayMonthYearLong } from '../../../../../lib/format';
+import { dayMonth, dayMonthYearLong } from '../../../../../lib/format';
 import {
   KIND_LABELS,
   SEASON_STATUS,
@@ -21,7 +21,11 @@ import {
 } from '../../../../../lib/extraContractSeasons';
 import '../../../../../styles/admin/extra-contracts.css';
 
-const cheques = (n) => (n === 1 ? 'en 1 fois' : `en 1 à ${n} fois`);
+function paymentTerms(season) {
+  if (season.maxPaymentCount < 2) return 'en 1 fois';
+  const second = season.dates.find((date) => date.id === season.secondPaymentDateId);
+  return second ? `en 1 à 2 fois, le 2e à la livraison du ${dayMonth(second.date)}` : 'en 1 à 2 fois';
+}
 
 export default function AdminExtraSeasonPage() {
   const { id } = useParams();
@@ -124,8 +128,8 @@ export default function AdminExtraSeasonPage() {
         <div>
           <h1 className="admin-title">{season.label}</h1>
           <p className="admin-title-lead">
-            {KIND_LABELS[season.kind] ?? season.kind} · {season.producer.name} · chèques à l&apos;ordre
-            de « {season.chequePayee} », {cheques(season.maxChequeCount)}. Un nouveau prix vaut pour les
+            {KIND_LABELS[season.kind] ?? season.kind} · {season.producer.name} · règlements à l&apos;ordre
+            de « {season.chequePayee} », {paymentTerms(season)}. Un nouveau prix vaut pour les
             commandes envoyées ensuite ; une date ou un produit déjà commandé ne se retire plus.
           </p>
         </div>

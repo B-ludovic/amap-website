@@ -79,7 +79,7 @@ export default function ExtraOrderModal({ season, order, onClose }) {
         <div>
           <span className="admin-field-label">Règlement</span>
           <div className="admin-fact-value">
-            {count(order.chequeCount, 'chèque', 'chèques')} à l’ordre de « {season.chequePayee} »
+            {count(order.paymentCount, 'chèque', 'chèques')} à l’ordre de « {season.chequePayee} »
           </div>
         </div>
         <div>

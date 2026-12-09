@@ -61,7 +61,7 @@ const commande = (user, champs = {}) => {
     data: {
       userId: user.id,
       seasonId: saison.id,
-      chequeCount: 2,
+      paymentCount: 2,
       totalCents: 1350,
       status: 'ACCEPTED',
       number: `${MARQUE}-${numero}`,
@@ -118,10 +118,10 @@ beforeAll(async () => {
     },
   });
   saison = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', label: `Épicerie ${MARQUE}`, producerId: ferme.id, maxChequeCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { kind: 'GROCERY', label: `Épicerie ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   autreSaison = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', label: `Autre ${MARQUE}`, producerId: ferme.id, maxChequeCount: 1, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { kind: 'GROCERY', label: `Autre ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 1, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   dates = [
     await prisma.extraContractDate.create({ data: { seasonId: saison.id, date: new Date('2091-06-05T22:00:00Z') } }),

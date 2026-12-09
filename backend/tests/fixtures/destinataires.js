@@ -93,7 +93,7 @@ export const commandeEpicerie = {
   id: 'commande-de-test-0001',
   number: 'EPI-2027-001',
   status: 'ACCEPTED',
-  chequeCount: 2,
+  paymentCount: 2,
   notes: 'Pâtes : fusilli\net coquillettes',
   totalCents: 1800,
   user: adherente,

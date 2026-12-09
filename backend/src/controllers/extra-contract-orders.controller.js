@@ -19,7 +19,7 @@ const COMMANDE = {
   id: true,
   number: true,
   status: true,
-  chequeCount: true,
+  paymentCount: true,
   notes: true,
   adminNotes: true,
   totalCents: true,

@@ -50,10 +50,11 @@ async function appel(methode, chemin, { cookie, body } = {}) {
   return { statut: res.status, corps: await res.json() };
 }
 
-// 2 confitures à 4,50 € le 1er mars, 1 miel à 9 € le 1er juin : 18 €.
+// 2 confitures à 4,50 € le 1er mars, 1 miel à 9 € le 1er juin : 18 €, en 2 chèques, le 2e à la livraison de juin.
 const commandeValide = (champs = {}) => ({
   seasonId: s.saison.id,
-  chequeCount: 2,
+  paymentMethod: 'CHEQUE',
+  paymentCount: 2,
   notes: '',
   expectedTotalCents: 1800,
   lines: [
@@ -101,7 +102,7 @@ beforeAll(async () => {
       kind: 'GROCERY',
       label: `Épicerie ${MARQUE}`,
       producerId: ferme.id,
-      maxChequeCount: 3,
+      maxPaymentCount: 2,
       chequePayee: 'Ferme du test',
       status: 'OPEN',
     },
@@ -110,6 +111,7 @@ beforeAll(async () => {
   s.passee = await date(-2);
   s.juin = await date(180);
   s.mars = await date(90);
+  await prisma.extraContractSeason.update({ where: { id: s.saison.id }, data: { secondPaymentDateId: s.juin.id } });
   const produit = (label, family, prix, position) => prisma.extraContractProduct.create({
     data: { seasonId: s.saison.id, label, family, unitPriceCents: prix, position },
   });
@@ -153,7 +155,7 @@ describe('Saison ouverte vue par l\'adhérent', () => {
     const { statut, corps } = await appel('GET', '/extra-contracts/GROCERY/season', { cookie: lea.cookie });
 
     expect(statut).toBe(200);
-    expect(corps.data.season).toMatchObject({ id: s.saison.id, maxChequeCount: 3 });
+    expect(corps.data.season).toMatchObject({ id: s.saison.id, maxPaymentCount: 2, secondPaymentDate: { id: s.juin.id } });
     expect(corps.data.season.producer).toEqual({
       name: ferme.name, address: '3 chemin du Test', postalCode: '45300', city: 'Testville', email: ferme.email,
     });
@@ -210,7 +212,9 @@ describe('Envoi d\'une commande', () => {
 
     expect(statut).toBe(201);
     expect(corps.message).toBe('Commande envoyée : elle devient votre contrat avec la ferme quand l\'équipe l\'accepte en son nom.');
-    expect(corps.data).toMatchObject({ status: 'PENDING', number: null, chequeCount: 2, notes: null, totalCents: 1800 });
+    expect(corps.data).toMatchObject({
+      status: 'PENDING', number: null, paymentMethod: 'CHEQUE', paymentCount: 2, notes: null, totalCents: 1800,
+    });
     expect(corps.data.lines).toEqual([
       expect.objectContaining({ productId: s.confiture.id, dateId: s.mars.id, label: 'Confiture de test', family: 'Confitures', quantity: 2, unitPriceCents: 450 }),
       expect.objectContaining({ productId: s.miel.id, dateId: s.juin.id, quantity: 1, unitPriceCents: 900 }),
@@ -260,10 +264,13 @@ describe('Envoi d\'une commande', () => {
     expect(await prisma.extraContractOrder.count({ where: { userId: eli.id } })).toBe(0);
   });
 
-  it('refuse les champs invalides : chèques au-delà du plafond, quantité nulle, ligne en double, aucune ligne', async () => {
+  it('refuse les champs invalides : moyen absent ou inconnu, plus de 2 règlements, quantité nulle, ligne en double, aucune ligne', async () => {
     const ana = await adherent();
     const cas = [
-      [commandeValide({ chequeCount: 4 }), 'Règlement en 3 chèques au plus'],
+      [commandeValide({ paymentMethod: undefined }), 'Moyen de règlement invalide'],
+      [commandeValide({ paymentMethod: 'CASH' }), 'Moyen de règlement invalide'],
+      [commandeValide({ paymentCount: 3 }), 'Nombre de règlements : 2 maximum'],
+      [commandeValide({ paymentCount: 0 }), 'Nombre de règlements : 1 minimum'],
       [commandeValide({ lines: [{ productId: s.miel.id, dateId: s.juin.id, quantity: 0 }], expectedTotalCents: 0 }), null],
       [commandeValide({
         lines: [
@@ -281,6 +288,47 @@ describe('Envoi d\'une commande', () => {
       if (message) expect(corps.error.message).toBe(message);
     }
     expect(await prisma.extraContractOrder.count({ where: { userId: ana.id } })).toBe(0);
+  });
+
+  it('garde le virement choisi par l\'adhérent', async () => {
+    const lou = await adherent();
+    const { statut, corps } = await commander(lou, commandeValide({ paymentMethod: 'TRANSFER', paymentCount: 1 }));
+    expect(statut).toBe(201);
+    expect(corps.data).toMatchObject({ paymentMethod: 'TRANSFER', paymentCount: 1 });
+    expect(await prisma.extraContractOrder.findFirst({ where: { userId: lou.id }, select: { paymentMethod: true, paymentCount: true } }))
+      .toEqual({ paymentMethod: 'TRANSFER', paymentCount: 1 });
+  });
+
+  it('refuse 2 règlements quand la première livraison commandée tombe le jour du 2e ou après, ou sans livraison désignée', async () => {
+    const max = await adherent();
+    const juinSeul = { lines: [{ productId: s.miel.id, dateId: s.juin.id, quantity: 1 }], expectedTotalCents: 900 };
+
+    const refus = await commander(max, commandeValide(juinSeul));
+    expect(refus).toMatchObject({
+      statut: 409,
+      corps: { error: { code: 'SEASON_CHANGED', message: 'En 1 fois : votre première livraison tombe le jour du 2e règlement ou après.' } },
+    });
+
+    await prisma.extraContractSeason.update({ where: { id: s.saison.id }, data: { secondPaymentDateId: null } });
+    try {
+      expect((await commander(max)).corps.error.code).toBe('SEASON_CHANGED');
+    } finally {
+      await prisma.extraContractSeason.update({ where: { id: s.saison.id }, data: { secondPaymentDateId: s.juin.id } });
+    }
+    expect(await prisma.extraContractOrder.count({ where: { userId: max.id } })).toBe(0);
+
+    expect((await commander(max, commandeValide({ ...juinSeul, paymentCount: 1 }))).statut).toBe(201);
+  });
+
+  it('refuse 2 règlements dans une saison réglée en 1 fois', async () => {
+    const ines = await adherent();
+    await prisma.extraContractSeason.update({ where: { id: s.saison.id }, data: { maxPaymentCount: 1 } });
+    try {
+      const refus = await commander(ines);
+      expect(refus).toMatchObject({ statut: 400, corps: { error: { message: 'Règlement en 1 fois au plus' } } });
+    } finally {
+      await prisma.extraContractSeason.update({ where: { id: s.saison.id }, data: { maxPaymentCount: 2 } });
+    }
   });
 
   it('renvoie au formulaire si le prix a changé depuis son ouverture, sans toucher une commande déjà envoyée', async () => {
@@ -397,7 +445,7 @@ describe('La commande qui compte, lue avec les contrats de l\'adhérent', () => 
         userId: theo.id,
         seasonId: sc.saison.id,
         status,
-        chequeCount: 1,
+        paymentCount: 1,
         totalCents: 300 * sc.dates.length,
         createdAt,
         lines: { create: sc.dates.map((d) => ({ productId: sc.produit.id, dateId: d.id, quantity: 1, unitPriceCents: 300 })) },

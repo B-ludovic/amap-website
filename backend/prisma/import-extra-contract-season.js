@@ -41,7 +41,7 @@ export function seasonFromFile(contenu, { dates, label } = {}) {
   const saison = premierDefaut(SaisonSansFerme.safeParse({
     kind,
     label: label ?? `${EXTRA_CONTRACTS[kind]?.label ?? kind} ${annee}`,
-    maxChequeCount: Math.max(...(contenu.payment?.chequeCounts ?? [1])),
+    maxPaymentCount: Math.max(...(contenu.payment?.chequeCounts ?? [1])),
     chequePayee: contenu.payment?.chequePayee,
   }), 'Saison');
 

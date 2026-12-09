@@ -342,15 +342,17 @@ const entier = (requis, min, max, libelle) => z
   .max(max, `${libelle} : ${max} maximum`);
 
 export const ExtraContractSeasonSchema = z.object({
-  kind:           ExtraContractKindSchema,
-  label:          texteRequis(120, 'Libellé requis', 'Libellé'),
-  producerId:     identifiant('Choisissez la ferme'),
-  maxChequeCount: entier('Nombre de chèques requis', 1, 12, 'Nombre de chèques'),
-  chequePayee:    texteRequis(120, 'Ordre des chèques requis', 'Ordre des chèques'),
+  kind:            ExtraContractKindSchema,
+  label:           texteRequis(120, 'Libellé requis', 'Libellé'),
+  producerId:      identifiant('Choisissez la ferme'),
+  maxPaymentCount: entier('Nombre de règlements requis', 1, 2, 'Nombre de règlements'),
+  chequePayee:     texteRequis(120, 'Bénéficiaire des règlements requis', 'Bénéficiaire des règlements'),
 });
 
-// La sorte ne change plus après la création.
-export const UpdateExtraContractSeasonSchema = ExtraContractSeasonSchema.omit({ kind: true }).partial();
+// La sorte ne change plus après la création ; la livraison du 2e règlement se choisit parmi des dates déjà posées.
+export const UpdateExtraContractSeasonSchema = ExtraContractSeasonSchema.omit({ kind: true }).partial().extend({
+  secondPaymentDateId: identifiant('Livraison du 2e règlement invalide').nullable().optional(),
+});
 
 export const ExtraContractSeasonStatusSchema = z.object({
   status: z.enum(['OPEN', 'CLOSED'], { message: 'Statut invalide' }),
@@ -373,7 +375,8 @@ export const UpdateExtraContractProductSchema = ExtraContractProductSchema.parti
 
 export const ExtraContractOrderSchema = z.object({
   seasonId:           identifiant('Saison requise'),
-  chequeCount:        entier('Nombre de chèques requis', 1, 12, 'Nombre de chèques'),
+  paymentMethod:      z.enum(PAYMENT_METHODS, { message: 'Moyen de règlement invalide' }),
+  paymentCount:       entier('Nombre de règlements requis', 1, 2, 'Nombre de règlements'),
   notes:              videEnNull(1000, 'Précisions'),
   expectedTotalCents: entier('Total requis', 0, 2147483647, 'Total'),
   lines: z.array(z.object({

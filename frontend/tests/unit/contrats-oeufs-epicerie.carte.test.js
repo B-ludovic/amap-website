@@ -92,7 +92,7 @@ describe('Carte des contrats œufs et épicerie', () => {
       id: 'c1',
       number: status === 'ACCEPTED' ? 'EPI-2027-001' : null,
       status,
-      chequeCount: 2,
+      paymentCount: 2,
       totalCents: 1805,
       createdAt: '2026-12-08T10:00:00.000Z',
       season: { id: 's1', kind: 'GROCERY', label: 'Contrat épicerie 2027', chequePayee: 'Ferme du test' },

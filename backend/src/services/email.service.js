@@ -1266,7 +1266,7 @@ class EmailService {
       .filter(Boolean)
       .map(escapeHtml)
       .join('<br>');
-    const cheques = `${order.chequeCount} chèque${order.chequeCount > 1 ? 's' : ''}`;
+    const cheques = `${order.paymentCount} chèque${order.paymentCount > 1 ? 's' : ''}`;
     const precisions = order.notes
       ? `<p><strong>Vos précisions :</strong><br>${escapeHtml(order.notes).replace(/\r?\n/g, '<br>')}</p>`
       : '';
