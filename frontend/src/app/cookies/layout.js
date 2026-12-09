@@ -1,6 +1,6 @@
 export const metadata = {
   title: 'Gestion des cookies',
-  description: 'Réglez vos préférences de cookies : les cookies nécessaires au fonctionnement du site et la mesure d\'audience anonymisée, que vous pouvez refuser.',
+  description: 'Réglez vos préférences de cookies : les cookies nécessaires au fonctionnement du site et la mesure d\'audience, que vous pouvez refuser.',
 };
 
 export default function Layout({ children }) {

@@ -160,17 +160,6 @@ function RegisterPage() {
             </dl>
           </div>
         </div>
-
-        <div className="forest-card">
-          <div className="eyebrow">Bon à savoir</div>
-          <p className="forest-card-text">
-            Le tarif solidaire, en partenariat avec le Secours Catholique, ramène votre part à
-            20 % du prix. Dites-le-nous simplement, sans dossier lourd.
-          </p>
-          <Link href="/nos-abonnements" className="forest-card-link">
-            Voir les tarifs
-          </Link>
-        </div>
       </aside>
     </div>
   );

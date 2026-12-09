@@ -11,8 +11,8 @@ import {
   HttpNotFoundError,
   httpStatusCodes,
 } from '../utils/httpErrors.js';
-import { normalizeFirstName, normalizeLastName, normalizeEmail } from '../utils/normalize.js';
-import { CguAcceptanceSchema, PasswordSchema, RegisterSchema } from '../utils/validation.schemas.js';
+import { normalizeFirstName, normalizeLastName, normalizeEmail, normalizeTitleCase } from '../utils/normalize.js';
+import { CguAcceptanceSchema, EmailChangeSchema, PasswordSchema, ProfileSchema, RegisterSchema } from '../utils/validation.schemas.js';
 import { CGU_VERSION } from '../config/cgu.js';
 import { logAudit } from '../services/audit.service.js';
 import { confirmPassword } from '../services/reauth.service.js';
@@ -256,24 +256,26 @@ const login = asyncHandler(async (req, res) => {
     });
 });
 
+const MON_COMPTE = {
+    id: true,
+    email: true,
+    firstName: true,
+    lastName: true,
+    phone: true,
+    address: true,
+    role: true,
+    emailVerified: true,
+    // L'espace adhérent affiche et bascule ce réglage depuis sa fiche
+    newsletterOptIn: true,
+    createdAt: true,
+    updatedAt: true,
+};
+
 // Récupérer les informations de l'utilisateur connecté
 const getMe = asyncHandler(async (req, res) => {
     const user = await prisma.user.findUnique({
         where: { id: req.user.id },
-        select: {
-            id: true,
-            email: true,
-            firstName: true,
-            lastName: true,
-            phone: true,
-            address: true,
-            role: true,
-            emailVerified: true,
-            // L'espace adhérent affiche et bascule ce réglage depuis sa fiche
-            newsletterOptIn: true,
-            createdAt: true,
-            updatedAt: true,
-        }
+        select: MON_COMPTE,
     });
 
     if (!user) {
@@ -301,6 +303,115 @@ const acceptCgu = asyncHandler(async (req, res) => {
     });
 
     res.json({ success: true, data: { cguAccepted: true } });
+});
+
+// Même forme d'adresse que la demande d'abonnement, que le contrat relit.
+const updateMe = asyncHandler(async (req, res) => {
+    const parsed = ProfileSchema.safeParse(req.body ?? {});
+    if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
+    const { firstName, lastName, phone, street, postalCode, city } = parsed.data;
+
+    const user = await prisma.user.update({
+        where: { id: req.user.id },
+        data: {
+            firstName: normalizeFirstName(firstName),
+            lastName: normalizeLastName(lastName),
+            phone,
+            address: street ? normalizeTitleCase(`${street}, ${postalCode} ${city}`) : null,
+        },
+        select: MON_COMPTE,
+    });
+
+    res.json({
+        success: true,
+        message: 'Vos informations sont enregistrées.',
+        data: { user: { ...user, cguAccepted: await cguAcceptees(user.id) } },
+    });
+});
+
+const EMAIL_CHANGE_DEMANDE = 'Si cette adresse n\'est pas déjà celle d\'un autre compte, un lien de confirmation vient d\'y être envoyé. Votre compte garde l\'adresse actuelle jusqu\'au clic sur ce lien, valable 24 heures.';
+const EMAIL_CHANGE_LIEN_INVALIDE = 'Lien invalide ou expiré : refaites la demande depuis votre espace adhérent.';
+
+/* Une adresse déjà prise reçoit la même réponse et aucun courriel : personne ne
+   peut tester ici qu'une personne a un compte. */
+const requestEmailChange = asyncHandler(async (req, res) => {
+    const parsed = EmailChangeSchema.safeParse(req.body ?? {});
+    if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
+    const { email } = parsed.data;
+
+    if (email === req.user.email) {
+        throw new HttpBadRequestError('C\'est déjà l\'adresse de votre compte.');
+    }
+
+    await confirmPassword(req, req.body?.password, {
+        cible: { type: 'USER', id: req.user.id, label: req.user.email },
+        details: { geste: 'CHANGE_EMAIL' },
+        refus: 'votre adresse email n\'a pas été changée',
+    });
+
+    const prise = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (!prise) {
+        const token = crypto.randomBytes(32).toString('hex');
+        await prisma.user.update({
+            where: { id: req.user.id },
+            data: {
+                pendingEmail: email,
+                pendingEmailToken: crypto.createHash('sha256').update(token).digest('hex'),
+                pendingEmailTokenExpiry: new Date(Date.now() + 24 * 60 * 60 * 1000),
+            },
+        });
+        await emailService.sendEmailChangeConfirmation(req.user, email, token);
+    }
+
+    res.json({ success: true, message: EMAIL_CHANGE_DEMANDE });
+});
+
+/* Le lien vaut preuve de la nouvelle boîte, le mot de passe a été vérifié à la
+   demande : pas de session exigée. Les liens de réinitialisation partis vers
+   l'ancienne adresse tombent avec elle. */
+const confirmEmailChange = asyncHandler(async (req, res) => {
+    const tokenHash = crypto.createHash('sha256').update(String(req.params.token)).digest('hex');
+
+    const user = await prisma.user.findFirst({
+        where: {
+            pendingEmailToken: tokenHash,
+            pendingEmailTokenExpiry: { gt: new Date() },
+            deletedAt: null,
+        },
+        select: { id: true, email: true, firstName: true, pendingEmail: true },
+    });
+    if (!user?.pendingEmail) throw new HttpBadRequestError(EMAIL_CHANGE_LIEN_INVALIDE);
+
+    const effacer = { pendingEmail: null, pendingEmailToken: null, pendingEmailTokenExpiry: null };
+    try {
+        await prisma.user.update({
+            where: { id: user.id, pendingEmailToken: tokenHash },
+            data: {
+                ...effacer,
+                email: user.pendingEmail,
+                emailVerified: true,
+                resetToken: null,
+                resetTokenExpiry: null,
+            },
+        });
+    } catch (erreur) {
+        // P2025 : un second clic a déjà fait la bascule. P2002 : l'adresse a été
+        // prise par un autre compte depuis la demande.
+        if (erreur?.code === 'P2002') {
+            await prisma.user.update({ where: { id: user.id }, data: effacer });
+        }
+        if (erreur?.code === 'P2002' || erreur?.code === 'P2025') {
+            throw new HttpBadRequestError(EMAIL_CHANGE_LIEN_INVALIDE);
+        }
+        throw erreur;
+    }
+
+    await emailService.sendEmailChanged(user);
+
+    res.json({
+        success: true,
+        message: 'Adresse email confirmée : la connexion et nos emails passent désormais par cette adresse.',
+    });
 });
 
 // Confirmer l'email de l'utilisateur
@@ -791,6 +902,9 @@ export {
     login,
     logout,
     getMe,
+    updateMe,
+    requestEmailChange,
+    confirmEmailChange,
     acceptCgu,
     exportMe,
     deleteMe,

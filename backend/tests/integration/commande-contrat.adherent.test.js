@@ -209,6 +209,7 @@ describe('Envoi d\'une commande', () => {
     const { statut, corps } = await commander(tom);
 
     expect(statut).toBe(201);
+    expect(corps.message).toBe('Commande envoyée : elle devient votre contrat avec la ferme quand l\'équipe l\'accepte en son nom.');
     expect(corps.data).toMatchObject({ status: 'PENDING', number: null, chequeCount: 2, notes: null, totalCents: 1800 });
     expect(corps.data.lines).toEqual([
       expect.objectContaining({ productId: s.confiture.id, dateId: s.mars.id, label: 'Confiture de test', family: 'Confitures', quantity: 2, unitPriceCents: 450 }),
@@ -347,7 +348,7 @@ describe('Mes commandes et leur retrait', () => {
     await prisma.extraContractOrder.update({ where: { id: corps.data.id }, data: { status: 'ACCEPTED' } });
     const acceptee = await retirer(jade);
     expect(acceptee.statut).toBe(409);
-    expect(acceptee.corps.error.message).toMatch(/^Votre commande est acceptée : c'est votre contrat/);
+    expect(acceptee.corps.error.message).toMatch(/^Votre commande est acceptée au nom de la ferme : c'est votre contrat avec elle/);
 
     await prisma.extraContractOrder.update({ where: { id: corps.data.id }, data: { status: 'REJECTED' } });
     expect((await retirer(jade)).statut).toBe(409);

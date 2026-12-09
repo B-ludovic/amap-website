@@ -244,7 +244,7 @@ export const createExtraContractOrder = asyncHandler(async (req, res) => {
 
   res.status(httpStatusCodes.CREATED).json({
     success: true,
-    message: 'Commande envoyée : elle devient votre contrat quand l\'équipe l\'accepte.',
+    message: 'Commande envoyée : elle devient votre contrat avec la ferme quand l\'équipe l\'accepte en son nom.',
     data: aplatir(commande),
   });
 });
@@ -272,7 +272,7 @@ export const withdrawExtraContractOrder = asyncHandler(async (req, res) => {
     const commande = await prisma.extraContractOrder.findFirst({ where, select: { status: true } });
     if (!commande) throw new HttpNotFoundError('Commande introuvable');
     if (commande.status === 'ACCEPTED') {
-      throw new HttpConflictError(`Votre commande est acceptée : c'est votre contrat. Pour la modifier, écrivez-nous à ${CONTACT_EMAIL}.`);
+      throw new HttpConflictError(`Votre commande est acceptée au nom de la ferme : c'est votre contrat avec elle. Pour la modifier, écrivez-nous à ${CONTACT_EMAIL}.`);
     }
     if (commande.status === 'REJECTED') throw new HttpConflictError('Cette commande a été refusée : rien à retirer');
     return res.json({ success: true, message: 'Commande déjà retirée.' });

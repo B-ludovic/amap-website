@@ -26,6 +26,12 @@ model User {
   resetToken       String?   @unique
   resetTokenExpiry DateTime?
 
+  // Nouvelle adresse demandée depuis l'espace adhérent : elle ne remplace email
+  // qu'au clic sur le lien qui lui est envoyé.
+  pendingEmail            String?
+  pendingEmailToken       String?   @unique
+  pendingEmailTokenExpiry DateTime?
+
   tokenVersion     Int       @default(1)
 
   // Lettre d'information : accord donné par une case décochée à l'inscription.
@@ -1220,6 +1226,8 @@ enum EmailKind {
   ACCOUNT_ALREADY_EXISTS
   PASSWORD_RESET
   PASSWORD_CHANGED
+  EMAIL_CHANGE_CONFIRMATION
+  EMAIL_CHANGED
   ACCOUNT_DELETED
   ROLE_CHANGED
   SUBSCRIPTION_REQUEST_CONFIRMATION

@@ -48,6 +48,12 @@ describe('Commande acceptée', () => {
     expect(html).toContain('<strong>Producteur :</strong><br>Les Champs du Test<br>3 chemin du Test<br>45300 Testville<br>champs@example.invalid</p>');
   });
 
+  it('dit que l\'équipe accepte au nom de la ferme, avec qui le contrat est conclu', async () => {
+    await emails.sendExtraContractOrderAccepted(commandeEpicerie);
+
+    expect(dernierMessage().html).toContain('est acceptée par l\'équipe, au nom de la ferme : c\'est votre contrat avec elle.</p>');
+  });
+
   it('n\'écrit pas de ligne vide pour ce que la fiche du producteur ne donne pas', async () => {
     const producer = { name: 'Les Champs du Test', address: null, postalCode: null, city: 'Testville', email: 'champs@example.invalid' };
     await emails.sendExtraContractOrderAccepted({ ...commandeEpicerie, season: { ...commandeEpicerie.season, producer } });

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Phone } from 'lucide-react';
 import { CONTACT_EMAIL } from '../../constants/association';
 import '../../styles/public/legal.css';
 
@@ -105,7 +106,14 @@ export default function MentionsLegalesPage() {
                 <div className="def-row">
                   <dt className="def-label">Contact</dt>
                   <dd className="def-value legal-card-contact">
-                    <a href="tel:0630412867" className="legal-mail">06 30 41 28 67</a>
+                    <a
+                      href="tel:0630412867"
+                      className="legal-call"
+                      aria-label="Appeler Les Trois Parcelles"
+                      title="Appeler Les Trois Parcelles"
+                    >
+                      <Phone size={18} aria-hidden="true" />
+                    </a>
                     <a href="mailto:lestroisparcelles@gmail.com" className="legal-mail">
                       lestroisparcelles@gmail.com
                     </a>
@@ -192,8 +200,8 @@ export default function MentionsLegalesPage() {
             <h3 className="legal-h3">Cookies analytiques (optionnels)</h3>
             <p className="legal-text legal-text-loose">
               Avec votre consentement, nous utilisons Google Analytics pour comprendre
-              comment le site est utilisé. Ces statistiques sont anonymisées et servent
-              uniquement à améliorer la navigation.
+              comment le site est utilisé. Google LLC reçoit alors un identifiant aléatoire et
+              votre adresse IP, et peut traiter ces données aux États-Unis.
             </p>
 
             <h3 className="legal-h3">Durée de conservation</h3>
@@ -270,6 +278,17 @@ export default function MentionsLegalesPage() {
                   </a>
                 </dd>
               </div>
+              <div className="def-row">
+                <dt className="def-label-strong">Cloudflare</dt>
+                <dd className="def-value">
+                  Gère le nom de domaine du site et relaie tout son trafic : votre adresse IP
+                  et les pages demandées passent par les serveurs de Cloudflare, Inc. avant
+                  d&apos;atteindre les hébergeurs.{' '}
+                  <a href="https://www.cloudflare.com" target="_blank" rel="noopener noreferrer">
+                    cloudflare.com
+                  </a>
+                </dd>
+              </div>
             </dl>
           </section>
 
@@ -323,9 +342,12 @@ export default function MentionsLegalesPage() {
           <section className="legal-section legal-section-last" id="donnees">
             <h2 className="legal-h2">Données personnelles</h2>
             <p className="legal-text legal-text-loose">
-              Les informations collectées sur ce site sont destinées uniquement à la gestion
-              de votre abonnement et des distributions. En dehors des services tiers
-              mentionnés plus haut, elles ne sont jamais transmises.
+              Les informations collectées sur ce site servent à gérer votre compte, vos
+              contrats (paniers, œufs, épicerie) et leurs règlements, les distributions et les
+              permanences, à vous écrire au sujet de ces contrats et, si vous l&apos;avez
+              demandé, à vous envoyer la lettre d&apos;information. En dehors du producteur, qui
+              reçoit le contrat qui le concerne, et des prestataires nommés sur cette page,
+              elles ne sont transmises à personne.
             </p>
             <h3 className="legal-h3">Durée de conservation</h3>
             <p className="legal-text legal-text-loose">
@@ -342,7 +364,9 @@ export default function MentionsLegalesPage() {
                 <dd className="split-value">30 jours</dd>
               </div>
               <div className="split-row">
-                <dt className="split-label">Message envoyé via le formulaire de contact</dt>
+                <dt className="split-label">
+                  Message envoyé via le formulaire de contact, une fois lu
+                </dt>
                 <dd className="split-value">1 an</dd>
               </div>
               <div className="split-row">
@@ -385,10 +409,11 @@ export default function MentionsLegalesPage() {
             </p>
 
             <p className="legal-text legal-text-spaced">
-              Conformément au RGPD, vous disposez d&apos;un droit d&apos;accès, de
-              rectification et de suppression de vos données. L&apos;export et la
-              suppression sont accessibles directement depuis votre espace adhérent ; pour
-              toute autre demande, écrivez-nous.
+              Conformément au RGPD, vous disposez des droits d&apos;accès, de rectification,
+              d&apos;effacement, de limitation, d&apos;opposition et de portabilité de vos
+              données. L&apos;export de vos données et, hors contrat en cours, la suppression
+              de votre compte se font depuis votre espace adhérent ; pour toute autre demande,
+              écrivez-nous. Vous pouvez aussi adresser une réclamation à la CNIL.
             </p>
             <div className="legal-actions">
               <Link href="/compte" className="btn btn-secondary">

@@ -245,8 +245,10 @@ app.get('/api/health', (_req, res) => {
 // Routes de l'application
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/me/email', authLimiter);
 app.use('/api/auth/register', publicLimiter);
 app.use('/api/auth/resend-confirmation', publicLimiter);
+app.use('/api/auth/confirm-email-change', publicLimiter);
 app.use('/api/auth/reset-password', publicLimiter);
 app.use('/api/auth/confirm', publicLimiter);
 app.use('/api/auth', authRoutes);

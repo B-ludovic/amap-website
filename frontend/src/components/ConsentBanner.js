@@ -62,7 +62,7 @@ export default function ConsentBanner() {
           fr: {
             consentModal: {
               title: 'Mesure d\'audience',
-              description: 'Avec votre accord, Google Analytics nous indique quelles pages sont lues, en mesure anonymisée. Refuser ne change rien à l\'usage du site, et vous pouvez changer d\'avis à tout moment depuis la page <a href="/cookies">Gestion des cookies</a>.',
+              description: 'Avec votre accord, Google Analytics nous indique quelles pages sont lues. Google LLC reçoit alors un identifiant aléatoire et votre adresse IP, et peut traiter ces données aux États-Unis. Refuser ne change rien à l\'usage du site, et vous pouvez changer d\'avis à tout moment depuis la page <a href="/cookies">Gestion des cookies</a>.',
               acceptAllBtn: 'Accepter',
               acceptNecessaryBtn: 'Refuser',
             },
