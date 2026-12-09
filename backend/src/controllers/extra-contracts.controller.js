@@ -157,7 +157,7 @@ export const getOpenSeason = asyncHandler(async (req, res) => {
       label: true,
       maxChequeCount: true,
       chequePayee: true,
-      producer: { select: { name: true } },
+      producer: { select: { name: true, address: true, postalCode: true, city: true, email: true } },
       dates: { where: { date: { gt: new Date() } }, orderBy: { date: 'asc' }, select: { id: true, date: true } },
       products: {
         orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],

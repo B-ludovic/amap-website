@@ -108,14 +108,15 @@ describe('Les champs facultatifs du producteur', () => {
     ['postalCode', '7500', 'Code postal : 5 chiffres'],
     ['farmDetailLabel', 'x'.repeat(41), 'Libellé : 40 caractères maximum'],
     ['farmDetail', 'x'.repeat(201), 'Détail : 200 caractères maximum'],
+    ['address', 'x'.repeat(201), 'Adresse : 200 caractères maximum'],
   ])('%s trop long ou mal formé garde son message', (champ, valeur, attendu) => {
     expect(premierMessage(UpdateProducerSchema, { [champ]: valeur })).toBe(attendu);
   });
 
   it('gardent la chaîne vide, qui efface le champ en base', () => {
-    const { data } = UpdateProducerSchema.safeParse({ city: '', postalCode: '', farmDetailLabel: '', farmDetail: '' });
+    const { data } = UpdateProducerSchema.safeParse({ city: '', postalCode: '', farmDetailLabel: '', farmDetail: '', address: '' });
 
-    expect(data).toEqual({ city: '', postalCode: '', farmDetailLabel: '', farmDetail: '' });
+    expect(data).toEqual({ city: '', postalCode: '', farmDetailLabel: '', farmDetail: '', address: '' });
   });
 
   it('ramènent un nombre laissé vide à undefined, pas à 0', () => {

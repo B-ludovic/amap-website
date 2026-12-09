@@ -111,7 +111,16 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${serveur.address().port}/api`;
 
   admin = await compte('ADMIN');
-  ferme = await prisma.producer.create({ data: { name: `Ferme ${MARQUE}`, email: `${MARQUE}-ferme@example.invalid` } });
+  ferme = await prisma.producer.create({
+    data: {
+      name: `Ferme ${MARQUE}`,
+      email: `${MARQUE}-ferme@example.invalid`,
+      phone: '0600000000',
+      address: '3 chemin du Test',
+      postalCode: '45300',
+      city: 'Testville',
+    },
+  });
   point = await prisma.pickupLocation.create({
     data: { name: `Point ${MARQUE}`, address: '1 rue du Test', city: 'Paris', postalCode: '75001' },
   });
@@ -232,6 +241,9 @@ describe('Acceptation', () => {
       notes: 'Pâtes : fusilli',
       user: { email: ana.email, firstName: 'Commande' },
       season: { kind: 'GROCERY', label: s.lointaine.label, chequePayee: 'Ferme du test' },
+    });
+    expect(envoyee.season.producer).toEqual({
+      name: ferme.name, address: '3 chemin du Test', postalCode: '45300', city: 'Testville', email: ferme.email,
     });
     // Par date de livraison : juin avant septembre, quel que soit l'ordre de création.
     expect(envoyee.lines.map((l) => new Date(l.date).getTime())).toEqual([parisMinuit(ANNEE, 6, 6).getTime(), parisMinuit(ANNEE, 9, 5).getTime()]);

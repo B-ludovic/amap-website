@@ -42,6 +42,7 @@ export const ProducerSchema = z.object({
   farmDetailLabel: z.string().max(40, 'Libellé : 40 caractères maximum').optional().or(z.literal('')),
   farmDetail:      z.string().max(200, 'Détail : 200 caractères maximum').optional().or(z.literal('')),
   partnerSince:    emptyToUndefined(z.coerce.number().int().min(1900, 'Année invalide').max(2200, 'Année invalide')),
+  address:         z.string().trim().max(200, 'Adresse : 200 caractères maximum').optional().or(z.literal('')),
 });
 
 export const UpdateProducerSchema = ProducerSchema.partial().extend({

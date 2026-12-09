@@ -23,6 +23,10 @@ function orderSummary(order) {
   return `Commande du ${dayMonthYearLong(order.createdAt)} · ${total} · attend l’équipe`;
 }
 
+// Le producteur tel que son contrat le nomme.
+export const producerLines = ({ name, address, postalCode, city, email }) =>
+  [name, address, [postalCode, city].filter(Boolean).join(' '), email].filter(Boolean);
+
 export const rejectedNote = (order) => `Votre commande du ${dayMonthYearLong(order.createdAt)} n’a pas été retenue.`;
 
 function itemView({ kind, label, status, contactRequired, myRequest, season, myOrder }, contactEmail) {

@@ -1247,6 +1247,11 @@ class EmailService {
             </table>`;
     }).join('');
 
+    const ferme = order.season.producer;
+    const producteur = [ferme.name, ferme.address, [ferme.postalCode, ferme.city].filter(Boolean).join(' '), ferme.email]
+      .filter(Boolean)
+      .map(escapeHtml)
+      .join('<br>');
     const cheques = `${order.chequeCount} chèque${order.chequeCount > 1 ? 's' : ''}`;
     const precisions = order.notes
       ? `<p><strong>Vos précisions :</strong><br>${escapeHtml(order.notes).replace(/\r?\n/g, '<br>')}</p>`
@@ -1264,6 +1269,7 @@ class EmailService {
             <div class="info-box">
               <h3>Votre contrat</h3>
               <p><strong>N° :</strong> ${escapeHtml(order.number)}</p>
+              <p><strong>Producteur :</strong><br>${producteur}</p>
               <p><strong>Total :</strong> ${euros(order.totalCents)}</p>
               <p><strong>Règlement :</strong> ${cheques} à l'ordre de « ${escapeHtml(order.season.chequePayee)} »</p>
             </div>

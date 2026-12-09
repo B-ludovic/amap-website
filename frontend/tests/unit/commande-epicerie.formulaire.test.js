@@ -1,8 +1,9 @@
 /* Formulaire de commande du contrat épicerie : la quantité saisie reste un
    entier de deux chiffres, totaux et lignes ne comptent que les cases de la
    saison lue, la page montre une commande vivante avant tout, saison fermée
-   comprise, annonce une commande refusée, et la carte de /compte mène au
-   formulaire quand une saison est ouverte. */
+   comprise, annonce une commande refusée, nomme le producteur avec son
+   adresse, et la carte de /compte mène au formulaire quand une saison est
+   ouverte. */
 
 import { describe, it, expect } from 'vitest';
 import {
@@ -15,7 +16,7 @@ import {
   shortDay,
 } from '../../src/lib/extraContractOrder.js';
 import { deliveryDay } from '../../src/lib/extraContractSeasons.js';
-import { extraContractsView } from '../../src/lib/extraContracts.js';
+import { extraContractsView, producerLines } from '../../src/lib/extraContracts.js';
 
 const juin = { id: 'juin', date: new Date(2027, 5, 2) };
 const septembre = { id: 'sept', date: new Date(2027, 8, 1) };
@@ -131,5 +132,19 @@ describe('Entrée depuis /compte', () => {
   it('le contact requis l\'emporte sur une saison ouverte', () => {
     const vue = extraContractsView([contrat('GROCERY', 'Contrat épicerie', { season: ouverte, contactRequired: true })], 'x@y.test');
     expect(vue.items[0].action).toBe('CONTACT');
+  });
+});
+
+describe('Producteur nommé sur le formulaire', () => {
+  it('donne le nom, la rue, le code postal avec la ville, puis le courriel', () => {
+    const ferme = { name: 'Les Champs du Test', address: '3 chemin du Test', postalCode: '45300', city: 'Testville', email: 'champs@example.invalid' };
+
+    expect(producerLines(ferme)).toEqual(['Les Champs du Test', '3 chemin du Test', '45300 Testville', 'champs@example.invalid']);
+  });
+
+  it('saute ce que la fiche ne donne pas, sans ligne vide', () => {
+    const ferme = { name: 'Les Champs du Test', address: null, postalCode: null, city: 'Testville', email: 'champs@example.invalid' };
+
+    expect(producerLines(ferme)).toEqual(['Les Champs du Test', 'Testville', 'champs@example.invalid']);
   });
 });

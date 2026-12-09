@@ -25,6 +25,7 @@ export default function ProducerModal({ producer, onClose }) {
     farmDetailLabel: '',
     farmDetail: '',
     partnerSince: '',
+    address: '',
     isActive: true,
     isExample: false,
   });
@@ -45,6 +46,7 @@ export default function ProducerModal({ producer, onClose }) {
         farmDetailLabel: producer.farmDetailLabel || '',
         farmDetail: producer.farmDetail || '',
         partnerSince: producer.partnerSince ?? '',
+        address: producer.address || '',
         isActive: producer.isActive ?? true,
         isExample: producer.isExample ?? false,
       });
@@ -224,6 +226,26 @@ export default function ProducerModal({ producer, onClose }) {
                 rows="4"
                 placeholder="Présentez le producteur..."
               />
+            </div>
+
+            <div className="form-group form-group-full">
+              <label htmlFor="address" className="form-label">
+                Adresse (rue)
+              </label>
+              <input
+                type="text"
+                id="address"
+                name="address"
+                value={formData.address}
+                onChange={handleChange}
+                className="input"
+                maxLength={200}
+                placeholder="Ex: 12 chemin des Prés"
+                aria-describedby="address-help"
+              />
+              <span id="address-help" className="form-help">
+                Figure avec la ville sur le contrat épicerie, jamais sur la fiche publique.
+              </span>
             </div>
 
             {/* Fiche de la ferme — alimente la page publique des producteurs */}

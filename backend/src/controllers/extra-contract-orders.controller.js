@@ -26,7 +26,15 @@ const COMMANDE = {
   processedAt: true,
   userId: true,
   user: { select: { firstName: true, lastName: true, email: true, phone: true } },
-  season: { select: { id: true, kind: true, label: true, chequePayee: true } },
+  season: {
+    select: {
+      id: true,
+      kind: true,
+      label: true,
+      chequePayee: true,
+      producer: { select: { name: true, address: true, postalCode: true, city: true, email: true } },
+    },
+  },
   lines: {
     select: {
       productId: true,

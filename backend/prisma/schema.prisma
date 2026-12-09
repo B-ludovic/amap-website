@@ -311,6 +311,9 @@ model Producer {
   farmDetail      String?   // « 4 hectares · 2 serres froides »
   partnerSince    Int?      // année d'entrée dans l'AMAP
 
+  // Rue de la ferme : imprimée sur les contrats annexes, absente de la page publique.
+  address         String?
+
   products    Product[]
   absences    ProducerAbsence[]
   accounts    User[]

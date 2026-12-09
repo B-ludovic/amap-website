@@ -84,7 +84,16 @@ beforeAll(async () => {
   point = await prisma.pickupLocation.create({
     data: { name: `Point ${MARQUE}`, address: '1 rue du Test', city: 'Paris', postalCode: '75001' },
   });
-  ferme = await prisma.producer.create({ data: { name: `Ferme ${MARQUE}`, email: `${MARQUE}-ferme@example.invalid` } });
+  ferme = await prisma.producer.create({
+    data: {
+      name: `Ferme ${MARQUE}`,
+      email: `${MARQUE}-ferme@example.invalid`,
+      phone: '0600000000',
+      address: '3 chemin du Test',
+      postalCode: '45300',
+      city: 'Testville',
+    },
+  });
 
   const maintenant = Date.now();
   s.saison = await prisma.extraContractSeason.create({
@@ -144,7 +153,10 @@ describe('Saison ouverte vue par l\'adhérent', () => {
     const { statut, corps } = await appel('GET', '/extra-contracts/GROCERY/season', { cookie: lea.cookie });
 
     expect(statut).toBe(200);
-    expect(corps.data.season).toMatchObject({ id: s.saison.id, maxChequeCount: 3, producer: { name: ferme.name } });
+    expect(corps.data.season).toMatchObject({ id: s.saison.id, maxChequeCount: 3 });
+    expect(corps.data.season.producer).toEqual({
+      name: ferme.name, address: '3 chemin du Test', postalCode: '45300', city: 'Testville', email: ferme.email,
+    });
     expect(corps.data.season.dates.map((d) => d.id)).toEqual([s.mars.id, s.juin.id]);
     expect(corps.data.season.products.map((p) => p.id)).toEqual([s.confiture.id, s.miel.id]);
 
