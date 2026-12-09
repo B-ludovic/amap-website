@@ -94,7 +94,7 @@ amap-website/
     │   ├── services/     # Email, webhook Brevo, adresses écartées, diffusion des newsletters, contrats PDF, grilles tarifaires, recettes, audit, clôtures, absences des fermes, génération de paniers
     │   ├── jobs/         # 9 tâches planifiées et leur planificateur (scheduler.js)
     │   └── utils/        # Schémas Zod, erreurs HTTP, calcul des prix, calendrier, jetons de désabonnement
-    ├── templates/        # Gabarit Handlebars du contrat PDF
+    ├── templates/        # Gabarits Handlebars des contrats PDF (légumes, épicerie)
     ├── scripts/          # extractLogo.js
     ├── tests/            # Vitest : unit/, integration/, e2e/, fixtures/, helpers/
     └── prisma/
@@ -476,7 +476,7 @@ fonctionnalité en moins, c'est un écran cassé.
 ### Pour les adhérents
 - Inscription, connexion, réinitialisation de mot de passe, vérification d'email (avec renvoi possible de l'email de confirmation)
 - Demande d'abonnement en ligne (formule annuelle ou découverte, petit ou grand panier, tarif normal ou solidaire, règlement en 1, 2 ou 4 chèques) avec les montants exacts affichés avant l'envoi ; la période et le prix suivent le calendrier des adhésions, et le lien de l'email de renouvellement pré-remplit la demande
-- Contrat épicerie rempli depuis l'espace adhérent quand une saison est ouverte : une quantité par produit et par livraison à venir, totaux par date et du contrat, règlement en chèques ; la commande attend l'équipe, se retire tant qu'elle attend, et l'espace montre ensuite le contrat accepté, numéro et détail par livraison compris, jusqu'à sa dernière livraison
+- Contrat épicerie rempli depuis l'espace adhérent quand une saison est ouverte : une quantité par produit et par livraison à venir, totaux par date et du contrat, règlement en chèques ; la commande attend l'équipe, se retire tant qu'elle attend, et l'espace montre ensuite le contrat accepté, numéro et détail par livraison compris, jusqu'à sa dernière livraison, avec son contrat PDF à télécharger
 - Intérêt pour le contrat œufs ou le contrat épicerie, déclaré ou retiré depuis l'espace adhérent hors saison ouverte ; une personne au tarif solidaire n'a ni formulaire ni bouton, elle est invitée à écrire à l'équipe
 - Consultation du panier de la semaine avec horaire et adresse de retrait
 - Suggestions et recherche de recettes basées sur les légumes du panier
@@ -490,7 +490,7 @@ fonctionnalité en moins, c'est un écran cassé.
 Espace dédié de 24 écrans, pagination unifiée sur toutes les listes :
 - **Demandes d'abonnement** : période et nombre de distributions fixés à l'envoi, validation (refusée en cas de chevauchement avec un contrat de l'adhérent ou de période finie), refus, rattachement au compte utilisateur, génération du contrat PDF pré-rempli (Puppeteer + Handlebars)
 - **Abonnements** : activation, résiliation, pause individuelle (limite 2 semaines/an)
-- **Œufs et épicerie** : les saisons de chaque contrat (ferme, ordre et nombre maximum de chèques, dates de livraison, produits par famille et leurs prix), une seule ouverte à la fois par contrat ; trois écrans par saison : la saison elle-même, ses commandes à accepter ou refuser (numéro posé à l'acceptation, email à l'adhérent dans les deux cas, acceptation bloquée si une livraison est passée) et le récapitulatif de ce que la ferme livre à chaque date, téléchargeable en CSV ; hors saison, les adhérents intéressés, avec le nombre d'intéressés par contrat, le badge « Solidaire » (contrat légumes au tarif solidaire en cours ou à venir) et le suivi de chaque personne (contactée, archivée, note interne)
+- **Œufs et épicerie** : les saisons de chaque contrat (ferme, ordre et nombre maximum de chèques, dates de livraison, produits par famille et leurs prix), une seule ouverte à la fois par contrat ; trois écrans par saison : la saison elle-même, ses commandes à accepter ou refuser (numéro posé à l'acceptation, email à l'adhérent dans les deux cas, acceptation bloquée si une livraison est passée, contrat PDF de la commande acceptée à télécharger : texte du contrat de la ferme, produits commandés par famille, quantités par livraison au prix copié à l'envoi) et le récapitulatif de ce que la ferme livre à chaque date, téléchargeable en CSV ; hors saison, les adhérents intéressés, avec le nombre d'intéressés par contrat, le badge « Solidaire » (contrat légumes au tarif solidaire en cours ou à venir) et le suivi de chaque personne (contactée, archivée, note interne)
 - **Fermetures** : fermetures collectives de l'AMAP (limite 3 semaines/an) avec newsletter automatique, contrôle de collision avec les permanences existantes
 - **Panier hebdomadaire** : composition manuelle ou génération automatique depuis le catalogue saisonnier — les fermes déclarées absentes sont écartées du tirage —, publication avec notification email aux abonnés actifs (envoi par batch)
 - **Distribution** : liste d'émargement, pointage optimiste des retraits, recherche instantanée d'un adhérent, note par adhérent, statistiques, export CSV généré par le serveur (compatible Excel, UTF-8 BOM) et tracé au journal d'audit
