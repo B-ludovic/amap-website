@@ -67,6 +67,7 @@ export default function ContratEpiceriePage() {
   const [chequeCount, setChequeCount] = useState(1);
   const [notes, setNotes] = useState('');
   const [sending, setSending] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [sent, setSent] = useState(null);
 
@@ -134,8 +135,26 @@ export default function ContratEpiceriePage() {
 
   if (view.state === 'ACCEPTED') {
     const { order } = view;
+    const download = async () => {
+      setDownloading(true);
+      setFeedback('');
+      try {
+        await api.extraContracts.downloadContract(order);
+      } catch (error) {
+        setFeedback(error.message);
+      }
+      setDownloading(false);
+    };
     return (
-      <Panel eyebrow="Contrat épicerie" title={title}>
+      <Panel
+        eyebrow="Contrat épicerie"
+        title={title}
+        action={(
+          <button type="button" className="btn btn-primary btn-lg" onClick={download} disabled={downloading}>
+            {downloading ? 'Préparation du PDF…' : 'Télécharger mon contrat'}
+          </button>
+        )}
+      >
         <p className="subrequest-lede">
           Votre commande {order.number} de {euroCents(order.totalCents)} est acceptée au nom de la ferme :
           c’est votre contrat avec elle, réglé en {count(order.chequeCount, 'chèque', 'chèques')} à l’ordre
@@ -144,6 +163,7 @@ export default function ContratEpiceriePage() {
         <div className="extra-order-recap">
           <ExtraOrderDetail lines={order.lines} headingLevel={2} />
         </div>
+        <p className="extra-order-feedback" role="status">{feedback}</p>
       </Panel>
     );
   }

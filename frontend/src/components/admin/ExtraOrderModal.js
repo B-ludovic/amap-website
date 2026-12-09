@@ -172,6 +172,19 @@ export default function ExtraOrderModal({ season, order, onClose }) {
           </div>
         )
       )}
+
+      {order.status === 'ACCEPTED' && (
+        <div className="admin-modal-actions">
+          <button
+            type="button"
+            className="admin-btn-ghost"
+            onClick={() => api.extraContractSeasons.downloadOrderContract(season.id, order)
+              .catch((error) => showError('Erreur', error.message))}
+          >
+            Télécharger le contrat
+          </button>
+        </div>
+      )}
     </AdminModal>
   );
 }

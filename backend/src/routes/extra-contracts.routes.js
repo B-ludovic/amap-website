@@ -9,6 +9,7 @@ import {
   createExtraContractOrder,
   getMyExtraContractOrders,
   withdrawExtraContractOrder,
+  downloadMyExtraContract,
 } from '../controllers/extra-contracts.controller.js';
 import { authMiddleware } from '../middlewares/auth.middleware.js';
 import { adminOnly } from '../middlewares/role.middleware.js';
@@ -22,6 +23,7 @@ router.post('/:kind/interest', authMiddleware, expressInterest);
 router.delete('/:kind/interest', authMiddleware, withdrawInterest);
 router.get('/me/orders', authMiddleware, getMyExtraContractOrders);
 router.post('/me/orders/:id/withdraw', authMiddleware, withdrawExtraContractOrder);
+router.get('/me/orders/:id/contract', authMiddleware, downloadMyExtraContract);
 router.get('/:kind/season', authMiddleware, getOpenSeason);
 router.post('/:kind/orders', authMiddleware, createExtraContractOrder);
 

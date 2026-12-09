@@ -127,6 +127,28 @@ async function downloadCsv(endpoint, fallbackName) {
   await downloadResponse(response, { mimeType: 'text/csv;charset=utf-8;', fallbackName });
 }
 
+// CORS n'expose pas Content-Disposition : le nom donné ici est celui du fichier.
+async function downloadPdf(endpoint, fileName) {
+  const response = await safeFetch(`${API_URL}${endpoint}`, {
+    method: 'GET',
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    const error = new ApiError(
+      payload.error?.message || payload.message || 'Erreur lors de la génération du contrat',
+      response.status
+    );
+    if (response.status === 401) {
+      redirectToExpiredSessionLogin();
+    }
+    throw error;
+  }
+
+  await downloadResponse(response, { mimeType: 'application/pdf', fallbackName: fileName });
+}
+
 export const admin = {
   // Producteurs
   producers: {
@@ -1056,6 +1078,8 @@ const api = {
       requiresAuth: true,
     }),
 
+    downloadContract: async (order) => downloadPdf(`/extra-contracts/me/orders/${order.id}/contract`, `contrat-${order.number}.pdf`),
+
     getAll: async (params = {}) => {
       const queryString = new URLSearchParams(params).toString();
       return fetchAPI(`/extra-contracts${queryString ? `?${queryString}` : ''}`, {
@@ -1089,6 +1113,8 @@ const api = {
     }),
 
     // Commandes acceptées seulement : quantités et montants par produit et par livraison.
+    downloadOrderContract: async (id, order) => downloadPdf(`/extra-contract-seasons/${id}/orders/${order.id}/contract`, `contrat-${order.number}.pdf`),
+
     getSummary: async (id) => fetchAPI(`/extra-contract-seasons/${id}/summary`, { requiresAuth: true }),
 
     exportSummary: async (id) => downloadCsv(`/extra-contract-seasons/${id}/summary/export`, 'recapitulatif.csv'),

@@ -17,6 +17,7 @@ import { parisIsoDay, parisLongDate, parisMidnight } from '../utils/parisDate.js
 import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 import { CONTACT_EMAIL } from '../config/association.js';
 import { needsContact, usersNeedingContact } from '../services/extraContract.service.js';
+import { loadContractOrder, sendExtraContractPdf } from '../services/extraContractPdf.service.js';
 
 const MA_DEMANDE = { kind: true, status: true, createdAt: true };
 
@@ -279,6 +280,11 @@ export const withdrawExtraContractOrder = asyncHandler(async (req, res) => {
   }
 
   res.json({ success: true, message: 'Commande retirée.' });
+});
+
+// CONTRAT PDF : l'adhérent, sur sa commande acceptée.
+export const downloadMyExtraContract = asyncHandler(async (req, res) => {
+  await sendExtraContractPdf(res, await loadContractOrder({ id: req.params.id, userId: req.user.id }));
 });
 
 // Les intérêts d'un compte supprimé attendent la purge : l'équipe ne les voit plus.

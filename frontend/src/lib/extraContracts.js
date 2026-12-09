@@ -3,7 +3,7 @@ import { count, euroCents } from './extraContractSeasons';
 
 const AVAILABILITY = { SOON: 'Bientôt disponible' };
 
-// Les contrats qui ont leur formulaire ; les œufs attendent le leur.
+// Les contrats qui ont leur formulaire et leur PDF ; les œufs attendent les leurs.
 export const ORDER_PAGES = { GROCERY: '/compte/contrat-epicerie' };
 
 const mailto = (email, subject) => `mailto:${email}?subject=${encodeURIComponent(subject)}`;
@@ -42,6 +42,7 @@ function itemView({ kind, label, status, contactRequired, myRequest, season, myO
       text: myOrder.season.label,
       order: { summary: orderSummary(myOrder), lines: myOrder.lines },
       ...(!accepted && ORDER_PAGES[kind] && { href: ORDER_PAGES[kind] }),
+      ...(accepted && ORDER_PAGES[kind] && { contract: { id: myOrder.id, number: myOrder.number } }),
     };
   }
   if (contactRequired) {

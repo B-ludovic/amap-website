@@ -20,6 +20,7 @@ import {
   listSeasonOrders,
   acceptSeasonOrder,
   rejectSeasonOrder,
+  downloadSeasonOrderContract,
   getSeasonSummary,
   exportSeasonSummary
 } from '../controllers/extra-contract-orders.controller.js';
@@ -46,6 +47,7 @@ router.delete('/:id/products/:productId', ...admin, deleteSeasonProduct);
 router.get('/:id/orders', ...admin, listSeasonOrders);
 router.post('/:id/orders/:orderId/accept', ...admin, acceptSeasonOrder);
 router.post('/:id/orders/:orderId/reject', ...admin, rejectSeasonOrder);
+router.get('/:id/orders/:orderId/contract', ...admin, downloadSeasonOrderContract);
 
 router.get('/:id/summary', ...admin, getSeasonSummary);
 router.get('/:id/summary/export', ...admin, exportSeasonSummary);

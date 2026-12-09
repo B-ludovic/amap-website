@@ -64,6 +64,43 @@ async function launchBrowser() {
   }
 }
 
+// Logo de l'AMAP en data URI, null si le fichier manque.
+export function logoDataUri() {
+  const logoPath = path.join(__dirname, '../../../frontend/public/icons/logo.png');
+  if (!fs.existsSync(logoPath)) return null;
+  return `data:image/png;base64,${fs.readFileSync(logoPath).toString('base64')}`;
+}
+
+// HTML déjà compilé → PDF A4, mêmes marges pour tous les contrats.
+export async function renderPdf(html) {
+  let browser;
+  try {
+    browser = await launchBrowser();
+
+    const page = await browser.newPage();
+    page.setDefaultTimeout(30000);
+
+    await page.setContent(html, { waitUntil: 'load' });
+
+    // Attendre que le contenu soit bien rendu
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    return await page.pdf({
+      format: 'A4',
+      printBackground: true,
+      margin: {
+        top: '2cm',
+        right: '2cm',
+        bottom: '2cm',
+        left: '2cm'
+      },
+      preferCSSPageSize: false
+    });
+  } finally {
+    if (browser) await browser.close();
+  }
+}
+
 class ContractService {
   // Générer le contrat PDF pour un abonnement //
   
@@ -85,54 +122,21 @@ class ContractService {
     // Compiler avec Handlebars
     const template = handlebars.compile(templateHtml);
 
-    // Charger le logo en base64
-    const logoPath = path.join(__dirname, '../../../frontend/public/icons/logo.png');
-    let logoBase64 = null;
-    if (fs.existsSync(logoPath)) {
-      const logoBuffer = fs.readFileSync(logoPath);
-      logoBase64 = `data:image/png;base64,${logoBuffer.toString('base64')}`;
-    }
-
     // Préparer les données
     const data = this.prepareContractData(subscription, user, paymentType, method);
+    const logoBase64 = logoDataUri();
     if (logoBase64) data.logoBase64 = logoBase64;
 
     // Générer le HTML
     const html = template(data);
 
-    // Générer le PDF avec Puppeteer
-    let browser;
-    try {
-      browser = await launchBrowser();
+    const pdfBuffer = await renderPdf(html);
 
-      const page = await browser.newPage();
-      page.setDefaultTimeout(30000);
-
-      await page.setContent(html, { waitUntil: 'load' });
-
-      // Attendre que le contenu soit bien rendu
-      await new Promise(resolve => setTimeout(resolve, 500));
-
-      const pdfBuffer = await page.pdf({
-        format: 'A4',
-        printBackground: true,
-        margin: {
-          top: '2cm',
-          right: '2cm',
-          bottom: '2cm',
-          left: '2cm'
-        },
-        preferCSSPageSize: false
-      });
-
-      if (isDev) {
-        console.log('[DEV] PDF généré, taille:', pdfBuffer.length, 'bytes');
-      }
-
-      return pdfBuffer;
-    } finally {
-      if (browser) await browser.close();
+    if (isDev) {
+      console.log('[DEV] PDF généré, taille:', pdfBuffer.length, 'bytes');
     }
+
+    return pdfBuffer;
   }
 
   // Préparer les données pour le template //
