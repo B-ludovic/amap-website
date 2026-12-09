@@ -9,7 +9,7 @@ import bcrypt from 'bcryptjs';
 import { appeler } from '../helpers/expressFactice.js';
 
 const { base, accuses, journal, depart } = vi.hoisted(() => ({
-  base: { comptes: [], demandes: [] },
+  base: { comptes: [], demandes: [], abonnements: 0, commandes: 0 },
   accuses: [],
   journal: [],
   depart: { places: [], liberations: [], avis: [] },
@@ -42,6 +42,8 @@ vi.mock('../../src/config/database.js', () => {
   const prisma = {
     $transaction: async (travail) => travail(prisma),
     $queryRaw: async () => [],
+    subscription: { count: async () => base.abonnements },
+    extraContractOrder: { count: async () => base.commandes },
     producerAccessRequest: {
       findFirst: async ({ where }) => base.demandes.find((d) => d.userId === where.userId && d.status === where.status) ?? null,
       update: async ({ where, data }) => Object.assign(base.demandes.find((d) => d.id === where.id), data),
@@ -64,6 +66,7 @@ vi.mock('../../src/config/database.js', () => {
 });
 
 const { deleteMe } = await import('../../src/controllers/auth.controller.js');
+const { CONTACT_EMAIL } = await import('../../src/config/association.js');
 
 const MOT_DE_PASSE = 'le-bon-mot-de-passe';
 const EMPREINTE = bcrypt.hashSync(MOT_DE_PASSE, 4);
@@ -90,6 +93,8 @@ beforeEach(() => {
   journal.length = 0;
   base.comptes = [compte()];
   base.demandes = [];
+  base.abonnements = 0;
+  base.commandes = 0;
   depart.places = [];
   depart.liberations = [];
   depart.avis = [];
@@ -203,5 +208,41 @@ describe('Supprimer son compte libère ses permanences à venir', () => {
     expect(depart.liberations).toEqual(['user-0001']);
     expect(depart.avis).toHaveLength(0);
     expect(accuses[0].permanencesLiberees).toBe(0);
+  });
+});
+
+describe('Un contrat en cours garde le compte ouvert', () => {
+  const refusAttendu = `Votre compte porte un contrat en cours : sa suppression passe par l'équipe, qui règle la fin du contrat avec le producteur. Écrivez-nous à ${CONTACT_EMAIL}.`;
+
+  it('refuse pendant un abonnement, sans toucher au compte ni écrire', async () => {
+    base.abonnements = 1;
+
+    const { statut, message } = await supprimer();
+
+    expect(statut).toBe(409);
+    expect(message).toBe(refusAttendu);
+    expect(trouver('user-0001')).toMatchObject({ deletedAt: null, tokenVersion: 2 });
+    expect(accuses).toHaveLength(0);
+    expect(depart.liberations).toHaveLength(0);
+    expect(journal).toHaveLength(0);
+  });
+
+  it('refuse pendant une commande de contrat annexe acceptée', async () => {
+    base.commandes = 1;
+
+    const { statut, message } = await supprimer();
+
+    expect(statut).toBe(409);
+    expect(message).toBe(refusAttendu);
+    expect(trouver('user-0001').deletedAt).toBeNull();
+  });
+
+  it('refuse avant de demander le mot de passe', async () => {
+    base.abonnements = 1;
+
+    const { statut } = await supprimer('user-0001', 'une-faute-de-frappe');
+
+    expect(statut).toBe(409);
+    expect(journal).toHaveLength(0);
   });
 });
