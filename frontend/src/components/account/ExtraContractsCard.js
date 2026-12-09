@@ -5,9 +5,11 @@ import Link from 'next/link';
 import api from '../../lib/api';
 import { extraContractsView } from '../../lib/extraContracts';
 import { CONTACT_EMAIL } from '../../constants/association';
+import ExtraOrderDetail from './ExtraOrderDetail';
 
-/* Contrats œufs et épicerie : avant leurs conditions, l'adhérent dit s'il est
-   intéressé. La liste vient de la page ; onChange la relit après chaque geste. */
+/* Contrats œufs et épicerie : l'adhérent commande quand une saison est ouverte,
+   suit sa commande, ou dit s'il est intéressé. La liste vient de la page ;
+   onChange la relit après chaque geste. */
 export default function ExtraContractsCard({ contracts, onChange }) {
   const [busyKind, setBusyKind] = useState(null);
   const [feedback, setFeedback] = useState('');
@@ -35,8 +37,8 @@ export default function ExtraContractsCard({ contracts, onChange }) {
 
       <div className="account-extra-body">
         <p className="account-extra-intro">
-          Deux nouveaux contrats se préparent. Dites-nous s’ils vous intéressent : l’équipe s’en
-          sert pour les organiser avec les producteurs.
+          Deux contrats en plus des légumes, chacun avec son producteur. Quand une saison est
+          ouverte, commandez ici ; sinon, dites-nous s’ils vous intéressent.
         </p>
 
         {view.failed ? (
@@ -51,6 +53,8 @@ export default function ExtraContractsCard({ contracts, onChange }) {
                     {item.availability}
                     {item.action !== 'CONTACT' && item.text && ` · ${item.text}`}
                   </div>
+                  {item.order && <p className="account-extra-order">{item.order.summary}</p>}
+                  {item.rejected && <p className="account-extra-order">{item.rejected}</p>}
                   {item.action === 'CONTACT' && (
                     <p className="account-extra-contact">
                       {item.text} <a href={item.mailto}>Écrire à l’AMAP</a>
@@ -61,6 +65,13 @@ export default function ExtraContractsCard({ contracts, onChange }) {
                 {item.action === 'ORDER' && (
                   <Link href={item.href} className="btn btn-primary account-extra-btn">
                     Remplir le contrat
+                    <span className="sr-only"> — {item.label}</span>
+                  </Link>
+                )}
+
+                {item.action === 'PENDING' && item.href && (
+                  <Link href={item.href} className="btn btn-secondary account-extra-btn">
+                    Voir ma commande
                     <span className="sr-only"> — {item.label}</span>
                   </Link>
                 )}
@@ -87,6 +98,16 @@ export default function ExtraContractsCard({ contracts, onChange }) {
                     {busyKind === item.kind ? 'Envoi…' : 'Retirer mon intérêt'}
                     <span className="sr-only"> — {item.label}</span>
                   </button>
+                )}
+
+                {item.order && (
+                  <details className="account-extra-details">
+                    <summary className="account-extra-details-head">
+                      Détail par livraison
+                      <span className="sr-only"> — {item.label}</span>
+                    </summary>
+                    <ExtraOrderDetail lines={item.order.lines} />
+                  </details>
                 )}
               </li>
             ))}

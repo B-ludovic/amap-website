@@ -1,4 +1,5 @@
 import { dayMonthYearLong } from './format';
+import { count, euroCents } from './extraContractSeasons';
 
 const AVAILABILITY = { SOON: 'Bientôt disponible' };
 
@@ -12,9 +13,33 @@ export const SUPPORT_NOTE = 'Vous êtes accompagné·e par le Secours Catholique
 export const LOAD_ERROR = 'Les contrats œufs et épicerie n’ont pas pu être chargés. Réessayez dans un instant.';
 export const ARCHIVED_NOTE = 'L’équipe a clos le suivi de votre intérêt. Vous pouvez le redire à tout moment.';
 
-function itemView({ kind, label, status, contactRequired, myRequest, season }, contactEmail) {
+const LIVE = ['PENDING', 'ACCEPTED'];
+
+function orderSummary(order) {
+  const total = euroCents(order.totalCents);
+  if (order.status === 'ACCEPTED') {
+    return `Contrat n° ${order.number} · ${total} · ${count(order.chequeCount, 'chèque', 'chèques')} à l’ordre de « ${order.season.chequePayee} »`;
+  }
+  return `Commande du ${dayMonthYearLong(order.createdAt)} · ${total} · attend l’équipe`;
+}
+
+export const rejectedNote = (order) => `Votre commande du ${dayMonthYearLong(order.createdAt)} n’a pas été retenue.`;
+
+function itemView({ kind, label, status, contactRequired, myRequest, season, myOrder }, contactEmail) {
   const view = { kind, label, availability: AVAILABILITY[status] ?? status };
 
+  // Une commande vivante passe avant tout, comme sur la page du contrat.
+  if (myOrder && LIVE.includes(myOrder.status)) {
+    const accepted = myOrder.status === 'ACCEPTED';
+    return {
+      ...view,
+      availability: accepted ? 'Contrat accepté' : 'Commande envoyée',
+      action: myOrder.status,
+      text: myOrder.season.label,
+      order: { summary: orderSummary(myOrder), lines: myOrder.lines },
+      ...(!accepted && ORDER_PAGES[kind] && { href: ORDER_PAGES[kind] }),
+    };
+  }
   if (contactRequired) {
     return {
       ...view,
@@ -24,7 +49,14 @@ function itemView({ kind, label, status, contactRequired, myRequest, season }, c
     };
   }
   if (season && ORDER_PAGES[kind]) {
-    return { ...view, availability: 'Commandes ouvertes', action: 'ORDER', text: season.label, href: ORDER_PAGES[kind] };
+    return {
+      ...view,
+      availability: 'Commandes ouvertes',
+      action: 'ORDER',
+      text: season.label,
+      href: ORDER_PAGES[kind],
+      ...(myOrder?.status === 'REJECTED' && { rejected: rejectedNote(myOrder) }),
+    };
   }
   if (myRequest?.status === 'ARCHIVED') {
     return { ...view, action: 'INTEREST', text: ARCHIVED_NOTE };

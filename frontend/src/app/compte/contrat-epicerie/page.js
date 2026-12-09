@@ -7,7 +7,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useModal } from '../../../contexts/ModalContext';
 import api from '../../../lib/api';
 import { CONTACT_EMAIL } from '../../../constants/association';
-import { CONTACT_PHRASE } from '../../../lib/extraContracts';
+import { CONTACT_PHRASE, rejectedNote } from '../../../lib/extraContracts';
 import { count, deliveryDay, euroCents, groupByFamily } from '../../../lib/extraContractSeasons';
 import {
   cellKey,
@@ -19,6 +19,7 @@ import {
   shortDay,
 } from '../../../lib/extraContractOrder';
 import { dayMonthYearLong } from '../../../lib/format';
+import ExtraOrderDetail from '../../../components/account/ExtraOrderDetail';
 import '../../../styles/public/subscription-request.css';
 import '../../../styles/public/extra-contract-order.css';
 
@@ -27,15 +28,13 @@ const FORM_ID = 'extra-order-form';
 const mailto = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Contrat épicerie')}`;
 
 async function readAll() {
-  const [season, contracts, orders] = await Promise.all([
+  const [season, contracts] = await Promise.all([
     api.extraContracts.getOpenSeason(KIND),
     api.extraContracts.getMine(),
-    api.extraContracts.getMyOrders(),
   ]);
   return {
     season: season.data.season,
     contract: contracts.data.find((contract) => contract.kind === KIND) ?? null,
-    orders: orders.data,
   };
 }
 
@@ -131,15 +130,20 @@ export default function ContratEpiceriePage() {
     );
   }
 
-  const title = `${season.label}.`;
+  const title = `${(view.order?.season ?? season).label}.`;
 
   if (view.state === 'ACCEPTED') {
+    const { order } = view;
     return (
       <Panel eyebrow="Contrat épicerie" title={title}>
         <p className="subrequest-lede">
-          Votre commande {view.order.number} de {euroCents(view.order.totalCents)} est acceptée :
-          c’est votre contrat. Pour la modifier, <a href={mailto}>écrivez à l’AMAP</a>.
+          Votre commande {order.number} de {euroCents(order.totalCents)} est acceptée : c’est votre
+          contrat, réglé en {count(order.chequeCount, 'chèque', 'chèques')} à l’ordre
+          de « {order.season.chequePayee} ». Pour la modifier, <a href={mailto}>écrivez à l’AMAP</a>.
         </p>
+        <div className="extra-order-recap">
+          <ExtraOrderDetail lines={order.lines} headingLevel={2} />
+        </div>
       </Panel>
     );
   }
@@ -176,6 +180,9 @@ export default function ContratEpiceriePage() {
           Votre commande du {dayMonthYearLong(order.createdAt)}, de {euroCents(order.totalCents)},
           attend la validation de l’équipe.
         </p>
+        <div className="extra-order-recap">
+          <ExtraOrderDetail lines={order.lines} headingLevel={2} />
+        </div>
         <p className="extra-order-feedback" role="status">{feedback}</p>
       </Panel>
     );
@@ -252,6 +259,7 @@ export default function ContratEpiceriePage() {
             Indiquez une quantité par produit et par livraison ; elle peut changer d’une livraison
             à l’autre. L’équipe valide votre commande avant qu’elle devienne votre contrat.
           </p>
+          {view.rejected && <p className="extra-order-rejected">{rejectedNote(view.rejected)}</p>}
         </div>
 
         <div className="subrequest-layout">

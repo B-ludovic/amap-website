@@ -725,6 +725,29 @@
   color: var(--text-primary);
 }
 
+.account-extra-order {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+
+.account-extra-details {
+  grid-column: 1 / -1;
+}
+
+.account-extra-details-head {
+  width: fit-content;
+  font-size: 13px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--terracotta);
+  cursor: pointer;
+}
+
+.account-extra-details[open] > .account-extra-details-head {
+  margin-bottom: 10px;
+}
+
 .account-extra-btn {
   height: 40px;
   padding: 0 16px;

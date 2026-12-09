@@ -1008,8 +1008,6 @@ const api = {
       requiresAuth: true,
     }),
 
-    getMyOrders: async () => fetchAPI('/extra-contracts/me/orders', { requiresAuth: true }),
-
     withdrawOrder: async (id) => fetchAPI(`/extra-contracts/me/orders/${id}/withdraw`, {
       method: 'POST',
       requiresAuth: true,
