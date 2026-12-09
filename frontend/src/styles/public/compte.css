@@ -216,6 +216,8 @@
 .account-col {
   display: grid;
   gap: 32px;
+  position: sticky;
+  top: 104px;
 }
 
 .account-aside {
@@ -956,6 +958,10 @@
   .account-main {
     grid-template-columns: 1fr;
     gap: 32px;
+  }
+
+  .account-col {
+    position: static;
   }
 
   .account-basket-body {
