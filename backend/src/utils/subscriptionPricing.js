@@ -140,7 +140,7 @@ export function splitPayment(price, paymentType = '1') {
    « 4 chèques débités à 2 mois d'intervalle max, à partir de début février ».
    Ce n'est donc ni un découpage trimestriel, ni un décompte à partir de la
    signature — c'est un calendrier de saison, le même pour tout le monde, ce qui
-   permet au trésorier de grouper ses dépôts au lieu de suivre cent dates
+   permet à la ferme de grouper ses encaissements au lieu de suivre cent dates
    individuelles.
 
    Le règlement en une fois part avec la saison, les échelonnés commencent le

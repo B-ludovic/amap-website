@@ -2,32 +2,10 @@ import { prisma } from '../config/database.js';
 import emailService from '../services/email.service.js';
 import { safeMessage } from '../utils/safeMessage.js';
 
-/* Les deux rappels du cycle du chèque.
-
-   Un chèque remis en février et encaissé en septembre traverse sept mois pendant
-   lesquels personne ne le regarde. Deux oublis guettent, de part et d'autre du
-   guichet, et ce job répond aux deux :
-
-     l'adhérent  ─ 30 jours avant l'échéance ─▶  « votre chèque de X part en
-                                                  banque le 1er septembre »
-     le trésorier ─  7 jours avant l'échéance ─▶  une liste unique, à emporter
-                                                  à la banque
-
-   Les deux dates diffèrent parce que les gestes diffèrent : approvisionner un
-   compte demande un mois de préavis, préparer une remise demande une semaine.
-   D'où deux colonnes de garde distinctes sur Payment — reminderSentAt et
-   treasurerNotifiedAt — plutôt qu'une seule que le premier envoi éteindrait
-   pour le second. */
+/* Avis à l'adhérent, trente jours avant le mois où la ferme encaisse un de ses
+   chèques : de quoi approvisionner son compte. */
 
 const MEMBER_LEAD_DAYS = 30;
-const TREASURER_LEAD_DAYS = 7;
-
-/* Un chèque annoncé au trésorier mais toujours en pochette repasse dans le
-   récapitulatif au bout de quinze jours. Sans cette relance, un chèque oublié
-   sort de la liste après un seul message et n'y revient jamais — soit
-   exactement l'oubli que ce job existe pour empêcher. Quinze jours plutôt
-   qu'un : un rappel quotidien finit dans la corbeille sans être lu. */
-const TREASURER_RELANCE_DAYS = 15;
 
 const joursApres = (date, jours) => {
   const resultat = new Date(date);
@@ -44,7 +22,7 @@ async function remindMembers(now) {
     where: {
       status: { in: ['RECEIVED', 'REMITTED'] },
       /* Borne basse volontaire : une échéance déjà passée ne donne pas lieu à
-         un avis. « Votre chèque sera déposé le 1er juin » envoyé le 15 juin ne
+         un avis. « Votre chèque sera encaissé en juin » envoyé le 15 juin ne
          prévient de rien, il inquiète. */
       dueDate: { gte: now, lte: horizon },
       reminderSentAt: null,
@@ -115,85 +93,7 @@ async function remindMembers(now) {
   }
 }
 
-/* ── Récapitulatif au trésorier ──────────────────────────────────────────── */
-
-async function remindTreasurer(now) {
-  if (!process.env.TREASURER_EMAIL) return;
-
-  const horizon = joursApres(now, TREASURER_LEAD_DAYS);
-  const seuilRelance = joursApres(now, -TREASURER_RELANCE_DAYS);
-  const debutDuJour = new Date(now);
-  debutDuJour.setHours(0, 0, 0, 0);
-
-  /* Tout ce qui est actionnable, sans borne basse cette fois : un chèque en
-     retard reste à déposer, il ouvre même la liste.
-
-     Un contrat annulé est le seul écarté — ses chèques doivent revenir à
-     l'adhérent, pas partir à la banque. Un contrat expiré, lui, garde ses
-     chèques dus : la saison a été livrée, l'argent est dû. */
-  const enAttente = await prisma.payment.findMany({
-    where: {
-      status: 'RECEIVED',
-      dueDate: { lte: horizon },
-      subscription: { status: { not: 'CANCELLED' } },
-    },
-    include: {
-      subscription: {
-        select: {
-          subscriptionNumber: true,
-          user: { select: { firstName: true, lastName: true } },
-        },
-      },
-    },
-    orderBy: { dueDate: 'asc' },
-  });
-
-  /* Ce qui déclenche l'envoi : les chèques jamais annoncés, plus ceux annoncés
-     il y a plus de quinze jours et toujours en pochette. Le contenu de l'email,
-     lui, reprend la liste entière — le trésorier a besoin de la remise
-     complète, pas seulement des nouveautés. */
-  const aSignaler = enAttente.filter((payment) => (
-    payment.treasurerNotifiedAt === null || payment.treasurerNotifiedAt <= seuilRelance
-  ));
-  if (aSignaler.length === 0) return;
-
-  const claimed = await prisma.payment.updateMany({
-    where: {
-      id: { in: aSignaler.map((payment) => payment.id) },
-      OR: [{ treasurerNotifiedAt: null }, { treasurerNotifiedAt: { lte: seuilRelance } }],
-    },
-    data: { treasurerNotifiedAt: now },
-  });
-  if (claimed.count === 0) return; // Une autre instance a pris la remise.
-
-  const result = await emailService.sendTreasurerChequeDigest(
-    enAttente.map((payment) => ({
-      nom: `${payment.subscription.user.firstName} ${payment.subscription.user.lastName}`,
-      subscriptionNumber: payment.subscription.subscriptionNumber,
-      amount: payment.amount,
-      dueDate: payment.dueDate,
-      checkNumber: payment.checkNumber,
-      enRetard: payment.dueDate < debutDuJour,
-    }))
-  );
-
-  if (result.success) {
-    console.log(`[ChequeJob] Récapitulatif trésorier envoyé : ${enAttente.length} chèque(s), dont ${aSignaler.length} à signaler`);
-    return;
-  }
-
-  /* Échec d'envoi : chaque ligne retrouve sa date précédente, et non null.
-     Remettre null ferait passer une relance pour une première annonce, ce qui
-     réarmerait aussitôt le compte à rebours des quinze jours. */
-  await prisma.$transaction(aSignaler.map((payment) => prisma.payment.update({
-    where: { id: payment.id },
-    data: { treasurerNotifiedAt: payment.treasurerNotifiedAt },
-  })));
-  console.error(`[ChequeJob] Échec récapitulatif trésorier : ${safeMessage(result.error)}`);
-}
-
 export async function checkChequeReminders() {
   const now = new Date();
   await remindMembers(now);
-  await remindTreasurer(now);
 }

@@ -237,7 +237,7 @@ const styles = `
   }
   .product-list li:last-child { border-bottom: none; }
 
-  /* Remise de chèques du trésorier */
+  /* Tableaux de lignes */
   table.listing { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 14px; }
   table.listing th {
     padding: 10px 12px;
@@ -253,8 +253,6 @@ const styles = `
   }
   table.listing td { padding: 11px 12px; border-bottom: 1px solid ${P.borderSection}; color: ${P.text}; }
   table.listing tfoot td { border-bottom: none; border-top: 2px solid ${P.borderRule}; }
-  .row-late { background-color: ${P.alertBg}; }
-  .tag-late { color: ${P.alertText}; font-size: 12px; font-weight: 600; }
   .cell-muted { color: ${P.textLight}; font-size: 12.5px; }
 
   /* Pied de page : sable, comme celui du site */

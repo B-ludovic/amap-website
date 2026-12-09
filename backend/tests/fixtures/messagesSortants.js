@@ -15,7 +15,6 @@ import {
   demandeAbonnement,
   permanence,
   cheque,
-  ligneDeRemise,
   panierHebdomadaire,
   lettreDInformation,
   annonceDeService,
@@ -99,7 +98,7 @@ export function messagesSortants(emails) {
       envoyer: () => emails.sendSubscriptionCancellation(contrat, adherente),
     },
     {
-      nom: 'chèque bientôt déposé', methode: 'sendChequeDepositNotice', kind: 'CHEQUE_DEPOSIT_NOTICE', public: 'adherent',
+      nom: 'chèque bientôt encaissé', methode: 'sendChequeDepositNotice', kind: 'CHEQUE_DEPOSIT_NOTICE', public: 'adherent',
       envoyer: () => emails.sendChequeDepositNotice({ payment: cheque, subscription: contrat, user: adherente, rang: 3, total: 4 }),
     },
     {
@@ -153,10 +152,6 @@ export function messagesSortants(emails) {
     {
       nom: 'message de contact', methode: 'sendContactMessage', kind: 'CONTACT_MESSAGE', public: 'interne',
       envoyer: () => emails.sendContactMessage({ name: 'Paul Girard', email: 'paul@example.org', subject: 'Une question', message: 'Bonjour' }),
-    },
-    {
-      nom: 'remise de chèques', methode: 'sendTreasurerChequeDigest', kind: 'TREASURER_CHEQUE_DIGEST', public: 'interne',
-      envoyer: () => emails.sendTreasurerChequeDigest([ligneDeRemise]),
     },
     {
       nom: 'désistement signalé à l\'équipe', methode: 'sendShiftWithdrawalNotice', kind: 'SHIFT_WITHDRAWAL_NOTICE', public: 'interne',

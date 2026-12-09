@@ -8,7 +8,7 @@ import { unsubscribePageUrl, unsubscribeHeaders } from '../utils/unsubscribeToke
 import { estSupprimee } from './emailSuppression.service.js';
 import { renderEmail, emailButton, emailToText } from './emailTheme.js';
 import { safeMessage } from '../utils/safeMessage.js';
-import { parisLongDate, parisYear } from '../utils/parisDate.js';
+import { parisLongDate, parisMonthYear, parisYear } from '../utils/parisDate.js';
 import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 
 /* Pool : sans lui chaque message rouvrait une connexion TCP + TLS + auth.
@@ -703,18 +703,11 @@ class EmailService {
     }, { kind: 'RENEWAL_REMINDER', ref: subscription.id });
   }
 
-  /* Chèque : avis d'encaissement à venir, envoyé un mois avant le dépôt.
-
-     L'adhérent a signé son contrat en février et remis quatre chèques d'un
-     coup ; en juin il ne sait plus lequel part quand, ni s'il en reste. Cet
-     avis lui rend cette information au moment où elle sert : avant que la
-     banque ne prélève, assez tôt pour approvisionner le compte.
-
-     Le rang du chèque (« 3ᵉ sur 4 ») compte autant que le montant : c'est ce
-     qui lui dit combien il en reste après celui-là. */
+  /* Chèque : avis d'encaissement par la ferme, un mois avant le mois écrit au
+     dos. Le rang (« 3ᵉ sur 4 ») dit à l'adhérent combien il en reste. */
   async sendChequeDepositNotice({ payment, subscription, user, rang, total }) {
     const montant = euroAmount(payment.amount);
-    const echeance = parisLongDate(payment.dueDate);
+    const mois = parisMonthYear(payment.dueDate);
     const rangTexte = rang === total
       ? 'Dernier chèque de votre contrat'
       : `${rang}${rang === 1 ? 'er' : 'e'} chèque sur ${total}`;
@@ -722,17 +715,17 @@ class EmailService {
     return this.#send({
       from: EMAIL_FROM,
       to: user.email,
-      subject: `Votre chèque de ${montant} sera déposé le ${echeance}`,
+      subject: `Votre chèque de ${montant} sera encaissé en ${mois}`,
       html: renderEmail({
-        title: 'Un chèque va être déposé',
+        title: 'Un chèque va être encaissé',
         content: `
             <p>Bonjour ${escapeHtml(user.firstName)},</p>
-            <p>Nous vous informons qu'un des chèques remis pour votre abonnement sera porté en banque le <strong>${echeance}</strong>.</p>
+            <p>Un des chèques remis pour votre abonnement sera encaissé par la ferme en <strong>${mois}</strong>.</p>
             <div class="info-box">
               <p class="amount" style="margin:0 0 8px;">${montant}</p>
               <p>${rangTexte}, abonnement n° ${escapeHtml(subscription.subscriptionNumber)}.</p>
             </div>
-            <p>Merci de vérifier que votre compte est approvisionné à cette date. Un chèque rejeté nous oblige à vous recontacter, et engendre des frais pour l'association comme pour vous.</p>
+            <p>Merci de vérifier que votre compte est approvisionné pour ce mois-là. Un chèque rejeté oblige la ferme à nous le signaler, et nous à vous recontacter.</p>
             <div class="note">
               Ce montant est celui inscrit sur votre contrat. Une suspension de panier ne le modifie pas : l'engagement porte sur la saison entière.
             </div>
@@ -741,78 +734,6 @@ class EmailService {
         footerNote: rgpdNote(user.email, 'parce qu\'un chèque de votre contrat arrive à échéance'),
       }),
     }, { kind: 'CHEQUE_DEPOSIT_NOTICE', ref: payment.id });
-  }
-
-  /* Chèques : récapitulatif des dépôts à faire, pour le trésorier.
-
-     Un seul email pour toute la remise, et non un par chèque : la boîte du
-     trésorier reçoit une liste qu'il emporte à la banque, pas trente messages
-     qu'il finirait par archiver sans lire.
-
-     Les chèques en retard ouvrent la liste et sont marqués : ce sont les seuls
-     sur lesquels une action est déjà due. */
-  async sendTreasurerChequeDigest(lignes) {
-    const destinataire = process.env.TREASURER_EMAIL;
-    if (!destinataire) {
-      // Sans cette ligne, une remise jamais annoncée ressemble à une remise vide.
-      console.error('[Email:TREASURER_CHEQUE_DIGEST] TREASURER_EMAIL non configurée, récapitulatif non envoyé');
-      return { success: false, error: 'TREASURER_EMAIL non configurée' };
-    }
-
-    const total = lignes.reduce((somme, ligne) => somme + ligne.amount, 0);
-    const retards = lignes.filter((ligne) => ligne.enRetard).length;
-
-    const rangs = lignes.map((ligne) => `
-        <tr${ligne.enRetard ? ' class="row-late"' : ''}>
-          <td>
-            ${escapeHtml(ligne.nom)}<br>
-            <span class="cell-muted">${escapeHtml(ligne.subscriptionNumber)}</span>
-          </td>
-          <td style="text-align:right; white-space:nowrap;">
-            <strong>${euroAmount(ligne.amount)}</strong>
-          </td>
-          <td style="white-space:nowrap;">
-            ${parisLongDate(ligne.dueDate)}
-            ${ligne.enRetard ? '<br><span class="tag-late">en retard</span>' : ''}
-          </td>
-          <td class="cell-muted">
-            ${ligne.checkNumber ? `n° ${escapeHtml(ligne.checkNumber)}` : '—'}
-          </td>
-        </tr>
-      `).join('');
-
-    return this.#send({
-      from: EMAIL_FROM,
-      to: destinataire,
-      subject: `${lignes.length} chèque${lignes.length > 1 ? 's' : ''} à déposer en banque${retards > 0 ? ` (dont ${retards} en retard)` : ''}`,
-      html: renderEmail({
-        title: 'Chèques à porter en banque',
-        eyebrow: 'Trésorerie',
-        /* Le sujet donne le nombre de chèques, la prévisualisation donne le
-           montant : de quoi décider d'un passage en agence sans ouvrir. */
-        preheader: `${euroAmount(total)} à déposer${retards > 0 ? `, dont ${retards} chèque${retards > 1 ? 's' : ''} en retard` : ''}.`,
-        content: `
-            <p>Bonjour,</p>
-            <p>${lignes.length} chèque${lignes.length > 1 ? 's arrivent' : ' arrive'} à échéance. Voici la remise à préparer :</p>
-            <table class="listing">
-              <thead>
-                <tr><th>Adhérent</th><th style="text-align:right;">Montant</th><th>Échéance</th><th>Chèque</th></tr>
-              </thead>
-              <tbody>${rangs}</tbody>
-              <tfoot>
-                <tr>
-                  <td><strong>Total</strong></td>
-                  <td style="text-align:right;"><strong>${euroAmount(total)}</strong></td>
-                  <td colspan="2"></td>
-                </tr>
-              </tfoot>
-            </table>
-            <p>Une fois la remise déposée, marquez ces chèques « remis en banque » depuis la fiche de chaque abonnement : c'est ce qui met à jour l'espace de l'adhérent et arrête ce rappel.</p>
-            ${emailButton(`${process.env.FRONTEND_URL}/admin/abonnements`, 'Ouvrir les abonnements')}`,
-        // Destinataire interne, comme le formulaire de contact.
-        footerNote: 'Message automatique destiné à la trésorerie de l\'association.',
-      }),
-    }, { kind: 'TREASURER_CHEQUE_DIGEST', ref: null });
   }
 
   /* Permanence : Confirmation — proposition acceptée ou placement direct par un admin */

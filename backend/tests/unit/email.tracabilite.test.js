@@ -270,20 +270,3 @@ describe('Les logs de production ne recopient pas les adresses', () => {
     expect(erreursConsole.join('\n')).toContain(adherente.email);
   });
 });
-
-describe('Le récapitulatif du trésorier sans destinataire configuré', () => {
-  const TREASURER_EMAIL = process.env.TREASURER_EMAIL;
-
-  afterEach(() => { process.env.TREASURER_EMAIL = TREASURER_EMAIL; });
-
-  it('ne part pas, ne trace rien, mais le dit', async () => {
-    delete process.env.TREASURER_EMAIL;
-
-    const resultat = await emails.sendTreasurerChequeDigest([]);
-
-    expect(resultat.success).toBe(false);
-    expect(boiteDEnvoi).toHaveLength(0);
-    expect(registreEmails).toHaveLength(0);
-    expect(erreursConsole.join('\n')).toContain('TREASURER_EMAIL non configurée');
-  });
-});

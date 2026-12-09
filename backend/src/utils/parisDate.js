@@ -25,12 +25,20 @@ const partiesParis = new Intl.DateTimeFormat('fr-FR', {
   year: 'numeric',
 });
 
+const lireParis = (value) => Object.fromEntries(
+  partiesParis.formatToParts(new Date(value)).map(({ type, value: texte }) => [type, texte])
+);
+
 export const parisLongDate = (value) => {
-  const parties = Object.fromEntries(
-    partiesParis.formatToParts(new Date(value)).map(({ type, value: texte }) => [type, texte])
-  );
+  const parties = lireParis(value);
   const jour = Number(parties.day);
   return `${jour === 1 ? '1er' : jour} ${MOIS[Number(parties.month) - 1]} ${parties.year}`;
+};
+
+// « juin 2027 », mois lu à Paris.
+export const parisMonthYear = (value) => {
+  const parties = lireParis(value);
+  return `${MOIS[Number(parties.month) - 1]} ${parties.year}`;
 };
 
 const jourParis = new Intl.DateTimeFormat('fr-FR', {
