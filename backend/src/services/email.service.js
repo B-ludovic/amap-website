@@ -1186,7 +1186,7 @@ class EmailService {
         title: 'Votre commande est acceptée',
         content: `
             <p>Bonjour ${escapeHtml(order.user.firstName)},</p>
-            <p>Votre commande pour <strong>${escapeHtml(order.season.label)}</strong> est acceptée : c'est votre contrat.</p>
+            <p>Votre commande pour <strong>${escapeHtml(order.season.label)}</strong> est acceptée par l'équipe, au nom de la ferme : c'est votre contrat avec elle.</p>
             <div class="info-box">
               <h3>Votre contrat</h3>
               <p><strong>N° :</strong> ${escapeHtml(order.number)}</p>

@@ -114,7 +114,7 @@ export default function ContratEpiceriePage() {
       <Panel eyebrow="Commande envoyée" title="C’est envoyé.">
         <p className="subrequest-lede">
           Votre commande de {euroCents(sent.totalCents)} est en attente : elle devient votre
-          contrat quand l’équipe l’accepte.
+          contrat avec la ferme quand l’équipe l’accepte en son nom.
         </p>
       </Panel>
     );
@@ -137,8 +137,8 @@ export default function ContratEpiceriePage() {
     return (
       <Panel eyebrow="Contrat épicerie" title={title}>
         <p className="subrequest-lede">
-          Votre commande {order.number} de {euroCents(order.totalCents)} est acceptée : c’est votre
-          contrat, réglé en {count(order.chequeCount, 'chèque', 'chèques')} à l’ordre
+          Votre commande {order.number} de {euroCents(order.totalCents)} est acceptée au nom de la ferme :
+          c’est votre contrat avec elle, réglé en {count(order.chequeCount, 'chèque', 'chèques')} à l’ordre
           de « {order.season.chequePayee} ». Pour la modifier, <a href={mailto}>écrivez à l’AMAP</a>.
         </p>
         <div className="extra-order-recap">
@@ -257,7 +257,8 @@ export default function ContratEpiceriePage() {
           <h1 className="subrequest-title">{title}</h1>
           <p className="subrequest-lede">
             Indiquez une quantité par produit et par livraison ; elle peut changer d’une livraison
-            à l’autre. L’équipe valide votre commande avant qu’elle devienne votre contrat.
+            à l’autre. L’équipe accepte votre commande au nom de la ferme : elle devient alors votre
+            contrat avec elle.
           </p>
           {view.rejected && <p className="extra-order-rejected">{rejectedNote(view.rejected)}</p>}
         </div>
@@ -387,7 +388,7 @@ export default function ContratEpiceriePage() {
 
                 <div className="side-block extra-order-submit">
                   <button type="submit" form={FORM_ID} className="form-submit" disabled={sending}>
-                    {sending ? 'Envoi en cours…' : 'Envoyer ma commande'}
+                    {sending ? 'Envoi en cours…' : 'M’engager à payer cette commande'}
                   </button>
                   <p className="extra-order-feedback" role="status">{feedback}</p>
                 </div>
