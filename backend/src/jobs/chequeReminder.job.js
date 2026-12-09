@@ -42,7 +42,7 @@ async function remindMembers(now) {
 
   const payments = await prisma.payment.findMany({
     where: {
-      status: 'RECEIVED',
+      status: { in: ['RECEIVED', 'REMITTED'] },
       /* Borne basse volontaire : une échéance déjà passée ne donne pas lieu à
          un avis. « Votre chèque sera déposé le 1er juin » envoyé le 15 juin ne
          prévient de rien, il inquiète. */

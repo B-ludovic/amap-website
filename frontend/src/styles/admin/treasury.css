@@ -1,13 +1,13 @@
 /* Trésorerie — la vue d'ensemble des chèques, dans la DA admin.
 
-   Quatre chiffres en tête, puis une seule carte-tableau où les mois se suivent,
+   Trois chiffres en tête, puis une seule carte-tableau où les mois se suivent,
    séparés par une bande de sable. Un seul en-tête de colonnes pour tous les
    mois : deux tableaux côte à côte se décalent toujours d'un pixel, et l'œil du
    trésorier passe son temps à recaler les colonnes au lieu de lire. */
 
 .admin-treasury-tiles {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 14px;
   margin-bottom: 22px;
 }
@@ -22,13 +22,6 @@
   background-color: var(--surface-page);
 }
 
-/* Le retard est le seul chiffre qui appelle un geste : il se distingue par sa
-   bordure, sans virer au rouge d'alarme tant qu'il vaut zéro. */
-.admin-treasury-tile.is-alert {
-  border-color: var(--error-bg-border);
-  background-color: var(--error-bg);
-}
-
 .admin-treasury-tile-label {
   font-family: var(--font-mono);
   font-size: 9.5px;
@@ -41,10 +34,6 @@
   font-family: var(--font-display);
   font-size: 24px;
   color: var(--text-primary);
-}
-
-.admin-treasury-tile.is-alert .admin-treasury-tile-value {
-  color: var(--error-strong);
 }
 
 .admin-treasury-tile-note {
@@ -73,32 +62,8 @@
   margin-left: auto;
 }
 
-/* Barre d'actions groupées, visible seulement quand quelque chose est coché. */
-.admin-treasury-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 14px;
-  padding: 14px 18px;
-  margin-bottom: 16px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--border-radius-md);
-  background-color: var(--surface-sand);
-  font-size: 13.5px;
-  color: var(--text-primary);
-}
-
-.admin-treasury-bar-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-/* Le montant est calé à droite, l'échéance à gauche : sans gouttière, les deux
-   se touchent et « 222,00 €01/07/2026 » se lit d'un seul tenant. */
 .admin-treasury-table {
-  --admin-cols: 30px 1.7fr 0.8fr 1fr 0.9fr 0.8fr 0.9fr;
+  --admin-cols: 1.7fr 0.8fr 0.9fr 1fr;
   --admin-col-gap: 18px;
 }
 
@@ -137,20 +102,6 @@
   color: var(--text-secondary);
 }
 
-.admin-treasury-check {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.admin-treasury-check input {
-  width: 14px;
-  height: 14px;
-  accent-color: var(--text-secondary);
-  cursor: pointer;
-}
-
 .admin-treasury-member {
   display: flex;
   flex-direction: column;
@@ -176,33 +127,10 @@
   color: var(--text-primary);
 }
 
-.admin-treasury-date {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.admin-treasury-late {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--error-text);
-}
-
 .admin-treasury-number {
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--text-light);
-}
-
-/* La ligne en retard se teinte au lieu de crier : elle reste une ligne de
-   tableau, lisible à côté des autres, mais l'œil la trouve en balayant. */
-.admin-table-row.is-late {
-  background-color: var(--error-bg-soft);
 }
 
 @media (max-width: 1200px) {
@@ -211,7 +139,7 @@
   }
 
   .admin-treasury-table {
-    --admin-cols: 30px 1.7fr 0.9fr 1fr 0.8fr 0.9fr;
+    --admin-cols: 1.7fr 0.9fr 1fr;
   }
 
   .admin-treasury-number-cell {
@@ -222,10 +150,5 @@
 @media (max-width: 700px) {
   .admin-treasury-tiles {
     grid-template-columns: 1fr;
-  }
-
-  .admin-treasury-bar {
-    align-items: stretch;
-    flex-direction: column;
   }
 }

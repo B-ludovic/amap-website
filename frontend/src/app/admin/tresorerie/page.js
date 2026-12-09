@@ -4,34 +4,25 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import api from '../../../lib/api';
 import { useModal } from '../../../contexts/ModalContext';
-import { euro, numericDate, plural, MONTHS } from '../../../lib/format';
+import { euro, plural, MONTHS } from '../../../lib/format';
 import '../../../styles/admin/treasury.css';
 
 /* Mêmes libellés que sur la fiche d'abonnement : le chèque décrit un lieu — la
-   pochette du trésorier, la banque, le compte — et il doit porter le même nom
-   des deux côtés de l'administration. */
+   pochette du trésorier, puis la ferme — et porte le même nom des deux côtés de
+   l'administration. La remise se fait depuis la fiche du contrat. */
 const CHEQUE_STATUS = {
   RECEIVED: { label: 'En main', tone: 'admin-badge-amber' },
-  DEPOSITED: { label: 'En banque', tone: 'admin-badge-brown' },
-  SUCCEEDED: { label: 'Encaissé', tone: 'admin-badge-green' },
+  REMITTED: { label: 'Remis à la ferme', tone: 'admin-badge-green' },
   FAILED: { label: 'Rejeté', tone: 'admin-badge-red' },
   RETURNED: { label: 'Rendu', tone: '' }
 };
 
-const NEXT_STEP = {
-  RECEIVED: { status: 'DEPOSITED', label: 'Déposer' },
-  DEPOSITED: { status: 'SUCCEEDED', label: 'Encaisser' }
-};
-
-/* « À traiter » ouvre la page : c'est la question du trésorier quand il s'assoit
-   devant. Les encaissés et les rendus restent consultables, mais ils ne sont
-   plus de son ressort et n'ont pas à encombrer la liste. */
+/* « À traiter » ouvre la page : les chèques encore à remettre et les rejets.
+   Les autres restent consultables sans encombrer la liste. */
 const FILTERS = [
-  { value: 'TODO', label: 'À traiter', match: (c) => c.status === 'RECEIVED' || c.status === 'DEPOSITED' || c.status === 'FAILED' },
-  { value: 'LATE', label: 'En retard', match: (c) => c.enRetard },
+  { value: 'TODO', label: 'À traiter', match: (c) => c.status === 'RECEIVED' || c.status === 'FAILED' },
   { value: 'RECEIVED', label: 'En main', match: (c) => c.status === 'RECEIVED' },
-  { value: 'DEPOSITED', label: 'En banque', match: (c) => c.status === 'DEPOSITED' },
-  { value: 'SUCCEEDED', label: 'Encaissés', match: (c) => c.status === 'SUCCEEDED' },
+  { value: 'REMITTED', label: 'Remis à la ferme', match: (c) => c.status === 'REMITTED' },
   { value: 'FAILED', label: 'Rejetés', match: (c) => c.status === 'FAILED' },
   { value: 'RETURNED', label: 'Rendus', match: (c) => c.status === 'RETURNED' },
   { value: 'ALL', label: 'Tous', match: () => true }
@@ -50,15 +41,13 @@ const monthLabel = (value) => {
 const totalOf = (cheques) => cheques.reduce((somme, cheque) => somme + cheque.amount, 0);
 
 export default function AdminTreasuryPage() {
-  const { showConfirm, showSuccess, showError } = useModal();
+  const { showError } = useModal();
 
   const [cheques, setCheques] = useState([]);
   const [summary, setSummary] = useState({});
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('TODO');
   const [search, setSearch] = useState('');
-  const [selection, setSelection] = useState([]);
-  const [busy, setBusy] = useState(false);
 
   const charger = useCallback(async () => {
     setLoading(true);
@@ -88,9 +77,7 @@ export default function AdminTreasuryPage() {
     ));
   }, [cheques, filter, search]);
 
-  /* Un mois, une remise : c'est le geste réel du trésorier, qui part à la banque
-     avec l'enveloppe du mois. La liste épouse ce découpage plutôt que de dérouler
-     trois cents lignes à la file. */
+  // Un groupe par mois d'encaissement : le mois écrit au dos du chèque.
   const mois = useMemo(() => {
     const groupes = new Map();
     for (const cheque of visibles) {
@@ -101,99 +88,11 @@ export default function AdminTreasuryPage() {
     return [...groupes.values()];
   }, [visibles]);
 
-  /* La sélection ne survit pas à un changement de filtre : garder cochée une
-     ligne devenue invisible ferait agir un bouton sur ce que personne ne voit. */
-  const selectionVisible = useMemo(
-    () => selection.filter((id) => visibles.some((cheque) => cheque.id === id)),
-    [selection, visibles]
-  );
-
-  const selectionnes = useMemo(
-    () => visibles.filter((cheque) => selectionVisible.includes(cheque.id)),
-    [visibles, selectionVisible]
-  );
-
-  const basculer = (id) => setSelection((precedente) => (
-    precedente.includes(id) ? precedente.filter((autre) => autre !== id) : [...precedente, id]
-  ));
-
-  const basculerMois = (groupe) => {
-    const ids = groupe.cheques.map((cheque) => cheque.id);
-    const toutCoche = ids.every((id) => selection.includes(id));
-    setSelection((precedente) => (
-      toutCoche
-        ? precedente.filter((id) => !ids.includes(id))
-        : [...new Set([...precedente, ...ids])]
-    ));
-  };
-
-  /* Un chèque par requête, et non un lot en une seule : chaque mouvement est un
-     fait distinct, qui laisse sa propre entrée au journal d'audit et recalcule
-     le montant réglé de son contrat. Une remise ratée à mi-parcours laisse donc
-     derrière elle un état vrai, pas un demi-lot. */
-  const avancerLot = async (source, cible) => {
-    const concernes = selectionnes.filter((cheque) => cheque.status === source);
-    if (concernes.length === 0) return;
-
-    const verbe = cible === 'DEPOSITED' ? 'déposés en banque' : 'encaissés';
-
-    showConfirm(
-      `Marquer ${concernes.length} ${plural(concernes.length, 'chèque', 'chèques')}`,
-      `${concernes.length} ${plural(concernes.length, 'chèque sera marqué', 'chèques seront marqués')} ${verbe}, pour un total de ${euro(totalOf(concernes))}. Les adhérents concernés le verront dans leur espace.`,
-      async () => {
-        setBusy(true);
-        let reussis = 0;
-        const echecs = [];
-
-        for (const cheque of concernes) {
-          try {
-            await api.subscriptions.updateCheque(cheque.subscriptionId, cheque.id, { status: cible });
-            reussis++;
-          } catch (error) {
-            echecs.push(`${cheque.member} (${cheque.subscriptionNumber})`);
-          }
-        }
-
-        setSelection([]);
-        await charger();
-        setBusy(false);
-
-        if (echecs.length === 0) {
-          showSuccess('Remise enregistrée', `${reussis} ${plural(reussis, 'chèque marqué', 'chèques marqués')} ${verbe}.`);
-        } else {
-          showError(
-            'Remise incomplète',
-            `${reussis} sur ${concernes.length} ${plural(concernes.length, 'chèque enregistré', 'chèques enregistrés')}. Restent : ${echecs.join(', ')}.`
-          );
-        }
-      }
-    );
-  };
-
-  const avancerUn = async (cheque) => {
-    const pas = NEXT_STEP[cheque.status];
-    if (!pas) return;
-
-    setBusy(true);
-    try {
-      await api.subscriptions.updateCheque(cheque.subscriptionId, cheque.id, { status: pas.status });
-      await charger();
-    } catch (error) {
-      showError('Erreur', error.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const seau = (cle) => summary[cle] ?? { count: 0, amount: 0 };
   const enMain = seau('RECEIVED');
-  const enRetard = seau('LATE');
-  const enBanque = seau('DEPOSITED');
-  const encaisse = seau('SUCCEEDED');
+  const remis = seau('REMITTED');
+  const rendus = seau('RETURNED');
   const rejetes = seau('FAILED');
-
-  const aDeposer = selectionnes.filter((cheque) => cheque.status === 'RECEIVED').length;
-  const aEncaisser = selectionnes.filter((cheque) => cheque.status === 'DEPOSITED').length;
 
   return (
     <div className="admin-treasury">
@@ -201,7 +100,7 @@ export default function AdminTreasuryPage() {
         <div>
           <h1 className="admin-title">Trésorerie</h1>
           <p className="admin-title-lead">
-            Les chèques de l&apos;association, mois par mois, du plus proche au plus lointain.
+            Les chèques des contrats, par mois d&apos;encaissement par la ferme.
           </p>
         </div>
       </div>
@@ -211,33 +110,23 @@ export default function AdminTreasuryPage() {
           <span className="admin-treasury-tile-label">En main</span>
           <span className="admin-treasury-tile-value">{euro(enMain.amount)}</span>
           <span className="admin-treasury-tile-note">
-            {enMain.count} {plural(enMain.count, 'chèque à déposer', 'chèques à déposer')}
-          </span>
-        </div>
-
-        <div className={`admin-treasury-tile ${enRetard.count > 0 ? 'is-alert' : ''}`}>
-          <span className="admin-treasury-tile-label">En retard</span>
-          <span className="admin-treasury-tile-value">{euro(enRetard.amount)}</span>
-          <span className="admin-treasury-tile-note">
-            {enRetard.count === 0
-              ? 'Aucune échéance dépassée'
-              : `${enRetard.count} ${plural(enRetard.count, 'échéance dépassée', 'échéances dépassées')}`}
+            {enMain.count} {plural(enMain.count, 'chèque à remettre', 'chèques à remettre')}
           </span>
         </div>
 
         <div className="admin-treasury-tile">
-          <span className="admin-treasury-tile-label">En banque</span>
-          <span className="admin-treasury-tile-value">{euro(enBanque.amount)}</span>
+          <span className="admin-treasury-tile-label">Remis à la ferme</span>
+          <span className="admin-treasury-tile-value">{euro(remis.amount)}</span>
           <span className="admin-treasury-tile-note">
-            {enBanque.count} {plural(enBanque.count, 'chèque déposé', 'chèques déposés')}
+            {remis.count} {plural(remis.count, 'chèque remis', 'chèques remis')}
           </span>
         </div>
 
         <div className="admin-treasury-tile">
-          <span className="admin-treasury-tile-label">Encaissé</span>
-          <span className="admin-treasury-tile-value">{euro(encaisse.amount)}</span>
+          <span className="admin-treasury-tile-label">Rendus</span>
+          <span className="admin-treasury-tile-value">{euro(rendus.amount)}</span>
           <span className="admin-treasury-tile-note">
-            {encaisse.count} {plural(encaisse.count, 'chèque crédité', 'chèques crédités')}
+            {rendus.count} {plural(rendus.count, 'chèque rendu', 'chèques rendus')}
           </span>
         </div>
       </div>
@@ -280,49 +169,12 @@ export default function AdminTreasuryPage() {
         </span>
       </div>
 
-      {selectionnes.length > 0 && (
-        <div className="admin-treasury-bar">
-          <span>
-            {selectionnes.length} {plural(selectionnes.length, 'chèque sélectionné', 'chèques sélectionnés')}
-            {' · '}
-            {euro(totalOf(selectionnes))}
-          </span>
-          <div className="admin-treasury-bar-actions">
-            <button
-              type="button"
-              className="admin-btn-primary"
-              disabled={busy || aDeposer === 0}
-              onClick={() => avancerLot('RECEIVED', 'DEPOSITED')}
-            >
-              Déposer en banque ({aDeposer})
-            </button>
-            <button
-              type="button"
-              className="admin-btn-forest"
-              disabled={busy || aEncaisser === 0}
-              onClick={() => avancerLot('DEPOSITED', 'SUCCEEDED')}
-            >
-              Marquer encaissés ({aEncaisser})
-            </button>
-            <button type="button" className="admin-btn-ghost" onClick={() => setSelection([])}>
-              Tout décocher
-            </button>
-          </div>
-        </div>
-      )}
-
       <div className="admin-panel admin-treasury-table">
         <div className="admin-table-head">
-          {/* Cellule vide et non « sr-only » : .sr-only est en position absolue,
-              donc sortie du flux — la grille ne la compte plus comme colonne et
-              tout l'en-tête glisse d'un cran vers la gauche. */}
-          <span aria-hidden="true" />
           <span>Adhérent</span>
           <span className="admin-cell-right">Montant</span>
-          <span>Échéance</span>
           <span className="admin-treasury-number-cell">Chèque</span>
           <span>État</span>
-          <span className="admin-cell-right">Action</span>
         </div>
 
         {loading ? (
@@ -337,84 +189,41 @@ export default function AdminTreasuryPage() {
               : 'Aucun chèque ne correspond à ce filtre.'}
           </p>
         ) : (
-          mois.map((groupe) => {
-            const ids = groupe.cheques.map((cheque) => cheque.id);
-            const toutCoche = ids.every((id) => selection.includes(id));
+          mois.map((groupe) => (
+            <Fragment key={groupe.cle}>
+              <div className="admin-treasury-month">
+                <span className="admin-treasury-month-title">{groupe.label}</span>
+                <span className="admin-treasury-month-total">
+                  {groupe.cheques.length} {plural(groupe.cheques.length, 'chèque', 'chèques')} · {euro(totalOf(groupe.cheques))}
+                </span>
+              </div>
 
-            return (
-              <Fragment key={groupe.cle}>
-                {/* Un mois, une remise : c'est l'enveloppe que le trésorier
-                    emporte à la banque, d'où la case qui coche le mois entier. */}
-                <div className="admin-treasury-month">
-                  <label className="admin-treasury-check">
-                    <input type="checkbox" checked={toutCoche} onChange={() => basculerMois(groupe)} />
-                    <span className="admin-treasury-month-title">{groupe.label}</span>
-                  </label>
-                  <span className="admin-treasury-month-total">
-                    {groupe.cheques.length} {plural(groupe.cheques.length, 'chèque', 'chèques')} · {euro(totalOf(groupe.cheques))}
-                  </span>
-                </div>
+              {groupe.cheques.map((cheque) => {
+                const etat = CHEQUE_STATUS[cheque.status] ?? { label: cheque.status, tone: '' };
 
-                {groupe.cheques.map((cheque) => {
-                  const etat = CHEQUE_STATUS[cheque.status] ?? { label: cheque.status, tone: '' };
-                  const pas = NEXT_STEP[cheque.status];
+                return (
+                  <div key={cheque.id} className="admin-table-row">
+                    <span className="admin-treasury-member">
+                      <span className="admin-cell-strong">{cheque.member}</span>
+                      <Link href="/admin/abonnements" className="admin-treasury-ref">
+                        {cheque.subscriptionNumber}
+                      </Link>
+                    </span>
 
-                  return (
-                    <div
-                      key={cheque.id}
-                      className={`admin-table-row ${cheque.enRetard ? 'is-late' : ''}`}
-                    >
-                      <label className="admin-treasury-check">
-                        <input
-                          type="checkbox"
-                          checked={selection.includes(cheque.id)}
-                          onChange={() => basculer(cheque.id)}
-                        />
-                        <span className="sr-only">Sélectionner le chèque de {cheque.member}</span>
-                      </label>
+                    <span className="admin-treasury-amount">{euro(cheque.amount)}</span>
 
-                      <span className="admin-treasury-member">
-                        <span className="admin-cell-strong">{cheque.member}</span>
-                        <Link href="/admin/abonnements" className="admin-treasury-ref">
-                          {cheque.subscriptionNumber}
-                        </Link>
-                      </span>
+                    <span className="admin-treasury-number admin-treasury-number-cell">
+                      {cheque.checkNumber ? `n° ${cheque.checkNumber}` : '—'}
+                    </span>
 
-                      <span className="admin-treasury-amount">{euro(cheque.amount)}</span>
-
-                      <span className="admin-treasury-date">
-                        {numericDate(cheque.dueDate)}
-                        {cheque.enRetard && <span className="admin-treasury-late">en retard</span>}
-                      </span>
-
-                      <span className="admin-treasury-number admin-treasury-number-cell">
-                        {cheque.checkNumber ? `n° ${cheque.checkNumber}` : '—'}
-                      </span>
-
-                      <span>
-                        <span className={`admin-badge ${etat.tone}`}>{etat.label}</span>
-                      </span>
-
-                      <span className="admin-cell-right">
-                        {pas ? (
-                          <button
-                            type="button"
-                            className="admin-btn-link"
-                            disabled={busy}
-                            onClick={() => avancerUn(cheque)}
-                          >
-                            {pas.label}
-                          </button>
-                        ) : (
-                          <span className="admin-cell-muted">—</span>
-                        )}
-                      </span>
-                    </div>
-                  );
-                })}
-              </Fragment>
-            );
-          })
+                    <span>
+                      <span className={`admin-badge ${etat.tone}`}>{etat.label}</span>
+                    </span>
+                  </div>
+                );
+              })}
+            </Fragment>
+          ))
         )}
       </div>
     </div>

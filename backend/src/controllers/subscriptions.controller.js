@@ -54,7 +54,7 @@ const RecordChequesSchema = z.object({
   checkNumbers: z.array(z.string().trim().max(20)).optional()
 });
 
-const PaymentStatusSchema = z.enum(['RECEIVED', 'DEPOSITED', 'SUCCEEDED', 'FAILED', 'RETURNED']);
+const PaymentStatusSchema = z.enum(['RECEIVED', 'REMITTED', 'FAILED', 'RETURNED']);
 
 const UpdatePaymentSchema = z.object({
   status: PaymentStatusSchema.optional(),
@@ -63,10 +63,10 @@ const UpdatePaymentSchema = z.object({
   password: z.string().optional()
 });
 
-/* Ce que l'association détient réellement : le chèque est dans la pochette, à la
-   banque, ou crédité. Un chèque rejeté ou rendu à l'adhérent ne couvre plus
-   rien, et le contrat redevient dû d'autant. */
-const HELD_STATUSES = ['RECEIVED', 'DEPOSITED', 'SUCCEEDED'];
+/* Ce qui couvre le contrat : le chèque est dans la pochette ou remis à la ferme.
+   Un chèque rejeté ou rendu à l'adhérent ne couvre plus rien, et le contrat
+   redevient dû d'autant. */
+const HELD_STATUSES = ['RECEIVED', 'REMITTED'];
 
 /* paidAmount est un reflet, jamais une saisie : il se relit depuis les chèques à
    chaque fois qu'un seul d'entre eux bouge, dans la même transaction. Deux
@@ -84,25 +84,23 @@ const recomputePaidAmount = async (tx, subscriptionId) => {
   return held;
 };
 
-/* Le chèque avance sans cérémonie : de la pochette du trésorier à la banque, de
-   la banque au compte. Ces deux pas-là suivent le trajet du papier, on les fait
-   soixante fois dans une soirée, ils ne demandent rien.
+/* Le chèque avance sans cérémonie : de la pochette du trésorier à la ferme.
+   Ce pas-là suit le trajet du papier et ne demande rien.
 
    Tout le reste — revenir en arrière, constater un rejet, rendre les chèques —
    retire de l'argent au contrat ou efface un fait déjà consigné. Ceux-là
    demandent le mot de passe. */
-const FORWARD_STEP = { RECEIVED: 'DEPOSITED', DEPOSITED: 'SUCCEEDED' };
+const FORWARD_STEP = { RECEIVED: 'REMITTED' };
 
 const requiresReauth = (from, to) => FORWARD_STEP[from] !== to;
 
-/* Les dates suivent le statut plutôt que de traîner derrière lui : un chèque
-   ramené « en main » n'a plus été déposé, et un chèque rejeté l'a bien été. */
+/* La date suit le statut plutôt que de traîner derrière lui : un chèque ramené
+   « en main » n'a plus été remis, et un chèque rejeté l'a bien été. */
 const stampsFor = (status, payment, now) => ({
-  RECEIVED: { depositedAt: null, paidAt: null },
-  DEPOSITED: { depositedAt: payment.depositedAt ?? now, paidAt: null },
-  SUCCEEDED: { depositedAt: payment.depositedAt ?? now, paidAt: payment.paidAt ?? now },
-  FAILED: { paidAt: null },
-  RETURNED: { depositedAt: null, paidAt: null }
+  RECEIVED: { remittedAt: null },
+  REMITTED: { remittedAt: payment.remittedAt ?? now },
+  FAILED: {},
+  RETURNED: { remittedAt: null }
 }[status]);
 
 // GRILLE TARIFAIRE (PUBLIC)
@@ -650,17 +648,56 @@ const updatePayment = asyncHandler(async (req, res) => {
   });
 });
 
+/* REMISE À LA FERME (ADMIN) — tous les chèques en main d'un contrat d'un coup,
+   comme ils quittent la pochette : une transaction, une ligne au journal. */
+const remitCheques = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+
+  const subscription = await prisma.subscription.findUnique({
+    where: { id },
+    select: { id: true, subscriptionNumber: true }
+  });
+  if (!subscription) throw new HttpNotFoundError('Abonnement introuvable');
+
+  const now = new Date();
+
+  const { remis, held } = await prisma.$transaction(async (tx) => {
+    const enMain = await tx.payment.findMany({
+      where: { subscriptionId: id, status: 'RECEIVED' },
+      select: { id: true, amount: true }
+    });
+    if (enMain.length === 0) throw new HttpConflictError('Aucun chèque en main pour ce contrat');
+
+    await tx.payment.updateMany({
+      where: { id: { in: enMain.map((payment) => payment.id) }, status: 'RECEIVED' },
+      data: { status: 'REMITTED', remittedAt: now }
+    });
+
+    return { remis: enMain, held: await recomputePaidAmount(tx, id) };
+  });
+
+  await logAudit(req, 'UPDATE_PAYMENT_STATUS', 'IMPORTANT', {
+    type: 'SUBSCRIPTION', id, label: subscription.subscriptionNumber
+  }, {
+    geste: 'REMIT_TO_FARM',
+    paymentIds: remis.map((payment) => payment.id),
+    montant: Number(remis.reduce((total, payment) => total + payment.amount, 0).toFixed(2)),
+    paidAmount: held
+  });
+
+  res.json({
+    success: true,
+    message: `${remis.length} ${remis.length > 1 ? 'chèques remis' : 'chèque remis'} à la ferme`,
+    data: { count: remis.length, paidAmount: held }
+  });
+});
+
 /* VUE TRÉSORERIE (ADMIN)
 
    La fiche d'abonnement montre les chèques d'un adhérent ; cette vue-ci montre
-   tous les chèques de l'association, du plus proche au plus lointain. Ce sont
-   deux questions différentes : « où en est le contrat de Claire » d'un côté,
-   « qu'est-ce que je porte à la banque lundi » de l'autre.
-
-   Même matière que le récapitulatif envoyé au trésorier par chequeReminder.job,
-   à ceci près que l'email pousse les échéances imminentes tandis que l'écran
-   laisse tout consulter. Le regroupement par mois est fait côté navigateur :
-   c'est de la présentation, la base n'a pas à la connaître.
+   tous les chèques de l'association, par mois d'encaissement. Le regroupement
+   par mois est fait côté navigateur : c'est de la présentation, la base n'a pas
+   à la connaître.
 
    Pas de pagination. Une AMAP compte quelques dizaines d'adhérents et un à
    quatre chèques chacun ; le tout tient dans une réponse, et le trésorier a
@@ -680,9 +717,6 @@ const getTreasuryCheques = asyncHandler(async (req, res) => {
     orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }]
   });
 
-  const debutDuJour = new Date();
-  debutDuJour.setHours(0, 0, 0, 0);
-
   /* Le total est calculé sur les lignes qu'on renvoie, et non par un groupBy
      séparé : deux requêtes, ce sont deux instants, et l'écran finirait par
      afficher un chiffre que sa propre liste contredit. */
@@ -694,10 +728,7 @@ const getTreasuryCheques = asyncHandler(async (req, res) => {
   };
 
   const cheques = payments.map((payment) => {
-    const enRetard = payment.status === 'RECEIVED' && payment.dueDate < debutDuJour;
-
     compter(payment.status, payment.amount);
-    if (enRetard) compter('LATE', payment.amount);
 
     return {
       id: payment.id,
@@ -710,10 +741,8 @@ const getTreasuryCheques = asyncHandler(async (req, res) => {
       status: payment.status,
       dueDate: payment.dueDate,
       receivedAt: payment.receivedAt,
-      depositedAt: payment.depositedAt,
-      paidAt: payment.paidAt,
-      checkNumber: payment.checkNumber,
-      enRetard
+      remittedAt: payment.remittedAt,
+      checkNumber: payment.checkNumber
     };
   });
 
@@ -891,7 +920,7 @@ const resumeSubscription = asyncHandler(async (req, res) => {
   });
 });
 
-/* Les chèques de l'adhérent, dans l'ordre où ils partiront en banque.
+/* Les chèques de l'adhérent, dans l'ordre où la ferme les encaissera.
    C'est lui qui les a écrits : il a le droit de savoir ce que
    l'association en a fait, et surtout quand le prochain sera encaissé.
    Sans cela son espace lui annonce « reste 888 € » alors qu'il a remis
@@ -905,8 +934,7 @@ const MEMBER_PAYMENTS = {
     amount: true,
     status: true,
     dueDate: true,
-    depositedAt: true,
-    paidAt: true,
+    remittedAt: true,
     checkNumber: true
   },
   orderBy: { dueDate: 'asc' }
@@ -1154,6 +1182,7 @@ export {
   createSubscription,
   recordChequesReceived,
   updatePayment,
+  remitCheques,
   getTreasuryCheques,
   cancelSubscription,
   pauseSubscription,

@@ -7,26 +7,16 @@ import AdminModal from '../../../components/admin/AdminModal';
 import AdminPagination from '../../../components/admin/AdminPagination';
 import ChequesModal from '../../../components/admin/ChequesModal';
 import ChequeCorrectionModal from '../../../components/admin/ChequeCorrectionModal';
-import { monthYear, numericDate, euro, plural } from '../../../lib/format';
+import { monthYear, numericDate, euro, plural, parisMonthYear } from '../../../lib/format';
 import '../../../styles/admin/subscriptions.css';
 
-/* Le statut d'un chèque décrit un lieu — la pochette du trésorier, la banque, le
-   compte — plutôt qu'un état abstrait. « acquis » marque ceux dont la date
-   affichée est un fait accompli et non une échéance à venir. */
+/* Le statut d'un chèque décrit un lieu : la pochette du trésorier, puis la ferme,
+   qui l'encaisse dans son mois. */
 const CHEQUE_STATUS = {
-  RECEIVED: { label: 'En main', tone: 'admin-badge-amber', acquis: false },
-  DEPOSITED: { label: 'Déposé', tone: 'admin-badge-brown', acquis: true },
-  SUCCEEDED: { label: 'Encaissé', tone: 'admin-badge-green', acquis: true },
-  FAILED: { label: 'Rejeté', tone: 'admin-badge-red', acquis: true },
-  RETURNED: { label: 'Rendu', tone: '', acquis: true }
-};
-
-/* Le pas suivant du chèque, quand il en a un. Ces deux mouvements suivent le
-   trajet du papier et se font d'un clic : c'est le geste répété du trésorier.
-   Tout le reste passe par la correction, et donc par le mot de passe. */
-const NEXT_STEP = {
-  RECEIVED: { status: 'DEPOSITED', label: 'Déposer en banque' },
-  DEPOSITED: { status: 'SUCCEEDED', label: 'Marquer encaissé' }
+  RECEIVED: { label: 'En main', tone: 'admin-badge-amber' },
+  REMITTED: { label: 'Remis à la ferme', tone: 'admin-badge-green' },
+  FAILED: { label: 'Rejeté', tone: 'admin-badge-red' },
+  RETURNED: { label: 'Rendu', tone: '' }
 };
 
 const STATUS = {
@@ -133,19 +123,27 @@ export default function AdminSubscriptionsPage() {
     }
   };
 
-  const avancerCheque = async (cheque) => {
-    const pas = NEXT_STEP[cheque.status];
-    if (!pas) return;
+  // Tous les chèques en main du contrat quittent la pochette ensemble.
+  const remettreALaFerme = () => {
+    const enMain = (selected.payments ?? []).filter((cheque) => cheque.status === 'RECEIVED');
+    const total = enMain.reduce((somme, cheque) => somme + cheque.amount, 0);
 
-    setBusy(true);
-    try {
-      await api.subscriptions.updateCheque(selected.id, cheque.id, { status: pas.status });
-      await reloadSelected();
-    } catch (error) {
-      showError('Erreur', error.message);
-    } finally {
-      setBusy(false);
-    }
+    showConfirm(
+      'Remis à la ferme',
+      `${enMain.length} ${plural(enMain.length, 'chèque', 'chèques')} du contrat ${selected.subscriptionNumber}, pour ${euro(total)}, ${plural(enMain.length, 'sera marqué remis', 'seront marqués remis')} à la ferme.`,
+      async () => {
+        setBusy(true);
+        try {
+          await api.subscriptions.remitCheques(selected.id);
+          await reloadSelected();
+          showSuccess('Remise enregistrée', `${enMain.length} ${plural(enMain.length, 'chèque remis', 'chèques remis')} à la ferme.`);
+        } catch (error) {
+          showError('Erreur', error.message);
+        } finally {
+          setBusy(false);
+        }
+      }
+    );
   };
 
   const handleContract = async () => {
@@ -248,6 +246,7 @@ export default function AdminSubscriptionsPage() {
     && cheques.length === 0
     && selected.status !== 'CANCELLED'
     && selected.status !== 'EXPIRED';
+  const enMain = cheques.filter((cheque) => cheque.status === 'RECEIVED').length;
 
   return (
     <div className="admin-subs">
@@ -429,37 +428,23 @@ export default function AdminSubscriptionsPage() {
             )}
           </dl>
 
-          {/* Les chèques eux-mêmes. « X € encaissé » ne disait pas où était
-              l'argent : détenu par l'association, parti en banque, ou crédité.
-              Chaque bande le dit, avec la date à laquelle elle doit partir. */}
+          {/* Les chèques eux-mêmes : où est chacun, et le mois où la ferme l'encaisse. */}
           {cheques.length > 0 && (
             <div className="admin-cheques-list">
               {cheques.map((cheque, index) => {
-                const etat = CHEQUE_STATUS[cheque.status] ?? { label: cheque.status, tone: '', acquis: true };
+                const etat = CHEQUE_STATUS[cheque.status] ?? { label: cheque.status, tone: '' };
                 return (
                   <article key={cheque.id} className="admin-cheques-row">
                     <span className="admin-cheques-row-rank">{index + 1}</span>
                     <span className="admin-cheques-row-amount">{euro(cheque.amount)}</span>
                     <span className="admin-cheques-row-date">
-                      {etat.acquis
-                        ? numericDate(cheque.depositedAt ?? cheque.paidAt ?? cheque.dueDate)
-                        : `à déposer le ${numericDate(cheque.dueDate)}`}
+                      encaissement en {parisMonthYear(cheque.dueDate)}
                     </span>
                     {cheque.checkNumber && (
                       <span className="admin-cheques-row-number">n° {cheque.checkNumber}</span>
                     )}
                     <span className={`admin-badge ${etat.tone}`}>{etat.label}</span>
                     <span className="admin-cheques-row-actions">
-                      {NEXT_STEP[cheque.status] && (
-                        <button
-                          type="button"
-                          className="admin-btn-link"
-                          onClick={() => avancerCheque(cheque)}
-                          disabled={busy}
-                        >
-                          {NEXT_STEP[cheque.status].label}
-                        </button>
-                      )}
                       <button
                         type="button"
                         className="admin-btn-link"
@@ -481,6 +466,11 @@ export default function AdminSubscriptionsPage() {
             {remiseAFaire && (
               <button type="button" className="admin-btn-primary" onClick={() => setChequesOpen(true)}>
                 Chèques reçus
+              </button>
+            )}
+            {enMain > 0 && (
+              <button type="button" className="admin-btn-primary" onClick={remettreALaFerme} disabled={busy}>
+                Remis à la ferme ({enMain})
               </button>
             )}
             <button type="button" className="admin-btn-ghost" onClick={handleContract}>

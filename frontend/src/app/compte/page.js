@@ -7,7 +7,7 @@ import Image from 'next/image';
 import { useAuth } from '../../contexts/AuthContext';
 import { useModal } from '../../contexts/ModalContext';
 import api, { auth as authApi } from '../../lib/api';
-import { dayMonthYearLong } from '../../lib/format';
+import { dayMonthYearLong, parisMonthYear } from '../../lib/format';
 import { CONTACT_EMAIL } from '../../constants/association';
 import PermanencesCard from '../../components/account/PermanencesCard';
 import ExtraContractsCard from '../../components/account/ExtraContractsCard';
@@ -37,15 +37,11 @@ const SIZE_LABEL = { SMALL: 'petit panier', LARGE: 'grand panier' };
 const SIZE_WEIGHT = { SMALL: '2 à 4 kg', LARGE: '6 à 8 kg' };
 const ROLE_LABEL = { MEMBER: 'Adhérent', VOLUNTEER: 'Bénévole', ADMIN: 'Administrateur', PRODUCER: 'Producteur' };
 
-/* Le sort de chaque chèque, dit du point de vue de celui qui l'a écrit. Un
-   adhérent ne se demande pas dans quel état est une ligne de sa fiche : il se
-   demande quand la somme quittera son compte. La phrase répond donc à ça, et la
-   date qu'elle porte change de nature selon l'étape — une échéance tant que rien
-   n'est parti, un fait accompli ensuite. */
+/* Le sort de chaque chèque, dit du point de vue de celui qui l'a écrit : le
+   mois où la ferme l'encaisse, celui qu'il a noté au dos. */
 const CHEQUE_PHRASE = {
-  RECEIVED: (cheque, date) => `à encaisser le ${date(cheque.dueDate)}`,
-  DEPOSITED: (cheque, date) => `remis en banque le ${date(cheque.depositedAt ?? cheque.dueDate)}`,
-  SUCCEEDED: (cheque, date) => `encaissé le ${date(cheque.paidAt ?? cheque.dueDate)}`,
+  RECEIVED: (cheque) => `encaissement par la ferme en ${parisMonthYear(cheque.dueDate)}`,
+  REMITTED: (cheque) => `remis à la ferme, encaissement en ${parisMonthYear(cheque.dueDate)}`,
   FAILED: () => 'rejeté par la banque — contactez-nous',
   RETURNED: () => 'rendu'
 };
@@ -123,6 +119,13 @@ function nextConfirmedShift(myShifts) {
   return (myShifts ?? [])
     .filter((volunteer) => volunteer.status === 'CONFIRMED' && toDate(volunteer.shift?.distributionDate) >= now)
     .sort((a, b) => new Date(a.shift.distributionDate) - new Date(b.shift.distributionDate))[0] ?? null;
+}
+
+/* Le prochain chèque que la ferme encaissera : en main ou déjà remis, mois à venir. */
+function nextCheque(cheques) {
+  const now = Date.now();
+  return cheques.find((cheque) => (cheque.status === 'RECEIVED' || cheque.status === 'REMITTED')
+    && toDate(cheque.dueDate) >= now) ?? null;
 }
 
 export default function ComptePage() {
@@ -312,11 +315,9 @@ export default function ComptePage() {
     : null;
   const progress = totalWeeks ? Math.round((currentWeek / totalWeeks) * 100) : 0;
 
-  /* Les chèques arrivent déjà triés par échéance. Le prochain encaissement est
-     le premier que l'association détient encore : ceux qui sont partis en banque
-     ne demandent plus rien à l'adhérent. */
+  // Les chèques arrivent déjà triés par mois d'encaissement.
   const cheques = subscription?.payments ?? [];
-  const prochainEncaissement = cheques.find((cheque) => cheque.status === 'RECEIVED') ?? null;
+  const prochainEncaissement = nextCheque(cheques);
 
   const pauses = subscription?.pauses ?? [];
   const pauseDaysUsed = pauses.reduce(
@@ -327,7 +328,7 @@ export default function ComptePage() {
   const pausesLeft = Math.max(0, PAUSE_WEEKS_ALLOWED - pauseWeeksUsed);
 
   const upcomingCheques = upcoming?.payments ?? [];
-  const upcomingNextCheque = upcomingCheques.find((cheque) => cheque.status === 'RECEIVED') ?? null;
+  const upcomingNextCheque = nextCheque(upcomingCheques);
 
   const pickup = subscription?.pickupLocation;
   const nextPickupDate = basket?.distributionDate ?? null;
@@ -495,12 +496,7 @@ export default function ComptePage() {
                       {totalWeeks ? `soit ${euro(subscription.price / totalWeeks)} la semaine` : 'sur la saison'}
                     </div>
                   </div>
-                  {/* « Reste 888 € » s'affichait ici à quelqu'un qui avait remis
-                      son enveloppe le mois précédent : l'espace adhérent ne
-                      connaissait que le montant encaissé, pas les chèques
-                      détenus. Il dit maintenant ce que l'association a en main
-                      et quand le prochain partira en banque — la seule question
-                      que se pose celui qui doit provisionner son compte. */}
+                  {/* Chèques en main et mois du prochain encaissement par la ferme. */}
                   <div className="account-sub-stat">
                     <div className="account-label">Règlement</div>
                     <div className="account-sub-amount">
@@ -512,7 +508,7 @@ export default function ComptePage() {
                       {cheques.length === 0
                         ? 'à remettre lors d’une permanence'
                         : prochainEncaissement
-                          ? `prochain encaissement le ${dayMonthYearLong(prochainEncaissement.dueDate)}`
+                          ? `prochain encaissement en ${parisMonthYear(prochainEncaissement.dueDate)}`
                           : 'tous encaissés'}
                     </div>
                   </div>
@@ -526,7 +522,7 @@ export default function ComptePage() {
                         <li key={cheque.id} className="account-cheques-item">
                           <span className="account-cheques-amount">{euro(cheque.amount)}</span>
                           <span className="account-cheques-state">
-                            {(CHEQUE_PHRASE[cheque.status] ?? (() => cheque.status))(cheque, dayMonthYearLong)}
+                            {(CHEQUE_PHRASE[cheque.status] ?? (() => cheque.status))(cheque)}
                           </span>
                           {cheque.checkNumber && (
                             <span className="account-cheques-number">n° {cheque.checkNumber}</span>
@@ -650,7 +646,7 @@ export default function ComptePage() {
                       {upcomingCheques.length === 0
                         ? 'à remettre lors d’une permanence'
                         : upcomingNextCheque
-                          ? `prochain encaissement le ${dayMonthYearLong(upcomingNextCheque.dueDate)}`
+                          ? `prochain encaissement en ${parisMonthYear(upcomingNextCheque.dueDate)}`
                           : 'tous encaissés'}
                     </div>
                   </div>

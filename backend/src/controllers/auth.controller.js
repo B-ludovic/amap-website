@@ -596,8 +596,7 @@ const exportMe = asyncHandler(async (req, res) => {
                             checkNumber: true,
                             receivedAt: true,
                             dueDate: true,
-                            depositedAt: true,
-                            paidAt: true,
+                            remittedAt: true,
                         }
                     },
                 }

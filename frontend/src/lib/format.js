@@ -84,6 +84,26 @@ export function parisYear(value = new Date()) {
   return new Date(date.getTime() + 3600000).getUTCFullYear();
 }
 
+/* Décalage de Paris sur UTC : heure d'été du dernier dimanche de mars au dernier
+   dimanche d'octobre, à 1 h UTC. */
+function parisOffsetMs(date) {
+  const year = date.getUTCFullYear();
+  const lastSunday = (month) => {
+    const last = new Date(Date.UTC(year, month + 1, 0));
+    return Date.UTC(year, month, last.getUTCDate() - last.getUTCDay(), 1);
+  };
+  const time = date.getTime();
+  return (time >= lastSunday(2) && time < lastSunday(9) ? 2 : 1) * 3600000;
+}
+
+/* « septembre 2027 » à Paris : le mois où la ferme encaisse un chèque. */
+export function parisMonthYear(value) {
+  const date = toDate(value);
+  if (!date) return '—';
+  const paris = new Date(date.getTime() + parisOffsetMs(date));
+  return `${MONTHS[paris.getUTCMonth()]} ${paris.getUTCFullYear()}`;
+}
+
 /* « 08/2026 » — ancienneté d'un adhérent */
 export function monthYear(value) {
   const date = toDate(value);

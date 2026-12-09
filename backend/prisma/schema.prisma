@@ -555,10 +555,9 @@ model Payment {
   // coïncident à une permanence, pas quand le pointage se fait le lendemain.
   receivedAt        DateTime
 
-  // Dépôt prévu, déplaçable : une échéance est un plan, pas un engagement.
+  // Mois où la ferme encaisse le chèque, celui écrit au dos ; déplaçable.
   dueDate           DateTime
-  depositedAt       DateTime?
-  paidAt            DateTime?
+  remittedAt        DateTime?
 
   // Garde anti-doublon de l'avis envoyé à l'adhérent avant l'encaissement, sur
   // le modèle de Subscription.renewalReminderSentAt.
@@ -581,9 +580,8 @@ model Payment {
 
 enum PaymentStatus {
   RECEIVED    // dans la pochette du trésorier
-  DEPOSITED   // remis en banque, encaissement en attente
-  SUCCEEDED   // encaissé
-  FAILED      // rejeté, sans provision
+  REMITTED    // remis à la ferme, qui l'encaisse dans son mois
+  FAILED      // rejeté, signalé par la ferme
   RETURNED    // rendu à l'adhérent, contrat annulé
 }
 

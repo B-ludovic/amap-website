@@ -839,6 +839,13 @@ const api = {
       });
     },
 
+    remitCheques: async (subscriptionId) => {
+      return fetchAPI(`/subscriptions/${subscriptionId}/cheques/remit`, {
+        method: 'POST',
+        requiresAuth: true,
+      });
+    },
+
     cancel: async (id) => {
       return fetchAPI(`/subscriptions/${id}/cancel`, {
         method: 'PUT',

@@ -3,7 +3,7 @@
 /* Correction d'un chèque — la marche arrière.
 
    Avancer un chèque suit le trajet du papier et ne demande rien : il quitte la
-   pochette pour la banque, la banque pour le compte. Revenir en arrière, ou
+   pochette pour la ferme. Revenir en arrière, ou
    constater un rejet, c'est autre chose : on retire de l'argent au contrat ou on
    efface un fait déjà consigné. D'où le mot de passe.
 
@@ -16,15 +16,14 @@
 import { useState } from 'react';
 import AdminModal from './AdminModal';
 import api from '../../lib/api';
-import { euro, numericDate } from '../../lib/format';
+import { euro, parisMonthYear } from '../../lib/format';
 
 /* Les destinations possibles, décrites par le lieu où se trouve le chèque
    plutôt que par un état abstrait. */
 const DESTINATIONS = [
-  { value: 'RECEIVED', label: 'En main', detail: 'le chèque est dans la pochette, rien n’est parti en banque' },
-  { value: 'DEPOSITED', label: 'Déposé', detail: 'remis en banque, encaissement en attente' },
-  { value: 'SUCCEEDED', label: 'Encaissé', detail: 'la somme est arrivée sur le compte' },
-  { value: 'FAILED', label: 'Rejeté', detail: 'sans provision — le contrat redevient dû d’autant' },
+  { value: 'RECEIVED', label: 'En main', detail: 'le chèque est dans la pochette, pas encore remis à la ferme' },
+  { value: 'REMITTED', label: 'Remis à la ferme', detail: 'la ferme l’encaisse dans son mois' },
+  { value: 'FAILED', label: 'Rejeté', detail: 'signalé par la ferme — le contrat redevient dû d’autant' },
   { value: 'RETURNED', label: 'Rendu', detail: 'restitué à l’adhérent, contrat annulé' }
 ];
 
@@ -59,7 +58,7 @@ export default function ChequeCorrectionModal({ subscriptionId, cheque, onClose,
           <dd className="def-value">
             {euro(cheque.amount)}
             {cheque.checkNumber ? ` · n° ${cheque.checkNumber}` : ''}
-            {' · échéance '}{numericDate(cheque.dueDate)}
+            {' · encaissement en '}{parisMonthYear(cheque.dueDate)}
           </dd>
         </div>
         <div className="def-row">
