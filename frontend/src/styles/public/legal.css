@@ -258,6 +258,16 @@
   font-size: 13px;
 }
 
+.legal-call {
+  display: inline-flex;
+  align-items: center;
+  color: var(--brass);
+}
+
+.legal-call:hover {
+  color: var(--terracotta-dark);
+}
+
 /* ---------- Hébergement, deux colonnes ---------- */
 
 .legal-hosts {
