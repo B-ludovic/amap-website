@@ -624,9 +624,10 @@ class EmailService {
   async sendSubscriptionConfirmation(subscription, user, { paymentType = null } = {}) {
     const active = subscription.status === 'ACTIVE';
 
+    const ordre = 'à l\'ordre de « Les Trois Parcelles »';
     const echeances = paymentType
-      ? ` : ${formatInstallments(splitPayment(subscription.price, paymentType))} à l'ordre d'Aux P'tits Pois, à remettre lors d'une distribution`
-      : ', par chèque à l\'ordre d\'Aux P\'tits Pois, à remettre lors d\'une distribution';
+      ? ` : ${formatInstallments(splitPayment(subscription.price, paymentType))} ${ordre}, à remettre lors d'une distribution`
+      : `, par chèque ${ordre}, à remettre lors d'une distribution`;
 
     return this.#send({
       from: EMAIL_FROM,

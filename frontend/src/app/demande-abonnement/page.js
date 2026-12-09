@@ -491,7 +491,7 @@ function SubscriptionRequestPage() {
                       étant étroite. */}
                   <p className="subrequest-note">
                     Le règlement se fait après validation de votre demande, par chèque
-                    à l’ordre de «&nbsp;Aux P’tits Pois&nbsp;».
+                    à l’ordre de «&nbsp;Les Trois Parcelles&nbsp;».
                   </p>
                 </div>
               </div>

@@ -124,8 +124,17 @@ describe('Un contrat en attente de règlement ne s\'annonce pas activé', () => 
     await emails.sendSubscriptionConfirmation(contratEnAttente, adherente);
     const { html } = dernierMessage();
 
-    expect(html).toContain('par chèque à l\'ordre d\'Aux P\'tits Pois');
+    expect(html).toContain('par chèque à l\'ordre de « Les Trois Parcelles »');
     expect(html).not.toMatch(/\d+ chèques? de/);
+  });
+
+  // Le contrat de la cliente désigne la ferme : l'association n'encaisse pas les paniers.
+  it.each([undefined, '1', '2', '4'])('met les chèques à l\'ordre de la ferme (modalité %s)', async (paymentType) => {
+    await emails.sendSubscriptionConfirmation(contratEnAttente, adherente, { paymentType });
+    const { html } = dernierMessage();
+
+    expect(html).toContain('à l\'ordre de « Les Trois Parcelles »');
+    expect(html).not.toMatch(/ordre d.{0,12}Aux P'tits Pois/);
   });
 
   it('reste prudent devant un statut inattendu', async () => {
