@@ -226,8 +226,9 @@ model ExtraContractDate {
   seasonId String
   date     DateTime
 
-  season ExtraContractSeason      @relation(fields: [seasonId], references: [id], onDelete: Cascade)
-  lines  ExtraContractOrderLine[]
+  season   ExtraContractSeason      @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  lines    ExtraContractOrderLine[]
+  payments ExtraContractPayment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -257,24 +258,27 @@ model ExtraContractProduct {
 /**
  * La demande et le contrat sont une même ligne : le numéro (EPI-2027-001) se
  * pose à l'acceptation. Restrict vers le compte et la commande : la purge RGPD
- * retire elle-même lignes puis commandes.
+ * retire elle-même règlements, lignes puis commandes.
  */
 model ExtraContractOrder {
-  id          String                   @id @default(uuid())
-  number      String?                  @unique
-  userId      String
-  seasonId    String
-  status      ExtraContractOrderStatus @default(PENDING)
-  chequeCount Int
-  notes       String?                  @db.Text
-  adminNotes  String?                  @db.Text
-  totalCents  Int
-  processedAt DateTime?
-  processedBy String?
+  id            String                   @id @default(uuid())
+  number        String?                  @unique
+  userId        String
+  seasonId      String
+  status        ExtraContractOrderStatus @default(PENDING)
+  chequeCount   Int
+  // Choisi par l'adhérent, gardé tel quel à l'acceptation : il vaut pour tous les règlements.
+  paymentMethod PaymentMethod            @default(CHEQUE)
+  notes         String?                  @db.Text
+  adminNotes    String?                  @db.Text
+  totalCents    Int
+  processedAt   DateTime?
+  processedBy   String?
 
-  user   User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
-  season ExtraContractSeason      @relation(fields: [seasonId], references: [id], onDelete: Restrict)
-  lines  ExtraContractOrderLine[]
+  user     User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  season   ExtraContractSeason      @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  lines    ExtraContractOrderLine[]
+  payments ExtraContractPayment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -305,6 +309,34 @@ model ExtraContractOrderLine {
   @@unique([orderId, productId, dateId])
   @@index([productId])
   @@index([dateId])
+}
+
+/**
+ * Un règlement par livraison commandée, à la valeur de cette livraison. Son
+ * échéance est la date de la livraison, lue par dateId et non copiée : déplacer
+ * la livraison déplace l'échéance. Le moyen est celui de la commande.
+ */
+model ExtraContractPayment {
+  id             String        @id @default(uuid())
+  orderId        String
+  dateId         String
+  amountCents    Int
+  status         PaymentStatus @default(EXPECTED)
+  checkNumber    String?
+  receivedAt     DateTime?
+  remittedAt     DateTime?
+  // Garde anti-doublon du courriel envoyé avant la livraison.
+  reminderSentAt DateTime?
+
+  order ExtraContractOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  date  ExtraContractDate  @relation(fields: [dateId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orderId, dateId])
+  @@index([dateId])
+  @@index([status])
 }
 
 
@@ -585,7 +617,7 @@ model Payment {
 }
 
 enum PaymentStatus {
-  EXPECTED    // virement attendu
+  EXPECTED    // virement attendu ; chèque épicerie pas encore remis
   RECEIVED    // chèque dans la pochette du trésorier ; virement reçu par la ferme
   REMITTED    // chèque remis à la ferme, qui l'encaisse dans son mois
   FAILED      // chèque rejeté ou virement manquant, signalé par la ferme

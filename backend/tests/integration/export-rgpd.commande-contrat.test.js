@@ -1,7 +1,7 @@
 /* L'export RGPD restitue les commandes des contrats œufs et épicerie : saison,
-   statut, numéro, règlement, précisions, total, et chaque ligne avec le prix
-   copié à l'envoi, sans la note interne de l'admin. Par le vrai routeur, contre
-   la base de test. */
+   statut, numéro, moyen de règlement, précisions, total, chaque règlement avec
+   sa livraison, et chaque ligne avec le prix copié à l'envoi, sans la note
+   interne de l'admin. Par le vrai routeur, contre la base de test. */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -54,6 +54,7 @@ afterAll(async () => {
 
   if (adherent) {
     await prisma.auditLog.deleteMany({ where: { adminId: adherent.id } });
+    await prisma.extraContractPayment.deleteMany({ where: { order: { userId: adherent.id } } });
     await prisma.extraContractOrderLine.deleteMany({ where: { order: { userId: adherent.id } } });
     await prisma.extraContractOrder.deleteMany({ where: { userId: adherent.id } });
     await prisma.user.delete({ where: { id: adherent.id } });
@@ -118,6 +119,7 @@ describe('Export RGPD des commandes des contrats œufs et épicerie', () => {
         number: NUMERO,
         status: 'ACCEPTED',
         chequeCount: 2,
+        paymentMethod: 'TRANSFER',
         notes: 'Pâtes : penne',
         adminNotes: NOTE_INTERNE,
         totalCents: 1940,
@@ -133,6 +135,19 @@ describe('Export RGPD des commandes des contrats œufs et épicerie', () => {
     ]) {
       await prisma.extraContractOrderLine.create({ data: { orderId: acceptee.id, ...ligne } });
     }
+    await prisma.extraContractPayment.create({
+      data: { orderId: acceptee.id, dateId: septembre.id, amountCents: 600 },
+    });
+    await prisma.extraContractPayment.create({
+      data: {
+        orderId: acceptee.id,
+        dateId: juin.id,
+        amountCents: 1340,
+        status: 'RECEIVED',
+        receivedAt: new Date('2027-05-28T08:00:00Z'),
+        reminderSentAt: new Date('2027-05-03T06:00:00Z'),
+      },
+    });
 
     const { jeton } = await appel('POST', '/auth/login', { body: { email: adherent.email, password: MDP } });
     expect(jeton).toBeDefined();
@@ -150,22 +165,43 @@ describe('Export RGPD des commandes des contrats œufs et épicerie', () => {
         number: null,
         status: 'WITHDRAWN',
         chequeCount: 1,
+        paymentMethod: 'CHEQUE',
         notes: null,
         totalCents: 520,
         createdAt: retiree.createdAt.toISOString(),
         processedAt: null,
         season: { kind: 'GROCERY', label: 'Épicerie 2027' },
+        payments: [],
         lines: [{ date: juinIso, family: 'Farines', label: 'Produit A', quantity: 1, unitPriceCents: 520 }],
       },
       {
         number: NUMERO,
         status: 'ACCEPTED',
         chequeCount: 2,
+        paymentMethod: 'TRANSFER',
         notes: 'Pâtes : penne',
         totalCents: 1940,
         createdAt: acceptee.createdAt.toISOString(),
         processedAt: '2026-12-04T09:00:00.000Z',
         season: { kind: 'GROCERY', label: 'Épicerie 2027' },
+        payments: [
+          {
+            date: juinIso,
+            amountCents: 1340,
+            status: 'RECEIVED',
+            checkNumber: null,
+            receivedAt: '2027-05-28T08:00:00.000Z',
+            remittedAt: null,
+          },
+          {
+            date: septembreIso,
+            amountCents: 600,
+            status: 'EXPECTED',
+            checkNumber: null,
+            receivedAt: null,
+            remittedAt: null,
+          },
+        ],
         lines: [
           { date: juinIso, family: 'Farines', label: 'Produit A', quantity: 2, unitPriceCents: 520 },
           { date: juinIso, family: null, label: 'Produit B', quantity: 1, unitPriceCents: 300 },

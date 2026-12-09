@@ -28,6 +28,7 @@ async function main() {
   await prisma.subscription.deleteMany();
   await prisma.subscriptionRequest.deleteMany();
   await prisma.extraContractRequest.deleteMany();
+  await prisma.extraContractPayment.deleteMany();
   await prisma.extraContractOrderLine.deleteMany();
   await prisma.extraContractOrder.deleteMany();
   await prisma.extraContractSeason.deleteMany();

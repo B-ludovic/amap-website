@@ -72,6 +72,7 @@ async function purgeUsersMatching(userWhere) {
     prisma.subscription.deleteMany({ where: { user: userWhere } }),
     prisma.subscriptionRequest.deleteMany({ where: { user: userWhere } }),
     prisma.extraContractRequest.deleteMany({ where: { user: userWhere } }),
+    prisma.extraContractPayment.deleteMany({ where: { order: { user: userWhere } } }),
     prisma.extraContractOrderLine.deleteMany({ where: { order: { user: userWhere } } }),
     prisma.extraContractOrder.deleteMany({ where: { user: userWhere } }),
 
