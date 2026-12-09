@@ -42,9 +42,6 @@ export const quantitiesFromOrder = (order) => Object.fromEntries(
   order.lines.map((line) => [cellKey(line.productId, line.dateId), String(line.quantity)])
 );
 
-export const liveOrder = (orders, seasonId) => (orders ?? [])
-  .find((order) => order.season.id === seasonId && LIVE.includes(order.status)) ?? null;
-
 // « 2 juin », « 1er sept. » : l'étiquette d'une case, la date longue est au récapitulatif.
 export function shortDay(value) {
   const date = toDate(value);
@@ -53,14 +50,32 @@ export function shortDay(value) {
   return `${day === 1 ? '1er' : day} ${MONTHS_SHORT[date.getMonth()]}`;
 }
 
-/* Ce que la page montre. Une commande vivante passe avant tout le reste : la
-   personne doit la voir, même si elle ne pourrait plus en envoyer une. */
-export function orderPageState({ season, contract, orders, emailVerified }) {
+/* Ce que la page montre, d'après la commande qui compte servie avec le contrat.
+   Une commande vivante passe avant tout le reste : la personne doit la voir,
+   saison fermée comprise, même si elle ne pourrait plus en envoyer une. */
+export function orderPageState({ season, contract, emailVerified }) {
+  const order = contract?.myOrder ?? null;
+  if (order && LIVE.includes(order.status)) return { state: order.status, order };
   if (!season) return { state: 'CLOSED' };
-  const order = liveOrder(orders, season.id);
-  if (order) return { state: order.status, order };
   if (contract?.contactRequired) return { state: 'CONTACT' };
   if (!emailVerified) return { state: 'UNVERIFIED' };
   if (!season.dates.length) return { state: 'NO_DATES' };
-  return { state: 'FORM' };
+  return { state: 'FORM', ...(order?.status === 'REJECTED' && { rejected: order }) };
+}
+
+/* Lignes d'une commande regroupées par livraison, dans l'ordre reçu (le serveur
+   les range par date), avec le total de chaque livraison. */
+export function linesByDate(lines) {
+  const deliveries = [];
+  for (const line of lines) {
+    const time = toDate(line.date).getTime();
+    let delivery = deliveries.find((item) => item.time === time);
+    if (!delivery) {
+      delivery = { time, date: line.date, lines: [], totalCents: 0 };
+      deliveries.push(delivery);
+    }
+    delivery.lines.push(line);
+    delivery.totalCents += line.quantity * line.unitPriceCents;
+  }
+  return deliveries.map(({ date, lines: dateLines, totalCents }) => ({ date, lines: dateLines, totalCents }));
 }

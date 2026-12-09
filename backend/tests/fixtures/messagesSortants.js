@@ -19,6 +19,7 @@ import {
   panierHebdomadaire,
   lettreDInformation,
   annonceDeService,
+  commandeEpicerie,
 } from './destinataires.js';
 
 export function messagesSortants(emails) {
@@ -160,6 +161,14 @@ export function messagesSortants(emails) {
     {
       nom: 'désistement signalé à l\'équipe', methode: 'sendShiftWithdrawalNotice', kind: 'SHIFT_WITHDRAWAL_NOTICE', public: 'interne',
       envoyer: () => emails.sendShiftWithdrawalNotice(permanence, adherente, { volunteer: adherente, confirmedCount: 1 }),
+    },
+    {
+      nom: 'commande épicerie acceptée', methode: 'sendExtraContractOrderAccepted', kind: 'EXTRA_CONTRACT_ORDER_ACCEPTED', public: 'adherent',
+      envoyer: () => emails.sendExtraContractOrderAccepted(commandeEpicerie),
+    },
+    {
+      nom: 'commande épicerie refusée', methode: 'sendExtraContractOrderRejected', kind: 'EXTRA_CONTRACT_ORDER_REJECTED', public: 'adherent',
+      envoyer: () => emails.sendExtraContractOrderRejected({ ...commandeEpicerie, number: null, status: 'REJECTED' }),
     },
   ];
 }

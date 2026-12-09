@@ -1,7 +1,8 @@
 /* Commande d'un adhérent sur la saison épicerie ouverte, de la route à la base :
    seules les livraisons à venir se commandent, le prix est copié sur chaque
    ligne, un prix ou une saison qui a bougé renvoie au formulaire, une seule
-   commande vivante par saison, seule une commande en attente se retire. */
+   commande vivante par saison, seule une commande en attente se retire, et la
+   commande qui compte remonte avec les contrats de l'adhérent. */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -11,6 +12,7 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../../src/config/database.js';
 import { errorHandler } from '../../src/middlewares/error.middleware.js';
 import extraContractsRoutes from '../../src/routes/extra-contracts.routes.js';
+import { parisIsoDay, parisMidnight } from '../../src/utils/parisDate.js';
 
 const MARQUE = `commande-adherent-${randomUUID()}`;
 const JOUR = 24 * 60 * 60 * 1000;
@@ -338,5 +340,71 @@ describe('Mes commandes et leur retrait', () => {
     await prisma.extraContractOrder.update({ where: { id: corps.data.id }, data: { status: 'REJECTED' } });
     expect((await retirer(jade)).statut).toBe(409);
     expect((await prisma.extraContractOrder.findUnique({ where: { id: corps.data.id } })).status).toBe('REJECTED');
+  });
+});
+
+describe('La commande qui compte, lue avec les contrats de l\'adhérent', () => {
+  const maCommande = async (user, kind) => {
+    const { corps } = await appel('GET', '/extra-contracts/me', { cookie: user.cookie });
+    return corps.data.find((contrat) => contrat.kind === kind).myOrder;
+  };
+
+  it('saison ouverte : montre la commande en attente avec son détail, plus rien une fois retirée, la refusée ensuite', async () => {
+    const lou = await adherent();
+    const envoi = await commander(lou);
+
+    const enAttente = await maCommande(lou, 'GROCERY');
+    expect(enAttente).toMatchObject({ id: envoi.corps.data.id, status: 'PENDING', totalCents: 1800, season: { id: s.saison.id } });
+    expect(enAttente.lines.map((l) => [l.label, l.family, l.date, l.quantity])).toEqual([
+      ['Confiture de test', 'Confitures', s.mars.date.toISOString(), 2],
+      ['Miel de test', 'Miels', s.juin.date.toISOString(), 1],
+    ]);
+
+    await appel('POST', `/extra-contracts/me/orders/${envoi.corps.data.id}/withdraw`, { cookie: lou.cookie });
+    expect(await maCommande(lou, 'GROCERY')).toBeNull();
+
+    const seconde = await commander(lou);
+    await prisma.extraContractOrder.update({ where: { id: seconde.corps.data.id }, data: { status: 'REJECTED' } });
+    expect(await maCommande(lou, 'GROCERY')).toMatchObject({ id: seconde.corps.data.id, status: 'REJECTED' });
+  });
+
+  it('sans saison ouverte : seule la dernière commande acceptée dont une livraison reste à venir, celle du jour comprise', async () => {
+    const theo = await adherent();
+    const aujourdHui = parisMidnight(parisIsoDay());
+    const saisonFermee = async (nom, jours) => {
+      const saison = await prisma.extraContractSeason.create({
+        data: { kind: 'EGGS', label: `${nom} ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test', status: 'CLOSED' },
+      });
+      const dates = await Promise.all(jours.map((jour) => prisma.extraContractDate.create({ data: { seasonId: saison.id, date: jour } })));
+      const produit = await prisma.extraContractProduct.create({ data: { seasonId: saison.id, label: `Œufs ${nom}`, unitPriceCents: 300 } });
+      return { saison, dates, produit };
+    };
+    const commandeEn = (sc, status, createdAt) => prisma.extraContractOrder.create({
+      data: {
+        userId: theo.id,
+        seasonId: sc.saison.id,
+        status,
+        chequeCount: 1,
+        totalCents: 300 * sc.dates.length,
+        createdAt,
+        lines: { create: sc.dates.map((d) => ({ productId: sc.produit.id, dateId: d.id, quantity: 1, unitPriceCents: 300 })) },
+      },
+    });
+
+    const finie = await saisonFermee('Finie', [new Date(aujourdHui.getTime() - 30 * JOUR), new Date(aujourdHui.getTime() - 1)]);
+    const enCours = await saisonFermee('En cours', [new Date(aujourdHui.getTime() - 7 * JOUR), aujourdHui]);
+    const suivante = await saisonFermee('Suivante', [new Date(aujourdHui.getTime() + 30 * JOUR)]);
+
+    const tot = new Date(Date.now() - 3 * JOUR);
+    await commandeEn(finie, 'ACCEPTED', new Date(Date.now() - JOUR));
+    expect(await maCommande(theo, 'EGGS')).toBeNull();
+
+    const acceptee = await commandeEn(enCours, 'ACCEPTED', tot);
+    await commandeEn(suivante, 'PENDING', new Date(tot.getTime() + 1000));
+    await commandeEn(suivante, 'REJECTED', new Date(tot.getTime() + 2000));
+    expect(await maCommande(theo, 'EGGS')).toMatchObject({ id: acceptee.id, status: 'ACCEPTED', season: { id: enCours.saison.id } });
+
+    const plusRecente = await commandeEn(suivante, 'ACCEPTED', new Date(tot.getTime() + 3000));
+    expect((await maCommande(theo, 'EGGS')).id).toBe(plusRecente.id);
   });
 });

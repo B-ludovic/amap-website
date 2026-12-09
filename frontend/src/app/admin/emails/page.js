@@ -56,6 +56,8 @@ const KIND_LABELS = {
   PRODUCER_ACCESS_APPROVED:         'Accès producteur accordé',
   PRODUCER_ACCESS_REJECTED:         'Accès producteur refusé',
   CONTACT_MESSAGE:                  'Message de contact',
+  EXTRA_CONTRACT_ORDER_ACCEPTED:    'Commande acceptée (œufs, épicerie)',
+  EXTRA_CONTRACT_ORDER_REJECTED:    'Commande refusée (œufs, épicerie)',
 };
 
 /* Le vocabulaire du relais, traduit. « Rejet définitif » plutôt que

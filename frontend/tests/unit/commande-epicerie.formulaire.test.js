@@ -1,14 +1,14 @@
 /* Formulaire de commande du contrat épicerie : la quantité saisie reste un
    entier de deux chiffres, totaux et lignes ne comptent que les cases de la
-   saison lue, la page montre une commande vivante avant tout, et la carte de
-   /compte mène au formulaire quand une saison est ouverte. */
+   saison lue, la page montre une commande vivante avant tout, saison fermée
+   comprise, annonce une commande refusée, et la carte de /compte mène au
+   formulaire quand une saison est ouverte. */
 
 import { describe, it, expect } from 'vitest';
 import {
   cellKey,
   cellsTotal,
   cleanQuantity,
-  liveOrder,
   orderLines,
   orderPageState,
   quantitiesFromOrder,
@@ -68,8 +68,9 @@ describe('Totaux et lignes envoyées', () => {
 });
 
 describe('État de la page', () => {
-  const commande = (status, seasonId = 'saison') => ({ id: status, status, season: { id: seasonId } });
-  const base = { season: saison, contract: { contactRequired: false }, orders: [], emailVerified: true };
+  const commande = (status) => ({ id: status, status, season: { id: 'saison', label: 'Épicerie 2027' } });
+  const base = { season: saison, contract: { contactRequired: false, myOrder: null }, emailVerified: true };
+  const avec = (myOrder, champs = {}) => ({ ...base, ...champs, contract: { ...base.contract, myOrder, ...champs.contract } });
 
   it('formulaire quand rien ne s\'y oppose', () => {
     expect(orderPageState(base)).toEqual({ state: 'FORM' });
@@ -82,13 +83,18 @@ describe('État de la page', () => {
     expect(orderPageState({ ...base, season: { ...saison, dates: [] } }).state).toBe('NO_DATES');
   });
 
-  it('une commande vivante de la saison passe avant tout, une retirée ou d\'une autre saison non', () => {
+  it('une commande vivante passe avant tout, une acceptée même saison fermée', () => {
     const enAttente = commande('PENDING');
-    expect(orderPageState({ ...base, orders: [commande('WITHDRAWN'), enAttente], contract: { contactRequired: true } }))
-      .toEqual({ state: 'PENDING', order: enAttente });
-    expect(orderPageState({ ...base, orders: [commande('ACCEPTED')], emailVerified: false }).state).toBe('ACCEPTED');
-    expect(orderPageState({ ...base, orders: [commande('REJECTED'), commande('PENDING', 'ancienne')] }).state).toBe('FORM');
-    expect(liveOrder(null, 'saison')).toBeNull();
+    expect(orderPageState(avec(enAttente, { contract: { contactRequired: true } }))).toEqual({ state: 'PENDING', order: enAttente });
+    expect(orderPageState(avec(commande('ACCEPTED'), { emailVerified: false })).state).toBe('ACCEPTED');
+    expect(orderPageState(avec(commande('ACCEPTED'), { season: null })).state).toBe('ACCEPTED');
+  });
+
+  it('une commande refusée rouvre le formulaire, qui l\'annonce ; contact requis et saison fermée l\'emportent', () => {
+    const refusee = commande('REJECTED');
+    expect(orderPageState(avec(refusee))).toEqual({ state: 'FORM', rejected: refusee });
+    expect(orderPageState(avec(refusee, { contract: { contactRequired: true } })).state).toBe('CONTACT');
+    expect(orderPageState(avec(refusee, { season: null })).state).toBe('CLOSED');
   });
 });
 

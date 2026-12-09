@@ -69,7 +69,7 @@ amap-website/
 ├── frontend/          # Application Next.js
 │   ├── src/
 │   │   ├── app/         # Pages, routes, sitemap.js, robots.js
-│   │   │   └── admin/   # Espace d'administration (21 écrans)
+│   │   │   └── admin/   # Espace d'administration (24 écrans)
 │   │   ├── components/  # Composants (account, admin, auth, common, home, layout)
 │   │   ├── constants/   # Association, abonnements, données structurées, icônes produits, recettes, nombres en toutes lettres
 │   │   ├── contexts/    # Contextes React (Auth, Modal)
@@ -88,7 +88,7 @@ amap-website/
 └── backend/           # API Express
     ├── src/
     │   ├── config/       # Chargement et contrôle de la configuration, adresse de contact, connexion Prisma / PostgreSQL
-    │   ├── controllers/  # Logique métier (22 contrôleurs)
+    │   ├── controllers/  # Logique métier (24 contrôleurs)
     │   ├── routes/       # Routes API
     │   ├── middlewares/  # Auth (cookie JWT), rôles, gestion d'erreurs, limiteurs de débit
     │   ├── services/     # Email, webhook Brevo, adresses écartées, diffusion des newsletters, contrats PDF, grilles tarifaires, recettes, audit, clôtures, absences des fermes, génération de paniers
@@ -102,7 +102,7 @@ amap-website/
         ├── seed.js        # Jeu de données d'exemple
         ├── seed-safe.js   # Seed non destructif
         ├── seed-demo.js   # Catalogue saisonnier francilien + fermes de démonstration
-        └── migrations/    # 59 migrations
+        └── migrations/    # 62 migrations
 ```
 
 ## 🛠️ Installation
@@ -478,7 +478,8 @@ fonctionnalité en moins, c'est un écran cassé.
 ### Pour les adhérents
 - Inscription, connexion, réinitialisation de mot de passe, vérification d'email (avec renvoi possible de l'email de confirmation)
 - Demande d'abonnement en ligne (formule annuelle ou découverte, petit ou grand panier, tarif normal ou solidaire, règlement en 1, 2 ou 4 chèques) avec les montants exacts affichés avant l'envoi ; la période et le prix suivent le calendrier des adhésions, et le lien de l'email de renouvellement pré-remplit la demande
-- Intérêt pour le contrat œufs ou le contrat épicerie, déclaré ou retiré depuis l'espace adhérent en attendant leurs conditions ; une personne au tarif solidaire n'a pas de bouton, elle est invitée à écrire à l'équipe
+- Contrat épicerie rempli depuis l'espace adhérent quand une saison est ouverte : une quantité par produit et par livraison à venir, totaux par date et du contrat, règlement en chèques ; la commande attend l'équipe, se retire tant qu'elle attend, et l'espace montre ensuite le contrat accepté, numéro et détail par livraison compris, jusqu'à sa dernière livraison
+- Intérêt pour le contrat œufs ou le contrat épicerie, déclaré ou retiré depuis l'espace adhérent hors saison ouverte ; une personne au tarif solidaire n'a ni formulaire ni bouton, elle est invitée à écrire à l'équipe
 - Consultation du panier de la semaine avec horaire et adresse de retrait
 - Suggestions et recherche de recettes basées sur les légumes du panier
 - Proposition pour les permanences de distribution, validée ou refusée par l'équipe, avec désistement encadré
@@ -488,10 +489,10 @@ fonctionnalité en moins, c'est un écran cassé.
 - Suppression du compte (RGPD art. 17)
 
 ### Pour les administrateurs
-Espace dédié de 21 écrans, pagination unifiée sur toutes les listes :
+Espace dédié de 24 écrans, pagination unifiée sur toutes les listes :
 - **Demandes d'abonnement** : période et nombre de distributions fixés à l'envoi, validation (refusée en cas de chevauchement avec un contrat de l'adhérent ou de période finie), refus, rattachement au compte utilisateur, génération du contrat PDF pré-rempli (Puppeteer + Handlebars)
 - **Abonnements** : activation, résiliation, pause individuelle (limite 2 semaines/an)
-- **Œufs et épicerie** : les adhérents intéressés par le contrat œufs ou le contrat épicerie, en attendant leurs conditions, avec le nombre d'intéressés par contrat, le badge « Solidaire » (contrat légumes au tarif solidaire en cours ou à venir) et le suivi de chaque personne (contactée, archivée, note interne)
+- **Œufs et épicerie** : les saisons de chaque contrat (ferme, ordre et nombre maximum de chèques, dates de livraison, produits par famille et leurs prix), une seule ouverte à la fois par contrat ; trois écrans par saison : la saison elle-même, ses commandes à accepter ou refuser (numéro posé à l'acceptation, email à l'adhérent dans les deux cas, acceptation bloquée si une livraison est passée) et le récapitulatif de ce que la ferme livre à chaque date, téléchargeable en CSV ; hors saison, les adhérents intéressés, avec le nombre d'intéressés par contrat, le badge « Solidaire » (contrat légumes au tarif solidaire en cours ou à venir) et le suivi de chaque personne (contactée, archivée, note interne)
 - **Fermetures** : fermetures collectives de l'AMAP (limite 3 semaines/an) avec newsletter automatique, contrôle de collision avec les permanences existantes
 - **Panier hebdomadaire** : composition manuelle ou génération automatique depuis le catalogue saisonnier — les fermes déclarées absentes sont écartées du tirage —, publication avec notification email aux abonnés actifs (envoi par batch)
 - **Distribution** : liste d'émargement, pointage optimiste des retraits, recherche instantanée d'un adhérent, note par adhérent, statistiques, export CSV généré par le serveur (compatible Excel, UTF-8 BOM) et tracé au journal d'audit
@@ -629,7 +630,7 @@ Le prix d'un contrat ne s'écrit nulle part à la main : il se déduit de deux n
 - **CSP nonce-based** via le proxy Next.js (`script-src 'nonce' 'strict-dynamic'`, `'unsafe-eval'` retiré en production)
 - **HSTS** (`max-age=31536000; includeSubDomains; preload`), **COOP** (`same-origin`), **X-Frame-Options** (`DENY`), `nosniff`, `Referrer-Policy`
 - JSON-LD sécurisé : échappement `<`, `>`, `&` dans les scripts structurés
-- **Journal d'audit** : 44 actions tracées — gestes d'administration, réauthentifications ratées, passages de la purge RGPD — avec acteur, cible, IP, détails JSON et sévérité CRITICAL / IMPORTANT ; l'échec du log ne fait jamais échouer l'action métier. Chaque action est aussi écrite dans les logs du serveur, réduite à ses identifiants : l'email, le libellé et les détails restent en base
+- **Journal d'audit** : 76 actions tracées — gestes d'administration, réauthentifications ratées, passages de la purge RGPD — avec acteur, cible, IP, détails JSON et sévérité CRITICAL / IMPORTANT ; l'échec du log ne fait jamais échouer l'action métier. Chaque action est aussi écrite dans les logs du serveur, réduite à ses identifiants : l'email, le libellé et les détails restent en base
 - Visiteurs anonymes : pas de requête `/auth/me` (flag `localStorage`) → zéro 401 en console
 - Erreurs API remontées telles quelles à l'utilisateur, y compris l'échec réseau (« Serveur injoignable »)
 - Gestion du consentement cookies conforme RGPD (vanilla-cookieconsent) : Google Analytics n'est chargé qu'après accord, choix modifiable sur `/cookies`
@@ -645,7 +646,9 @@ Le schéma Prisma comprend :
 - **SubscriptionRequest** - Demandes d'abonnement, avec la période, le nombre de distributions et la grille tarifaire fixés à l'envoi
 - **Subscription** - Abonnements (ANNUAL / DISCOVERY, SMALL / LARGE, tarif NORMAL / SOLIDARITY), nombre de distributions payées et lien vers la demande d'origine
 - **PricingGrid** - Registre des prix du panier, une ligne par date d'effet, à laquelle chaque demande et chaque contrat sont rattachés
-- **ExtraContractRequest** - Intérêt d'un adhérent pour le contrat œufs ou le contrat épicerie (`ExtraContractKind`), une ligne par personne et par contrat, en attendant leurs conditions ; tenu à part de `Subscription`, que le reste du site lit comme le contrat légumes
+- **ExtraContractRequest** - Intérêt d'un adhérent pour le contrat œufs ou le contrat épicerie (`ExtraContractKind`), une ligne par personne et par contrat ; tenu à part de `Subscription`, que le reste du site lit comme le contrat légumes
+- **ExtraContractSeason** / **ExtraContractDate** / **ExtraContractProduct** - Saison d'un contrat œufs ou épicerie (brouillon, ouverte ou fermée), ses dates de livraison et ses produits avec leur prix
+- **ExtraContractOrder** / **ExtraContractOrderLine** - Commande d'un adhérent sur une saison (en attente, acceptée, refusée ou retirée, numéro posé à l'acceptation) et ses lignes, une par produit et par livraison, chacune avec le prix copié à l'envoi
 - **SubscriptionPause** - Pauses individuelles (limite 2 semaines/an)
 - **AmapClosure** - Fermetures collectives (limite 3 semaines/an)
 - **Payment** - Suivi des paiements (statut, méthode)

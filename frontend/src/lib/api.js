@@ -1008,8 +1008,6 @@ const api = {
       requiresAuth: true,
     }),
 
-    getMyOrders: async () => fetchAPI('/extra-contracts/me/orders', { requiresAuth: true }),
-
     withdrawOrder: async (id) => fetchAPI(`/extra-contracts/me/orders/${id}/withdraw`, {
       method: 'POST',
       requiresAuth: true,
@@ -1033,6 +1031,25 @@ const api = {
 
   // Saisons des contrats œufs et épicerie : dates, produits et prix, saisis par l'équipe.
   extraContractSeasons: {
+    getOrders: async (id) => fetchAPI(`/extra-contract-seasons/${id}/orders`, { requiresAuth: true }),
+
+    acceptOrder: async (id, orderId, adminNotes) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/accept`, {
+      method: 'POST',
+      body: { adminNotes },
+      requiresAuth: true,
+    }),
+
+    rejectOrder: async (id, orderId, adminNotes) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/reject`, {
+      method: 'POST',
+      body: { adminNotes },
+      requiresAuth: true,
+    }),
+
+    // Commandes acceptées seulement : quantités et montants par produit et par livraison.
+    getSummary: async (id) => fetchAPI(`/extra-contract-seasons/${id}/summary`, { requiresAuth: true }),
+
+    exportSummary: async (id) => downloadCsv(`/extra-contract-seasons/${id}/summary/export`, 'recapitulatif.csv'),
+
     getAll: async () => fetchAPI('/extra-contract-seasons', { requiresAuth: true }),
 
     getOne: async (id) => fetchAPI(`/extra-contract-seasons/${id}`, { requiresAuth: true }),

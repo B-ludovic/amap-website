@@ -343,6 +343,11 @@ export const ExtraContractOrderSchema = z.object({
     .max(500, 'Commande : 500 lignes maximum'),
 });
 
+// Acceptation ou refus d'une commande : la note reste à l'équipe.
+export const ExtraContractOrderDecisionSchema = z.object({
+  adminNotes: texteFacultatif(2000, 'Note interne'),
+});
+
 export const ExtraContractProductOrderSchema = z.object({
   productIds: z.array(identifiant('Produit invalide'), { error: 'Liste des produits requise' })
     .min(1, 'Liste des produits requise').max(500, 'Liste des produits : 500 maximum'),

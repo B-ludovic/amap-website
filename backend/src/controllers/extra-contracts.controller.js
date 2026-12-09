@@ -13,12 +13,40 @@ import {
   ExtraContractStatusSchema,
   ExtraContractOrderSchema,
 } from '../utils/validation.schemas.js';
-import { parisLongDate } from '../utils/parisDate.js';
+import { parisIsoDay, parisLongDate, parisMidnight } from '../utils/parisDate.js';
 import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 import { CONTACT_EMAIL } from '../config/association.js';
 import { needsContact, usersNeedingContact } from '../services/extraContract.service.js';
 
 const MA_DEMANDE = { kind: true, status: true, createdAt: true };
+
+const MA_COMMANDE = {
+  id: true,
+  number: true,
+  status: true,
+  chequeCount: true,
+  notes: true,
+  totalCents: true,
+  createdAt: true,
+  processedAt: true,
+  season: { select: { id: true, kind: true, label: true, chequePayee: true } },
+  lines: {
+    select: {
+      productId: true,
+      dateId: true,
+      quantity: true,
+      unitPriceCents: true,
+      product: { select: { family: true, label: true } },
+      date: { select: { date: true } },
+    },
+    orderBy: [{ date: { date: 'asc' } }, { product: { position: 'asc' } }],
+  },
+};
+
+const aplatir = ({ lines, ...commande }) => ({
+  ...commande,
+  lines: lines.map(({ product, date, ...ligne }) => ({ ...ligne, date: date.date, family: product.family, label: product.label })),
+});
 
 const sorteDemandee = (req) => {
   const parsed = ExtraContractKindSchema.safeParse(req.params.kind);
@@ -26,17 +54,33 @@ const sorteDemandee = (req) => {
   return parsed.data;
 };
 
-// Chaque contrat, son état et la demande de l'adhérent : le navigateur n'a rien à décider.
+/* La commande qui compte : celle de la saison ouverte, sauf retirée ; sans saison
+   ouverte, la dernière acceptée dont une livraison reste à venir, aujourd'hui compris. */
+function commandeQuiCompte(commandes, kind, saison, debutDuJour) {
+  const duContrat = commandes.filter((commande) => commande.season.kind === kind);
+  if (saison) {
+    const derniere = duContrat.find((commande) => commande.season.id === saison.id);
+    return derniere && derniere.status !== 'WITHDRAWN' ? derniere : null;
+  }
+  return duContrat.find((commande) => commande.status === 'ACCEPTED'
+    && commande.lines.some((ligne) => ligne.date.date >= debutDuJour)) ?? null;
+}
+
+// Chaque contrat, son état, la demande et la commande de l'adhérent : le navigateur n'a rien à décider.
 export const getMyExtraContracts = asyncHandler(async (req, res) => {
-  const [contactRequired, demandes, saisons] = await Promise.all([
-    needsContact(req.user.id, new Date()),
+  const now = new Date();
+  const [contactRequired, demandes, saisons, commandes] = await Promise.all([
+    needsContact(req.user.id, now),
     prisma.extraContractRequest.findMany({ where: { userId: req.user.id }, select: MA_DEMANDE }),
     prisma.extraContractSeason.findMany({ where: { status: 'OPEN' }, select: { id: true, kind: true, label: true } }),
+    prisma.extraContractOrder.findMany({ where: { userId: req.user.id }, orderBy: { createdAt: 'desc' }, select: MA_COMMANDE }),
   ]);
+  const debutDuJour = parisMidnight(parisIsoDay(now));
 
   const data = Object.entries(EXTRA_CONTRACTS).map(([kind, { label, status }]) => {
     const demande = demandes.find((d) => d.kind === kind);
     const saison = saisons.find((s) => s.kind === kind);
+    const commande = commandeQuiCompte(commandes, kind, saison, debutDuJour);
     return {
       kind,
       label,
@@ -44,6 +88,7 @@ export const getMyExtraContracts = asyncHandler(async (req, res) => {
       contactRequired,
       myRequest: demande ? { status: demande.status, createdAt: demande.createdAt } : null,
       season: saison ? { id: saison.id, label: saison.label } : null,
+      myOrder: commande ? aplatir(commande) : null,
     };
   });
 
@@ -99,34 +144,6 @@ export const withdrawInterest = asyncHandler(async (req, res) => {
 const SAISON_CHANGEE = 'SEASON_CHANGED';
 const COMMANDES_VIVANTES = ['PENDING', 'ACCEPTED'];
 const INT_MAX = 2147483647;
-
-const MA_COMMANDE = {
-  id: true,
-  number: true,
-  status: true,
-  chequeCount: true,
-  notes: true,
-  totalCents: true,
-  createdAt: true,
-  processedAt: true,
-  season: { select: { id: true, kind: true, label: true, chequePayee: true } },
-  lines: {
-    select: {
-      productId: true,
-      dateId: true,
-      quantity: true,
-      unitPriceCents: true,
-      product: { select: { family: true, label: true } },
-      date: { select: { date: true } },
-    },
-    orderBy: [{ date: { date: 'asc' } }, { product: { position: 'asc' } }],
-  },
-};
-
-const aplatir = ({ lines, ...commande }) => ({
-  ...commande,
-  lines: lines.map(({ product, date, ...ligne }) => ({ ...ligne, date: date.date, family: product.family, label: product.label })),
-});
 
 // La saison ouverte : seulement les livraisons à venir, commandables jusqu'à la veille.
 export const getOpenSeason = asyncHandler(async (req, res) => {

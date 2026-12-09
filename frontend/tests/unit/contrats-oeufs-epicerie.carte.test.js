@@ -1,9 +1,10 @@
 /* Ce que la carte « Œufs et épicerie » de l'espace adhérent montre dans chaque
-   état. La phrase qui nomme le Secours Catholique n'est jamais écrite à une
-   personne que le serveur reconnaît. */
+   état, commande comprise. La phrase qui nomme le Secours Catholique n'est
+   jamais écrite à une personne que le serveur reconnaît. */
 
 import { describe, it, expect } from 'vitest';
 import { extraContractsView, CONTACT_PHRASE, SUPPORT_NOTE, LOAD_ERROR, ARCHIVED_NOTE } from '../../src/lib/extraContracts.js';
+import { euroCents } from '../../src/lib/extraContractSeasons.js';
 
 const EMAIL = 'contact@auxptitspois.test';
 
@@ -83,6 +84,78 @@ describe('Carte des contrats œufs et épicerie', () => {
     );
 
     expect(vue.items.map((item) => item.action)).toEqual(['CONTACT', 'CONTACT']);
+  });
+
+  describe('Commande de l\'adhérent', () => {
+    const ouverte = { id: 's1', label: 'Contrat épicerie 2027' };
+    const commande = (status, champs = {}) => ({
+      id: 'c1',
+      number: status === 'ACCEPTED' ? 'EPI-2027-001' : null,
+      status,
+      chequeCount: 2,
+      totalCents: 1805,
+      createdAt: '2026-12-08T10:00:00.000Z',
+      season: { id: 's1', kind: 'GROCERY', label: 'Contrat épicerie 2027', chequePayee: 'Ferme du test' },
+      lines: [{ productId: 'p1', dateId: 'd1', quantity: 1, unitPriceCents: 1805, date: '2027-06-02T22:00:00.000Z', family: 'Miels', label: 'Miel' }],
+      ...champs,
+    });
+
+    it('en attente : son résumé, le lien vers la page et le détail, devant le contact requis', () => {
+      const enAttente = commande('PENDING');
+      const vue = extraContractsView(
+        [contrat('GROCERY', 'Contrat épicerie', { season: ouverte, contactRequired: true, myOrder: enAttente })],
+        EMAIL,
+      );
+
+      expect(vue.items[0]).toEqual({
+        kind: 'GROCERY',
+        label: 'Contrat épicerie',
+        availability: 'Commande envoyée',
+        action: 'PENDING',
+        text: 'Contrat épicerie 2027',
+        href: '/compte/contrat-epicerie',
+        order: { summary: `Commande du 8 décembre 2026 · ${euroCents(1805)} · attend l’équipe`, lines: enAttente.lines },
+      });
+    });
+
+    it('acceptée, saison fermée : numéro, total et chèques, sans bouton ; un contrat sans page n\'a pas de lien', () => {
+      const acceptee = commande('ACCEPTED');
+      const vue = extraContractsView([
+        contrat('EGGS', 'Contrat œufs', { myOrder: commande('PENDING', { season: { id: 's2', kind: 'EGGS', label: 'Œufs 2027' } }) }),
+        contrat('GROCERY', 'Contrat épicerie', { myOrder: acceptee }),
+      ], EMAIL);
+
+      expect(vue.items[0]).toMatchObject({ action: 'PENDING', text: 'Œufs 2027' });
+      expect(vue.items[0]).not.toHaveProperty('href');
+      expect(vue.items[1]).toEqual({
+        kind: 'GROCERY',
+        label: 'Contrat épicerie',
+        availability: 'Contrat accepté',
+        action: 'ACCEPTED',
+        text: 'Contrat épicerie 2027',
+        order: {
+          summary: `Contrat n° EPI-2027-001 · ${euroCents(1805)} · 2 chèques à l’ordre de « Ferme du test »`,
+          lines: acceptee.lines,
+        },
+      });
+    });
+
+    it('refusée, saison ouverte : annoncée au-dessus du formulaire ; le contact requis l\'emporte, sans annonce', () => {
+      const refusee = commande('REJECTED');
+      const vue = extraContractsView([contrat('GROCERY', 'Contrat épicerie', { season: ouverte, myOrder: refusee })], EMAIL);
+      expect(vue.items[0]).toMatchObject({
+        action: 'ORDER',
+        href: '/compte/contrat-epicerie',
+        rejected: 'Votre commande du 8 décembre 2026 n’a pas été retenue.',
+      });
+
+      const contact = extraContractsView(
+        [contrat('GROCERY', 'Contrat épicerie', { season: ouverte, contactRequired: true, myOrder: refusee })],
+        EMAIL,
+      );
+      expect(contact.items[0].action).toBe('CONTACT');
+      expect(contact.items[0]).not.toHaveProperty('rejected');
+    });
   });
 
   it('échec de l\'API : un message, aucun contrat, et pas la phrase qui nomme le partenaire', () => {
