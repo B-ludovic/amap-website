@@ -409,7 +409,7 @@ function SubscriptionRequestPage() {
                   value={formData.message}
                   onChange={handleChange}
                   rows="4"
-                  placeholder="Allergies, préférences, disponibilités…"
+                  placeholder="Vos disponibilités pour les permanences, une question sur les paniers…"
                 />
               </div>
             </section>
