@@ -65,6 +65,34 @@ describe('Contrat — texte de la cliente', () => {
     expect(html).not.toMatch(/ordre de « Aux P'tits Pois/);
   });
 
+  it('laisse les échéances à la ferme, pas à l\'AMAP', () => {
+    const texte = html.replace(/\s+/g, ' ');
+
+    expect(texte).toContain('en une seule fois, si possible, le paiement unique permettant à la ferme des trois parcelles d\'alléger');
+    expect(texte).toContain('Toutefois, le∙la paysan∙ne partenaire accepte des échéances');
+    expect(texte).not.toContain('l\'AMAP accepte des échéances');
+  });
+
+  it('fait conserver le contrat par le paysan et le représentant de l\'AMAP', () => {
+    expect(html).toContain('Votre contrat qui sera conservé par le∙la paysan∙ne partenaire et le.la représentant.e de l\'AMAP.');
+  });
+
+  it('signe la case du paysan au nom de la ferme', () => {
+    const debut = html.indexOf('<div class="farmer-signature">');
+    const caseDuPaysan = html.slice(debut, html.indexOf('</div>', debut)).replace(/\s+/g, ' ');
+
+    expect(caseDuPaysan).toContain('<strong>Les Trois Parcelles / Simon Ronceray</strong>');
+    expect(caseDuPaysan).toContain('14, rue du Château 45300 Yèvre-la-Ville');
+    expect(caseDuPaysan).toContain('lestroisparcelles@gmail.com');
+    expect(caseDuPaysan).toContain('Siret 815 169 974 000 12');
+    expect(caseDuPaysan).not.toMatch(/Aux P'tits Pois|auxptitspois@gmail\.com/);
+  });
+
+  // Sans cette règle, le tableau « Si contrat partagé » se coupait entre deux pages.
+  it('ne coupe aucun tableau entre deux pages', () => {
+    expect(html).toMatch(/\n\s*table \{[^}]*break-inside: avoid;[^}]*\}/);
+  });
+
   it('parle de saison amapienne', () => {
     expect(html).toContain('La saison amapienne du');
     expect(html).not.toContain('La saison AMAP du');
