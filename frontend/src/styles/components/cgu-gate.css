@@ -1,0 +1,76 @@
+/* Acceptation des CGU par un compte existant : même registre que la demande
+   d'abonnement et la case de l'inscription. */
+
+.cgu-gate {
+  padding: 72px 0 96px;
+  background-color: var(--surface-page);
+}
+
+.cgu-gate-panel {
+  display: grid;
+  gap: 20px;
+  max-width: 620px;
+}
+
+.cgu-gate-title {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-style: italic;
+  font-size: 46px;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.cgu-gate-lede {
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.cgu-gate-consent {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 18px 20px;
+  background-color: var(--surface-sand);
+  border: var(--border-width) solid var(--border-card);
+  border-radius: var(--border-radius-md);
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.cgu-gate-consent-error {
+  background-color: var(--error-bg);
+  border-color: var(--error-border);
+}
+
+.cgu-gate-box {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--terracotta);
+  cursor: pointer;
+  margin: 3px 0 0;
+}
+
+.cgu-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+@media (max-width: 640px) {
+  .cgu-gate {
+    padding: 48px 0 72px;
+  }
+
+  .cgu-gate-title {
+    font-size: 34px;
+  }
+}

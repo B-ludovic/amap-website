@@ -1,12 +1,14 @@
 /* Un compte supprimé reste en base jusqu'à sa purge, quatre-vingt-dix jours
    plus tard. Pendant ce temps, la connexion ne doit rien laisser deviner de
-   lui : ni qu'il a existé, ni si le mot de passe essayé était le bon. */
+   lui : ni qu'il a existé, ni si le mot de passe essayé était le bon. Un compte
+   actif apprend s'il a accepté les CGU en vigueur. */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import bcrypt from 'bcryptjs';
 import { appeler } from '../helpers/expressFactice.js';
+import { CGU_VERSION } from '../../src/config/cgu.js';
 
-const { base } = vi.hoisted(() => ({ base: { adherente: null } }));
+const { base } = vi.hoisted(() => ({ base: { adherente: null, cgu: [] } }));
 
 vi.mock('../../src/services/email.service.js', () => ({ default: {} }));
 vi.mock('../../src/services/audit.service.js', () => ({ logAudit: async () => {} }));
@@ -19,6 +21,11 @@ vi.mock('../../src/config/database.js', () => ({
 
         return cible && cible.email === where.email ? { ...cible } : null;
       },
+    },
+    cguAcceptance: {
+      findUnique: async ({ where }) => (base.cgu.includes(where.userId_version.version) && where.userId_version.userId === base.adherente.id
+        ? { id: 'acceptation-0001' }
+        : null),
     },
   },
 }));
@@ -43,6 +50,7 @@ beforeEach(() => {
     deletedAt: null,
     tokenVersion: 1,
   };
+  base.cgu = [];
 });
 
 describe('Un compte supprimé répond comme une adresse inconnue', () => {
@@ -92,5 +100,13 @@ describe('Un compte actif se connecte toujours', () => {
 
     expect(statut).toBe(200);
     expect(corps.data.user.email).toBe('camille@example.org');
+  });
+
+  it('dit si le compte a accepté les CGU en vigueur, pas une version passée', async () => {
+    base.cgu = ['0.9'];
+    expect((await connexion({ email: 'camille@example.org', password: MOT_DE_PASSE })).corps.data.user.cguAccepted).toBe(false);
+
+    base.cgu = ['0.9', CGU_VERSION];
+    expect((await connexion({ email: 'camille@example.org', password: MOT_DE_PASSE })).corps.data.user.cguAccepted).toBe(true);
   });
 });

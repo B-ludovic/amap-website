@@ -47,6 +47,7 @@ model User {
   shiftVolunteers     ShiftVolunteer[]
   newsletters         Newsletter[]
   recipes             Recipe[]
+  cguAcceptances      CguAcceptance[]
 
   /* Ferme d'un compte PRODUCER. Le rôle ouvre l'espace, ce rattachement filtre
      chaque requête : les deux s'écrivent et se retirent dans la même
@@ -65,6 +66,18 @@ model User {
   @@index([resetToken])
   @@index([emailVerifyToken])
   @@index([producerId])
+}
+
+// Preuve d'acceptation des CGU : une ligne par version acceptée.
+model CguAcceptance {
+  id         String   @id @default(uuid())
+  userId     String
+  version    String
+  acceptedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, version])
 }
 
 /* VOLUNTEER n'ouvre aucune porte que MEMBER n'ait déjà : aucun contrôle d'accès
@@ -310,6 +323,9 @@ model Producer {
   farmDetailLabel String?   // « Surface », « Cheptel »…
   farmDetail      String?   // « 4 hectares · 2 serres froides »
   partnerSince    Int?      // année d'entrée dans l'AMAP
+
+  // Rue de la ferme : imprimée sur les contrats annexes, absente de la page publique.
+  address         String?
 
   products    Product[]
   absences    ProducerAbsence[]

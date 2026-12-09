@@ -7,7 +7,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useModal } from '../../../contexts/ModalContext';
 import api from '../../../lib/api';
 import { CONTACT_EMAIL } from '../../../constants/association';
-import { CONTACT_PHRASE, rejectedNote } from '../../../lib/extraContracts';
+import { CONTACT_PHRASE, producerLines, rejectedNote } from '../../../lib/extraContracts';
 import { count, deliveryDay, euroCents, groupByFamily } from '../../../lib/extraContractSeasons';
 import {
   cellKey,
@@ -340,6 +340,13 @@ export default function ContratEpiceriePage() {
                 <h2 className="side-card-title">Récapitulatif</h2>
               </div>
               <div className="side-card-body">
+                <div className="side-block">
+                  <p className="side-block-label">Producteur</p>
+                  <address className="extra-order-producer">
+                    {producerLines(season.producer).map((line) => <span key={line}>{line}</span>)}
+                  </address>
+                </div>
+
                 <div className="side-block">
                   <div className="split-list">
                     {season.dates.map((date) => (

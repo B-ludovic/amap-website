@@ -10,6 +10,7 @@ import {
   ProducerInquirySchema,
   OwnFarmSchema,
 } from '../../src/utils/validation.schemas.js';
+import { CGU_VERSION } from '../../src/config/cgu.js';
 import { saisiesTelephone } from '../fixtures/telephones.js';
 
 describe('normalizePhone', () => {
@@ -40,6 +41,7 @@ describe('Chaque formulaire range le numéro avant la base', () => {
       lastName: 'Renard',
       phone: SAISIE,
       address: '2 place de la Mairie',
+      cguVersion: CGU_VERSION,
     });
     expect(data.phone).toBe(RANGE);
   });

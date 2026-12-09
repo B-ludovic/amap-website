@@ -1,7 +1,7 @@
 /* Les deux réponses de l'équipe à une commande épicerie. Acceptée : le numéro,
-   le total, le règlement sans montant par chèque, le détail par livraison et
-   les précisions de l'adhérent, échappées. Refusée : aucun motif, une invitation
-   à renvoyer. */
+   le producteur et son adresse, le total, le règlement sans montant par chèque,
+   le détail par livraison et les précisions de l'adhérent, échappées. Refusée :
+   aucun motif, une invitation à renvoyer. */
 
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import { viderBoite, viderRegistre, dernierMessage } from '../helpers/boiteDEnvoi.js';
@@ -41,6 +41,20 @@ describe('Commande acceptée', () => {
     expect(html).not.toContain('chèques de');
   });
 
+  it('nomme le producteur, partie au contrat, avec son adresse et son courriel', async () => {
+    await emails.sendExtraContractOrderAccepted(commandeEpicerie);
+    const { html } = dernierMessage();
+
+    expect(html).toContain('<strong>Producteur :</strong><br>Les Champs du Test<br>3 chemin du Test<br>45300 Testville<br>champs@example.invalid</p>');
+  });
+
+  it('n\'écrit pas de ligne vide pour ce que la fiche du producteur ne donne pas', async () => {
+    const producer = { name: 'Les Champs du Test', address: null, postalCode: null, city: 'Testville', email: 'champs@example.invalid' };
+    await emails.sendExtraContractOrderAccepted({ ...commandeEpicerie, season: { ...commandeEpicerie.season, producer } });
+
+    expect(dernierMessage().html).toContain('<strong>Producteur :</strong><br>Les Champs du Test<br>Testville<br>champs@example.invalid</p>');
+  });
+
   it('détaille chaque livraison à sa date de Paris, avec son total', async () => {
     await emails.sendExtraContractOrderAccepted(commandeEpicerie);
     const { html } = dernierMessage();
@@ -58,7 +72,12 @@ describe('Commande acceptée', () => {
     await emails.sendExtraContractOrderAccepted({
       ...commandeEpicerie,
       notes: '<script>alert(1)</script>\nfusilli',
-      season: { ...commandeEpicerie.season, label: 'Épicerie <b>2027</b>', chequePayee: 'Ferme "du" test' },
+      season: {
+        ...commandeEpicerie.season,
+        label: 'Épicerie <b>2027</b>',
+        chequePayee: 'Ferme "du" test',
+        producer: { ...commandeEpicerie.season.producer, name: 'Ferme <i>test</i>' },
+      },
       lines: [{ ...commandeEpicerie.lines[0], label: '<img src=x>' }],
     });
     const { html } = dernierMessage();
@@ -66,6 +85,7 @@ describe('Commande acceptée', () => {
     expect(html).not.toContain('<script>');
     expect(html).not.toContain('<img src=x>');
     expect(html).not.toContain('<b>2027</b>');
+    expect(html).not.toContain('<i>test</i>');
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;<br>fusilli');
     expect(html).toContain('« Ferme &quot;du&quot; test »');
   });
@@ -92,5 +112,6 @@ describe('Commande refusée', () => {
     expect(html).toContain('href="https://auxptitspois.test/compte"');
     expect(html).not.toContain('Note interne');
     expect(html).not.toContain('Ferme du test');
+    expect(html).not.toContain('Les Champs du Test');
   });
 });

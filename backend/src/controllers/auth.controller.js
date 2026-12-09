@@ -11,7 +11,8 @@ import {
   httpStatusCodes,
 } from '../utils/httpErrors.js';
 import { normalizeFirstName, normalizeLastName, normalizeEmail } from '../utils/normalize.js';
-import { PasswordSchema, RegisterSchema } from '../utils/validation.schemas.js';
+import { CguAcceptanceSchema, PasswordSchema, RegisterSchema } from '../utils/validation.schemas.js';
+import { CGU_VERSION } from '../config/cgu.js';
 import { logAudit } from '../services/audit.service.js';
 import { confirmPassword } from '../services/reauth.service.js';
 import { announceWithdrawal, releaseUpcomingShifts } from '../services/shiftRelease.service.js';
@@ -133,6 +134,11 @@ const warnIfCrossSite = (req) => {
     }
 };
 
+const cguAcceptees = async (userId) => Boolean(await prisma.cguAcceptance.findUnique({
+    where: { userId_version: { userId, version: CGU_VERSION } },
+    select: { id: true },
+}));
+
 // Inscription d'un nouvel utilisateur
 const register = asyncHandler(async (req, res) => {
     const { password } = req.body;
@@ -140,7 +146,7 @@ const register = asyncHandler(async (req, res) => {
     const registerCheck = RegisterSchema.safeParse(req.body);
     if (!registerCheck.success) throw new HttpBadRequestError(registerCheck.error.issues[0].message);
 
-    const { email, firstName, lastName, phone } = registerCheck.data;
+    const { email, firstName, lastName, phone, cguVersion } = registerCheck.data;
 
     const pwdCheck = PasswordSchema.safeParse(password);
     if (!pwdCheck.success) throw new HttpBadRequestError(pwdCheck.error.issues[0].message);
@@ -179,6 +185,7 @@ const register = asyncHandler(async (req, res) => {
             emailVerified: false,
             emailVerifyToken: emailVerifyTokenHash,
             emailVerifyTokenExpiry,
+            cguAcceptances: { create: { version: cguVersion } },
         }
     });
 
@@ -239,6 +246,7 @@ const login = asyncHandler(async (req, res) => {
                 lastName: user.lastName,
                 role: user.role,
                 emailVerified: user.emailVerified,
+                cguAccepted: await cguAcceptees(user.id),
             },
         }
     });
@@ -271,9 +279,24 @@ const getMe = asyncHandler(async (req, res) => {
     res.json({
         success: true,
         data: {
-            user,
+            user: { ...user, cguAccepted: await cguAcceptees(user.id) },
         }
     });
+});
+
+// Un compte créé avant la case d'acceptation accepte les CGU à sa connexion suivante.
+const acceptCgu = asyncHandler(async (req, res) => {
+    const parsed = CguAcceptanceSchema.safeParse(req.body ?? {});
+    if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
+
+    // La première acceptation garde sa date.
+    await prisma.cguAcceptance.upsert({
+        where: { userId_version: { userId: req.user.id, version: CGU_VERSION } },
+        create: { userId: req.user.id, version: CGU_VERSION },
+        update: {},
+    });
+
+    res.json({ success: true, data: { cguAccepted: true } });
 });
 
 // Confirmer l'email de l'utilisateur
@@ -486,6 +509,10 @@ const exportMe = asyncHandler(async (req, res) => {
                la même copie. */
             newsletterOptIn: true,
             newsletterOptOutAt: true,
+            cguAcceptances: {
+                select: { version: true, acceptedAt: true },
+                orderBy: { acceptedAt: 'asc' },
+            },
             createdAt: true,
             subscriptionRequests: {
                 select: {
@@ -738,6 +765,7 @@ export {
     login,
     logout,
     getMe,
+    acceptCgu,
     exportMe,
     deleteMe,
     confirmEmail,

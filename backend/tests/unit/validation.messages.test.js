@@ -8,10 +8,12 @@ import { appeler, reponseFactice } from '../helpers/expressFactice.js';
 import { HttpBadRequestError } from '../../src/utils/httpErrors.js';
 import {
   RegisterSchema,
+  CguAcceptanceSchema,
   ProducerSchema,
   UpdateProducerSchema,
   SubscriptionRequestSchema,
 } from '../../src/utils/validation.schemas.js';
+import { CGU_VERSION } from '../../src/config/cgu.js';
 
 vi.mock('../../src/config/database.js', () => ({
   prisma: {
@@ -45,6 +47,7 @@ const inscription = {
   firstName: 'Awa',
   lastName: 'Diallo',
   phone: '06 12 34 56 78',
+  cguVersion: CGU_VERSION,
 };
 
 const contrat = {
@@ -108,14 +111,15 @@ describe('Les champs facultatifs du producteur', () => {
     ['postalCode', '7500', 'Code postal : 5 chiffres'],
     ['farmDetailLabel', 'x'.repeat(41), 'Libellé : 40 caractères maximum'],
     ['farmDetail', 'x'.repeat(201), 'Détail : 200 caractères maximum'],
+    ['address', 'x'.repeat(201), 'Adresse : 200 caractères maximum'],
   ])('%s trop long ou mal formé garde son message', (champ, valeur, attendu) => {
     expect(premierMessage(UpdateProducerSchema, { [champ]: valeur })).toBe(attendu);
   });
 
   it('gardent la chaîne vide, qui efface le champ en base', () => {
-    const { data } = UpdateProducerSchema.safeParse({ city: '', postalCode: '', farmDetailLabel: '', farmDetail: '' });
+    const { data } = UpdateProducerSchema.safeParse({ city: '', postalCode: '', farmDetailLabel: '', farmDetail: '', address: '' });
 
-    expect(data).toEqual({ city: '', postalCode: '', farmDetailLabel: '', farmDetail: '' });
+    expect(data).toEqual({ city: '', postalCode: '', farmDetailLabel: '', farmDetail: '', address: '' });
   });
 
   it('ramènent un nombre laissé vide à undefined, pas à 0', () => {
@@ -132,6 +136,24 @@ describe('Les champs facultatifs du producteur', () => {
     const { data } = UpdateProducerSchema.safeParse({ distanceKm: '12', partnerSince: '2019', postalCode: '77120' });
 
     expect(data).toEqual({ distanceKm: 12, partnerSince: 2019, postalCode: '77120' });
+  });
+});
+
+describe('Acceptation des CGU', () => {
+  it('l\'inscription exige la version en vigueur, et le dit selon le cas', () => {
+    const { cguVersion: _cguVersion, ...sansCgu } = inscription;
+
+    expect(premierMessage(RegisterSchema, sansCgu)).toBe('Acceptez les conditions générales d\'utilisation pour créer votre compte.');
+    expect(premierMessage(RegisterSchema, { ...inscription, cguVersion: '0.9' }))
+      .toBe('Les conditions générales ont changé : rechargez la page pour lire la version en vigueur.');
+    expect(RegisterSchema.safeParse(inscription).data.cguVersion).toBe(CGU_VERSION);
+  });
+
+  it('l\'acceptation d\'un compte existant exige la même version', () => {
+    expect(premierMessage(CguAcceptanceSchema, {})).toBe('Acceptez les conditions générales d\'utilisation pour continuer.');
+    expect(premierMessage(CguAcceptanceSchema, { version: '0.9' }))
+      .toBe('Les conditions générales ont changé : rechargez la page pour lire la version en vigueur.');
+    expect(CguAcceptanceSchema.safeParse({ version: CGU_VERSION }).success).toBe(true);
   });
 });
 

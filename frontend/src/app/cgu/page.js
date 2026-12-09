@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { CGU_EFFECTIVE_DATE, CGU_VERSION } from '../../constants/cgu';
 import '../../styles/public/legal.css';
 import '../../styles/public/cgu.css';
 
@@ -37,7 +38,7 @@ export default function CguPage() {
         <div className="eyebrow">Informations légales</div>
         <h1 className="legal-title">Conditions générales d&apos;utilisation</h1>
         <p className="legal-date">
-          Version 1.0 · Dernière mise à jour : 15 août 2026
+          Version {CGU_VERSION} · Dernière mise à jour : 15 août 2026
         </p>
       </section>
 
@@ -412,11 +413,11 @@ export default function CguPage() {
             <dl className="split-list cgu-version">
               <div className="split-row">
                 <dt className="split-label">Version en vigueur</dt>
-                <dd className="split-value">1.0</dd>
+                <dd className="split-value">{CGU_VERSION}</dd>
               </div>
               <div className="split-row">
                 <dt className="split-label">Entrée en vigueur</dt>
-                <dd className="split-value">15 août 2026</dd>
+                <dd className="split-value">{CGU_EFFECTIVE_DATE}</dd>
               </div>
             </dl>
           </section>

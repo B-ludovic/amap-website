@@ -1,0 +1,95 @@
+/* La rue d'une ferme, de la fenêtre admin à la base : saisie, effacée par un
+   champ vide, jamais servie par l'API publique des producteurs. */
+
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import jwt from 'jsonwebtoken';
+import { prisma } from '../../src/config/database.js';
+
+vi.mock('../../src/services/email.service.js', () => ({ default: {} }));
+
+const { errorHandler } = await import('../../src/middlewares/error.middleware.js');
+const adminRoutes = (await import('../../src/routes/admin.routes.js')).default;
+const producersRoutes = (await import('../../src/routes/producers.routes.js')).default;
+
+const MARQUE = `producteur-adresse-${randomUUID()}`;
+
+let serveur;
+let base;
+let admin;
+
+async function appel(methode, chemin, body) {
+  const res = await fetch(`${base}${chemin}`, {
+    method: methode,
+    headers: { 'content-type': 'application/json', cookie: admin.cookie },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { statut: res.status, corps: await res.json() };
+}
+
+const fiche = {
+  name: 'Ferme de la rue',
+  description: 'Farines et lentilles',
+  email: `${MARQUE}@example.invalid`,
+  city: 'Testville',
+  postalCode: '45300',
+  address: '  3 chemin du Test  ',
+};
+
+beforeAll(async () => {
+  const app = express();
+  app.use(express.json());
+  app.use(cookieParser());
+  app.use('/api/admin', adminRoutes);
+  app.use('/api/producers', producersRoutes);
+  app.use(errorHandler);
+  serveur = await new Promise((resolve) => {
+    const srv = app.listen(0, '127.0.0.1', () => resolve(srv));
+  });
+  base = `http://127.0.0.1:${serveur.address().port}/api`;
+
+  const user = await prisma.user.create({
+    data: {
+      email: `${MARQUE}-admin@example.invalid`,
+      password: 'inutilise',
+      firstName: 'Adresse',
+      lastName: 'Admin',
+      phone: '06 00 00 00 00',
+      role: 'ADMIN',
+      emailVerified: true,
+    },
+  });
+  admin = { ...user, cookie: `authToken=${jwt.sign({ id: user.id, tokenVersion: user.tokenVersion }, process.env.JWT_SECRET)}` };
+});
+
+afterAll(async () => {
+  if (serveur) await new Promise((resolve) => serveur.close(resolve));
+  await prisma.producer.deleteMany({ where: { email: fiche.email } });
+  if (admin) {
+    await prisma.auditLog.deleteMany({ where: { adminId: admin.id } });
+    await prisma.user.delete({ where: { id: admin.id } });
+  }
+  await prisma.$disconnect();
+});
+
+describe('Rue de la ferme', () => {
+  it('s\'enregistre à la création, s\'efface d\'un champ vide et reste hors de l\'API publique', async () => {
+    const creation = await appel('POST', '/admin/producers', fiche);
+    expect(creation.statut).toBe(201);
+    const { id } = creation.corps.data.producer;
+    expect((await prisma.producer.findUnique({ where: { id } })).address).toBe('3 chemin du Test');
+
+    const fichePublique = (await fetch(`${base}/producers/${id}`).then((res) => res.json())).data.producer;
+    const liste = (await fetch(`${base}/producers`).then((res) => res.json())).data.producers;
+    const dansLaListe = liste.find((producer) => producer.id === id);
+    for (const publique of [fichePublique, dansLaListe]) {
+      expect(publique).toMatchObject({ city: 'Testville' });
+      expect(publique).not.toHaveProperty('address');
+    }
+
+    expect((await appel('PUT', `/admin/producers/${id}`, { ...fiche, address: '' })).statut).toBe(200);
+    expect((await prisma.producer.findUnique({ where: { id } })).address).toBeNull();
+  });
+});

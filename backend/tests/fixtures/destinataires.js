@@ -106,7 +106,13 @@ export const commandeEpicerie = {
   notes: 'Pâtes : fusilli\net coquillettes',
   totalCents: 1800,
   user: adherente,
-  season: { id: 'saison-de-test-0001', kind: 'GROCERY', label: 'Épicerie 2027', chequePayee: 'Ferme du test' },
+  season: {
+    id: 'saison-de-test-0001',
+    kind: 'GROCERY',
+    label: 'Épicerie 2027',
+    chequePayee: 'Ferme du test',
+    producer: { name: 'Les Champs du Test', address: '3 chemin du Test', postalCode: '45300', city: 'Testville', email: 'champs@example.invalid' },
+  },
   lines: [
     { productId: 'p1', dateId: 'd1', quantity: 2, unitPriceCents: 450, date: new Date('2027-06-01T22:00:00.000Z'), family: 'Confitures', label: 'Confiture de test' },
     { productId: 'p2', dateId: 'd2', quantity: 1, unitPriceCents: 900, date: new Date('2027-08-31T22:00:00.000Z'), family: null, label: 'Miel de test' },
