@@ -149,7 +149,7 @@ const register = asyncHandler(async (req, res) => {
     const registerCheck = RegisterSchema.safeParse(req.body);
     if (!registerCheck.success) throw new HttpBadRequestError(registerCheck.error.issues[0].message);
 
-    const { email, firstName, lastName, phone, cguVersion } = registerCheck.data;
+    const { email, firstName, lastName, phone, cguVersion, newsletterOptIn } = registerCheck.data;
 
     const pwdCheck = PasswordSchema.safeParse(password);
     if (!pwdCheck.success) throw new HttpBadRequestError(pwdCheck.error.issues[0].message);
@@ -185,6 +185,7 @@ const register = asyncHandler(async (req, res) => {
             firstName: normalizeFirstName(firstName),
             lastName: normalizeLastName(lastName),
             phone,
+            newsletterOptIn,
             emailVerified: false,
             emailVerifyToken: emailVerifyTokenHash,
             emailVerifyTokenExpiry,

@@ -743,7 +743,7 @@ export default function ComptePage() {
               <p className="account-data-text">
                 {user.newsletterOptIn
                   ? 'Vous recevez la lettre d’information de l’AMAP : le panier de la semaine, les recettes, les nouvelles des producteurs.'
-                  : 'Vous ne recevez plus la lettre d’information de l’AMAP.'}
+                  : 'Vous ne recevez pas la lettre d’information de l’AMAP.'}
               </p>
               <p className="account-mail-note">
                 Les annonces qui touchent à votre contrat — fermeture de l&apos;AMAP, distribution
@@ -759,7 +759,7 @@ export default function ComptePage() {
                   {newsletterStatus === 'working' && 'Enregistrement…'}
                   {newsletterStatus === 'idle' && (user.newsletterOptIn
                     ? 'Ne plus recevoir la lettre d’information'
-                    : 'Recevoir de nouveau la lettre d’information')}
+                    : 'Recevoir la lettre d’information')}
                 </button>
               </div>
             </div>
