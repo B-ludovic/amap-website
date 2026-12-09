@@ -14,7 +14,7 @@ import {
 import '../../styles/public/cookies.css';
 
 const MESSAGES = {
-  on: 'Préférences enregistrées — la mesure anonymisée est active. Merci, ça nous aide à écrire les bonnes pages.',
+  on: 'Préférences enregistrées — la mesure d\'audience est active. Merci, ça nous aide à écrire les bonnes pages.',
   off: 'Préférences enregistrées — aucune mesure d\'audience ne sera déposée sur cet appareil.',
   all: 'Tout accepté — nécessaires et analytiques. Merci.',
   none: 'Optionnel refusé — seuls les cookies nécessaires au fonctionnement du site restent actifs.',
@@ -167,7 +167,8 @@ export default function CookiesPage() {
                 <div>
                   <h2 className="cookie-card-title">Cookies analytiques</h2>
                   <p className="cookie-card-sub">
-                    Google Analytics, en mesure anonymisée. Optionnels.
+                    Google Analytics, mesure d&apos;audience par Google LLC, qui peut traiter les données aux
+                    États-Unis. Optionnels.
                   </p>
                 </div>
                 <div className="cookie-card-state">
@@ -196,7 +197,9 @@ export default function CookiesPage() {
                 <dl className="def-list def-list-flush cookie-rows">
                   <div className="def-row">
                     <dt className="cookie-name">_ga</dt>
-                    <dd className="def-value">Distingue les visiteurs de façon anonyme</dd>
+                    <dd className="def-value">
+                      Identifiant aléatoire qui distingue les visiteurs, sans lien avec votre compte
+                    </dd>
                     <dd className="cookie-span">13 mois</dd>
                   </div>
                   <div className="def-row">
