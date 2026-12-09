@@ -64,3 +64,20 @@ export function orderPageState({ season, contract, orders, emailVerified }) {
   if (!season.dates.length) return { state: 'NO_DATES' };
   return { state: 'FORM' };
 }
+
+/* Lignes d'une commande regroupées par livraison, dans l'ordre reçu (le serveur
+   les range par date), avec le total de chaque livraison. */
+export function linesByDate(lines) {
+  const deliveries = [];
+  for (const line of lines) {
+    const time = toDate(line.date).getTime();
+    let delivery = deliveries.find((item) => item.time === time);
+    if (!delivery) {
+      delivery = { time, date: line.date, lines: [], totalCents: 0 };
+      deliveries.push(delivery);
+    }
+    delivery.lines.push(line);
+    delivery.totalCents += line.quantity * line.unitPriceCents;
+  }
+  return deliveries.map(({ date, lines: dateLines, totalCents }) => ({ date, lines: dateLines, totalCents }));
+}

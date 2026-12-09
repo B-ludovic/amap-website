@@ -1033,6 +1033,20 @@ const api = {
 
   // Saisons des contrats œufs et épicerie : dates, produits et prix, saisis par l'équipe.
   extraContractSeasons: {
+    getOrders: async (id) => fetchAPI(`/extra-contract-seasons/${id}/orders`, { requiresAuth: true }),
+
+    acceptOrder: async (id, orderId, adminNotes) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/accept`, {
+      method: 'POST',
+      body: { adminNotes },
+      requiresAuth: true,
+    }),
+
+    rejectOrder: async (id, orderId, adminNotes) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/reject`, {
+      method: 'POST',
+      body: { adminNotes },
+      requiresAuth: true,
+    }),
+
     getAll: async () => fetchAPI('/extra-contract-seasons', { requiresAuth: true }),
 
     getOne: async (id) => fetchAPI(`/extra-contract-seasons/${id}`, { requiresAuth: true }),

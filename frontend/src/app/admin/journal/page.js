@@ -60,6 +60,8 @@ const ACTION_LABELS = {
   CREATE_EXTRA_CONTRACT_PRODUCT:     'Produit de saison ajouté',
   UPDATE_EXTRA_CONTRACT_PRODUCT:     'Produit de saison modifié',
   DELETE_EXTRA_CONTRACT_PRODUCT:     'Produit de saison retiré',
+  ACCEPT_EXTRA_CONTRACT_ORDER:       'Commande acceptée (œufs, épicerie)',
+  REJECT_EXTRA_CONTRACT_ORDER:       'Commande refusée (œufs, épicerie)',
 };
 
 export default function AdminJournalPage() {

@@ -1,0 +1,190 @@
+import { prisma } from '../config/database.js';
+import { asyncHandler } from '../middlewares/error.middleware.js';
+import { HttpBadRequestError, HttpConflictError, HttpNotFoundError } from '../utils/httpErrors.js';
+import { logAudit } from '../services/audit.service.js';
+import emailService from '../services/email.service.js';
+import { usersNeedingContact } from '../services/extraContract.service.js';
+import { acceptWithNumber, orderNumberPrefix } from '../services/extraContractNumber.service.js';
+import { parisLongDate } from '../utils/parisDate.js';
+import { ExtraContractOrderDecisionSchema } from '../utils/validation.schemas.js';
+
+// Les commandes d'un compte supprimé attendent la purge : l'équipe ne les voit plus.
+const COMPTE_VIVANT = { user: { deletedAt: null } };
+
+const COMMANDE = {
+  id: true,
+  number: true,
+  status: true,
+  chequeCount: true,
+  notes: true,
+  adminNotes: true,
+  totalCents: true,
+  createdAt: true,
+  processedAt: true,
+  userId: true,
+  user: { select: { firstName: true, lastName: true, email: true, phone: true } },
+  season: { select: { id: true, kind: true, label: true, chequePayee: true } },
+  lines: {
+    select: {
+      productId: true,
+      dateId: true,
+      quantity: true,
+      unitPriceCents: true,
+      product: { select: { family: true, label: true } },
+      date: { select: { date: true } },
+    },
+    orderBy: [{ date: { date: 'asc' } }, { product: { position: 'asc' } }],
+  },
+};
+
+const aplatir = ({ lines, userId: _userId, ...commande }) => ({
+  ...commande,
+  lines: lines.map(({ product, date, ...ligne }) => ({ ...ligne, date: date.date, family: product.family, label: product.label })),
+});
+
+const PAS_EN_ATTENTE = {
+  ACCEPTED: 'Cette commande est déjà acceptée',
+  REJECTED: 'Cette commande a été refusée',
+  WITHDRAWN: 'L\'adhérent a retiré cette commande',
+};
+
+const pasEnAttente = (status) => new HttpConflictError(PAS_EN_ATTENTE[status] ?? 'Cette commande n\'attend plus de décision');
+
+const valider = (body) => {
+  const parsed = ExtraContractOrderDecisionSchema.safeParse(body ?? {});
+  if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
+  return parsed.data;
+};
+
+const livraisonsPassees = (dates, now) => dates.filter((date) => date <= now);
+
+function refusLivraisonPassee(dates) {
+  const jours = dates.map(parisLongDate).join(', du ');
+  const phrase = dates.length > 1 ? `Les livraisons du ${jours} sont passées` : `La livraison du ${jours} est passée`;
+  return new HttpConflictError(`${phrase} : cette commande ne peut plus être acceptée. Refusez-la, l'adhérent pourra en renvoyer une.`);
+}
+
+const decision = (req, status, adminNotes) => ({
+  status,
+  ...(adminNotes !== undefined && { adminNotes }),
+  processedAt: new Date(),
+  processedBy: req.user.id,
+});
+
+const cible = (commande) => ({ type: 'EXTRA_CONTRACT_ORDER', id: commande.id, label: commande.user.email });
+
+async function commandeDeLaSaison(req) {
+  const commande = await prisma.extraContractOrder.findFirst({
+    where: { id: req.params.orderId, seasonId: req.params.id, ...COMPTE_VIVANT },
+    select: { id: true, userId: true },
+  });
+  if (!commande) throw new HttpNotFoundError('Commande introuvable');
+  return commande;
+}
+
+// LISTE (ADMIN) : toutes les commandes de la saison, la plus ancienne d'abord.
+export const listSeasonOrders = asyncHandler(async (req, res) => {
+  const saison = await prisma.extraContractSeason.findUnique({
+    where: { id: req.params.id },
+    select: { id: true, kind: true, label: true, status: true, chequePayee: true },
+  });
+  if (!saison) throw new HttpNotFoundError('Saison introuvable');
+
+  const commandes = await prisma.extraContractOrder.findMany({
+    where: { seasonId: saison.id, ...COMPTE_VIVANT },
+    orderBy: { createdAt: 'asc' },
+    select: COMMANDE,
+  });
+
+  const now = new Date();
+  const solidaires = await usersNeedingContact([...new Set(commandes.map((commande) => commande.userId))], now);
+
+  const orders = commandes.map(({ season: _season, ...commande }) => ({
+    ...aplatir(commande),
+    solidarity: solidaires.has(commande.userId),
+    pastDelivery: commande.status === 'PENDING' && commande.lines.some((ligne) => ligne.date.date <= now),
+  }));
+
+  res.json({ success: true, data: { season: saison, orders } });
+});
+
+export const acceptSeasonOrder = asyncHandler(async (req, res) => {
+  const { adminNotes } = valider(req.body);
+  const { id, userId } = await commandeDeLaSaison(req);
+
+  // Une requête à la fois dans la transaction : l'adapter pg n'en accepte pas deux en parallèle.
+  await acceptWithNumber(async (tx, numberFor) => {
+    // Même verrou que l'envoi d'une commande par l'adhérent.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`extra-contract-order-${userId}`}))`;
+
+    const actuelle = await tx.extraContractOrder.findUnique({ where: { id }, select: { status: true, seasonId: true } });
+    if (!actuelle) throw new HttpNotFoundError('Commande introuvable');
+    if (actuelle.status !== 'PENDING') throw pasEnAttente(actuelle.status);
+
+    const livraisons = await tx.extraContractDate.findMany({
+      where: { lines: { some: { orderId: id } } },
+      orderBy: { date: 'asc' },
+      select: { date: true },
+    });
+    const passees = livraisonsPassees(livraisons.map((livraison) => livraison.date), new Date());
+    if (passees.length) throw refusLivraisonPassee(passees);
+
+    const { kind } = await tx.extraContractSeason.findUnique({ where: { id: actuelle.seasonId }, select: { kind: true } });
+    const premiere = await tx.extraContractDate.findFirst({
+      where: { seasonId: actuelle.seasonId },
+      orderBy: { date: 'asc' },
+      select: { date: true },
+    });
+    const number = await numberFor(orderNumberPrefix(kind, premiere.date));
+
+    // Conditionnelle : le retrait par l'adhérent ne prend pas le verrou.
+    const { count } = await tx.extraContractOrder.updateMany({
+      where: { id, status: 'PENDING' },
+      data: { ...decision(req, 'ACCEPTED', adminNotes), number },
+    });
+    if (!count) {
+      const { status } = await tx.extraContractOrder.findUnique({ where: { id }, select: { status: true } });
+      throw pasEnAttente(status);
+    }
+  });
+
+  const commande = await prisma.extraContractOrder.findUnique({ where: { id }, select: COMMANDE });
+
+  await logAudit(req, 'ACCEPT_EXTRA_CONTRACT_ORDER', 'IMPORTANT', cible(commande), {
+    number: commande.number,
+    seasonId: commande.season.id,
+    totalCents: commande.totalCents,
+  });
+  await emailService.sendExtraContractOrderAccepted(aplatir(commande));
+
+  res.json({
+    success: true,
+    message: `Commande acceptée : n° ${commande.number}.`,
+    data: { id: commande.id, status: commande.status, number: commande.number },
+  });
+});
+
+export const rejectSeasonOrder = asyncHandler(async (req, res) => {
+  const { adminNotes } = valider(req.body);
+  const { id } = await commandeDeLaSaison(req);
+
+  const { count } = await prisma.extraContractOrder.updateMany({
+    where: { id, status: 'PENDING' },
+    data: decision(req, 'REJECTED', adminNotes),
+  });
+
+  const commande = await prisma.extraContractOrder.findUnique({ where: { id }, select: COMMANDE });
+  if (!count) throw pasEnAttente(commande.status);
+
+  await logAudit(req, 'REJECT_EXTRA_CONTRACT_ORDER', 'IMPORTANT', cible(commande), {
+    seasonId: commande.season.id,
+    totalCents: commande.totalCents,
+  });
+  await emailService.sendExtraContractOrderRejected(aplatir(commande));
+
+  res.json({
+    success: true,
+    message: 'Commande refusée.',
+    data: { id: commande.id, status: commande.status, number: commande.number },
+  });
+});

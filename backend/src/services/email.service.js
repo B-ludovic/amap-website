@@ -9,6 +9,7 @@ import { estSupprimee } from './emailSuppression.service.js';
 import { renderEmail, emailButton, emailToText } from './emailTheme.js';
 import { safeMessage } from '../utils/safeMessage.js';
 import { parisLongDate, parisYear } from '../utils/parisDate.js';
+import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 
 /* Pool : sans lui chaque message rouvrait une connexion TCP + TLS + auth.
    Délais de garde : le défaut de nodemailer est de dix minutes sur un socket
@@ -1206,6 +1207,92 @@ class EmailService {
         footerNote: rgpdNote(user.email, 'suite à votre désinscription d\'une permanence'),
       }),
     }, { kind: 'SHIFT_WITHDRAWAL', ref: shift.id });
+  }
+
+  /* Commande acceptée : c'est le contrat. Les lignes viennent par date de
+     livraison ; le partage entre plusieurs chèques n'est pas écrit, le contrat
+     de la cliente ne le fixe pas. */
+  async sendExtraContractOrderAccepted(order) {
+    const contrat = EXTRA_CONTRACTS[order.season.kind].label;
+    const euros = (cents) => euroAmount(cents / 100);
+
+    const livraisons = [];
+    for (const ligne of order.lines) {
+      const jour = parisLongDate(ligne.date);
+      const livraison = livraisons.at(-1)?.jour === jour ? livraisons.at(-1) : null;
+      if (livraison) livraison.lignes.push(ligne);
+      else livraisons.push({ jour, lignes: [ligne] });
+    }
+
+    const tableaux = livraisons.map(({ jour, lignes }) => {
+      const rangs = lignes.map((ligne) => `
+          <tr>
+            <td>${ligne.family ? `<span class="cell-muted">${escapeHtml(ligne.family)} · </span>` : ''}${escapeHtml(ligne.label)}</td>
+            <td style="text-align:right; white-space:nowrap;">${ligne.quantity} × ${euros(ligne.unitPriceCents)}</td>
+            <td style="text-align:right; white-space:nowrap;"><strong>${euros(ligne.quantity * ligne.unitPriceCents)}</strong></td>
+          </tr>`).join('');
+      const total = lignes.reduce((somme, ligne) => somme + ligne.quantity * ligne.unitPriceCents, 0);
+
+      return `
+            <h3>Livraison du ${jour}</h3>
+            <table class="listing">
+              <thead>
+                <tr><th>Produit</th><th style="text-align:right;">Quantité</th><th style="text-align:right;">Montant</th></tr>
+              </thead>
+              <tbody>${rangs}</tbody>
+              <tfoot>
+                <tr><td colspan="2"><strong>Total de la livraison</strong></td><td style="text-align:right;"><strong>${euros(total)}</strong></td></tr>
+              </tfoot>
+            </table>`;
+    }).join('');
+
+    const cheques = `${order.chequeCount} chèque${order.chequeCount > 1 ? 's' : ''}`;
+    const precisions = order.notes
+      ? `<p><strong>Vos précisions :</strong><br>${escapeHtml(order.notes).replace(/\r?\n/g, '<br>')}</p>`
+      : '';
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: order.user.email,
+      subject: `${contrat} : votre commande est acceptée`,
+      html: renderEmail({
+        title: 'Votre commande est acceptée',
+        content: `
+            <p>Bonjour ${escapeHtml(order.user.firstName)},</p>
+            <p>Votre commande pour <strong>${escapeHtml(order.season.label)}</strong> est acceptée : c'est votre contrat.</p>
+            <div class="info-box">
+              <h3>Votre contrat</h3>
+              <p><strong>N° :</strong> ${escapeHtml(order.number)}</p>
+              <p><strong>Total :</strong> ${euros(order.totalCents)}</p>
+              <p><strong>Règlement :</strong> ${cheques} à l'ordre de « ${escapeHtml(order.season.chequePayee)} »</p>
+            </div>
+            ${tableaux}
+            ${precisions}
+            <p>Pour modifier votre contrat, écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
+            <p>À très bientôt,<br>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(order.user.email, 'suite à l\'acceptation de votre commande'),
+      }),
+    }, { kind: 'EXTRA_CONTRACT_ORDER_ACCEPTED', ref: order.id });
+  }
+
+  // Sans motif : les notes de l'équipe restent internes.
+  async sendExtraContractOrderRejected(order) {
+    const contrat = EXTRA_CONTRACTS[order.season.kind].label;
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: order.user.email,
+      subject: `${contrat} : votre commande n'a pas été retenue`,
+      html: renderEmail({
+        title: 'Votre commande n\'a pas été retenue',
+        content: `
+            <p>Bonjour ${escapeHtml(order.user.firstName)},</p>
+            <p>Votre commande pour <strong>${escapeHtml(order.season.label)}</strong> n'a pas été retenue.</p>
+            <p>Tant que la saison est ouverte aux commandes, vous pouvez en envoyer une nouvelle depuis <a href="${escapeHtml(`${process.env.FRONTEND_URL}/compte`)}">votre espace adhérent</a>. Une question ? Écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
+            <p>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(order.user.email, 'suite à votre commande'),
+      }),
+    }, { kind: 'EXTRA_CONTRACT_ORDER_REJECTED', ref: order.id });
   }
 }
 

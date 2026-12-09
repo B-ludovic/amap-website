@@ -58,3 +58,32 @@ export function moveWithinFamily(products, productId, direction) {
 
   return groups.flatMap((item) => (item === group ? moved : item.products)).map((product) => product.id);
 }
+
+// COMMANDES D'UNE SAISON (équipe)
+
+export const ORDER_STATUS = {
+  PENDING: { label: 'En attente', tone: 'admin-badge-amber' },
+  ACCEPTED: { label: 'Acceptée', tone: 'admin-badge-green' },
+  REJECTED: { label: 'Refusée', tone: 'admin-badge-red' },
+  WITHDRAWN: { label: 'Retirée', tone: '' },
+};
+
+// En attente d'abord : c'est le travail à faire.
+export const ORDER_FILTERS = [
+  { key: 'PENDING', label: 'En attente' },
+  { key: 'ACCEPTED', label: 'Acceptées' },
+  { key: 'REJECTED', label: 'Refusées' },
+  { key: 'WITHDRAWN', label: 'Retirées' },
+  { key: 'ALL', label: 'Toutes' },
+];
+
+export const filterOrders = (orders, key) => (key === 'ALL' ? orders : orders.filter((order) => order.status === key));
+
+export function orderCounts(orders) {
+  const counts = Object.fromEntries(ORDER_FILTERS.map(({ key }) => [key, 0]));
+  for (const order of orders) {
+    counts.ALL += 1;
+    if (order.status in counts) counts[order.status] += 1;
+  }
+  return counts;
+}
