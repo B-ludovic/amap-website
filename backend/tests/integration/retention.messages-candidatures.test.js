@@ -1,6 +1,6 @@
-/* Le job de rétention tient les durées des mentions légales : un message de
-   contact est effacé un an après sa réception, lu ou non ; une candidature
-   producteur traitée, acceptée comprise, deux ans après la réponse. */
+/* Le job de rétention : un message de contact ouvert est effacé un an après sa
+   réception, un message jamais ouvert est gardé ; une candidature producteur
+   traitée, acceptée comprise, est effacée deux ans après la réponse. */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -50,7 +50,7 @@ beforeAll(async () => {
 
   messages.nonLuAncien = await message('non-lu-ancien', 'UNREAD', ilYA(366));
   messages.luAncien = await message('lu-ancien', 'READ', ilYA(366));
-  messages.nonLuRecent = await message('non-lu-recent', 'UNREAD', ilYA(300));
+  messages.luRecent = await message('lu-recent', 'READ', ilYA(300));
 
   candidatures.accepteeAncienne = await candidature('acceptee-ancienne', 'ACCEPTED', ilYA(731));
   candidatures.accepteeRecente = await candidature('acceptee-recente', 'ACCEPTED', ilYA(700));
@@ -72,17 +72,17 @@ afterAll(async () => {
 
 const existe = (table, ligne) => prisma[table].findUnique({ where: { id: ligne.id } }).then(Boolean);
 
-describe('Messages de contact : un an après la réception', () => {
-  it('efface un message jamais lu de plus d\'un an', async () => {
-    expect(await existe('contactMessage', messages.nonLuAncien)).toBe(false);
+describe('Messages de contact : un an après la réception, sauf s\'ils n\'ont jamais été ouverts', () => {
+  it('garde un message jamais lu, même de plus d\'un an', async () => {
+    expect(await existe('contactMessage', messages.nonLuAncien)).toBe(true);
   });
 
   it('efface un message lu de plus d\'un an', async () => {
     expect(await existe('contactMessage', messages.luAncien)).toBe(false);
   });
 
-  it('garde un message non lu de moins d\'un an', async () => {
-    expect(await existe('contactMessage', messages.nonLuRecent)).toBe(true);
+  it('garde un message lu de moins d\'un an', async () => {
+    expect(await existe('contactMessage', messages.luRecent)).toBe(true);
   });
 });
 

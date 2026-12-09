@@ -131,9 +131,11 @@ async function purgeUnverifiedAccounts() {
   return count;
 }
 
-/* Une candidature laissée en attente est un oubli de l'association, pas une
-   donnée arrivée au bout de sa vie : elle est comptée et signalée dans les logs,
-   pour qu'un humain tranche. */
+/* On ne purge que ce qui a été traité. Un message jamais ouvert ou une
+   candidature laissée en attente depuis des années sont des oublis de
+   l'association, pas des données arrivées au bout de leur vie : les effacer en
+   silence ferait disparaître la preuve de l'oubli en même temps que l'oubli.
+   Ils sont donc comptés et signalés dans les logs, pour qu'un humain tranche. */
 async function warnAboutUntreated(label, count, days) {
   if (count > 0) {
     console.warn(
@@ -146,15 +148,19 @@ async function warnAboutUntreated(label, count, days) {
 async function purgeContactMessages() {
   const cutoff = daysAgo(CONTACT_MESSAGE_RETENTION_DAYS);
 
-  // Lu ou non : les mentions légales annoncent un an sans condition.
   const { count } = await prisma.contactMessage.deleteMany({
-    where: { createdAt: { lte: cutoff } },
+    where: { status: { in: ['READ', 'ARCHIVED'] }, createdAt: { lte: cutoff } },
   });
 
   if (count > 0) {
-    await logAudit(null, 'PURGE_USER_DATA', 'IMPORTANT', { type: 'CONTACT_MESSAGE', label: 'Messages de contact' }, { count, retentionDays: CONTACT_MESSAGE_RETENTION_DAYS });
+    await logAudit(null, 'PURGE_USER_DATA', 'IMPORTANT', { type: 'CONTACT_MESSAGE', label: 'Messages de contact traités' }, { count, retentionDays: CONTACT_MESSAGE_RETENTION_DAYS });
     console.log(`[RetentionJob] ${count} message(s) de contact purgé(s) (>${CONTACT_MESSAGE_RETENTION_DAYS}j)`);
   }
+
+  const untreated = await prisma.contactMessage.count({
+    where: { status: 'UNREAD', createdAt: { lte: cutoff } },
+  });
+  await warnAboutUntreated('message(s) de contact non lu(s)', untreated, CONTACT_MESSAGE_RETENTION_DAYS);
 
   return count;
 }
