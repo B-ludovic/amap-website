@@ -43,7 +43,7 @@ export const metadata = {
     default: 'Aux P\'tits Pois - AMAP à Clamart (92140)',
     template: '%s | Aux P\'tits Pois, AMAP à Clamart',
   },
-  description: "AMAP à Clamart, Hauts-de-Seine : un panier de légumes bio et de saison chaque mercredi de 18h15 à 19h15, remis en direct par les fermes partenaires. Tarif solidaire accessible à tous.",
+  description: "AMAP à Clamart, Hauts-de-Seine : un panier de légumes bio et de saison chaque mercredi de 18h15 à 19h15, remis en direct par les fermes partenaires. Tarif solidaire avec le Secours Catholique.",
   keywords: ['AMAP Clamart', 'AMAP Hauts-de-Seine', 'panier bio Clamart', 'légumes bio 92140', 'circuit court Île-de-France', 'agriculture biologique', 'producteurs locaux'],
   openGraph: {
     title: 'Aux P\'tits Pois - AMAP à Clamart (92140)',
