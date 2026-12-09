@@ -124,6 +124,7 @@ model SubscriptionRequest {
   basketSize    BasketSize
   pricingType   PricingType  @default(NORMAL)
   paymentType   String       @default("1")
+  paymentMethod PaymentMethod @default(CHEQUE)
 
   // Période et paniers du contrat, fixés à l'envoi (subscriptionCalendar)
   contractStart  DateTime
@@ -1240,6 +1241,7 @@ enum EmailKind {
   SUBSCRIPTION_RESUMED
   SUBSCRIPTION_EXPIRED
   CHEQUE_DEPOSIT_NOTICE
+  TRANSFER_DUE_NOTICE
   TREASURER_CHEQUE_DIGEST
   SHIFT_CONFIRMATION
   SHIFT_CANCELLATION

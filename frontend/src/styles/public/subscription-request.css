@@ -165,6 +165,40 @@
   font-weight: var(--font-weight-medium);
 }
 
+/* Chèque ou virement, au-dessus du nombre de règlements. */
+.subrequest-method {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 10px;
+  background-color: var(--surface-sand);
+  border: var(--border-width) solid var(--border-card);
+  border-radius: var(--border-radius-full);
+}
+
+.subrequest-method-btn {
+  flex: 1;
+  border: none;
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: var(--font-weight-semibold);
+  padding: 8px 14px;
+  border-radius: var(--border-radius-full);
+  background-color: transparent;
+  color: var(--text-secondary);
+  transition: background-color var(--transition-base), color var(--transition-base);
+}
+
+.subrequest-method-btn:hover {
+  color: var(--text-primary);
+}
+
+.subrequest-method-btn.is-active {
+  background-color: var(--terracotta);
+  color: var(--surface-page);
+}
+
 /* Le détail de l'échelonnement suit le choix de modalité : « 3 × 261€ + 1 ×
    260,40€ ». Sans lui, choisir « 4 chèques » n'affiche aucune conséquence. */
 .subrequest-breakdown {

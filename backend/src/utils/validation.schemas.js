@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PAYMENT_TYPES } from './subscriptionPricing.js';
+import { PAYMENT_TYPES, PAYMENT_METHODS } from './subscriptionPricing.js';
 import { normalizePhone } from './normalize.js';
 import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 import { CGU_VERSION } from '../config/cgu.js';
@@ -110,6 +110,7 @@ export const SubscriptionRequestSchema = z.object({
   // Jamais de tarif solidaire en ligne : ses bénéficiaires sont adressés par le Secours Catholique.
   pricingType: z.literal('NORMAL', { message: 'Type de tarification invalide' }).optional(),
   paymentType: z.enum(PAYMENT_TYPES, { message: 'Modalité de paiement invalide' }),
+  paymentMethod: z.enum(PAYMENT_METHODS, { message: 'Moyen de règlement invalide' }),
   message:     z.string().max(1000, 'Message : 1000 caractères maximum').optional(),
   // L'adresse postale n'est demandée qu'ici : elle sert au contrat, pas au compte.
   street:      z.string({ error: 'Adresse requise' }).trim().min(1, 'Adresse requise').max(200, 'Adresse : 200 caractères maximum'),

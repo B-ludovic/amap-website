@@ -111,6 +111,10 @@ export function messagesSortants(emails) {
       envoyer: () => emails.sendChequeDepositNotice({ payment: cheque, subscription: contrat, user: adherente, rang: 3, total: 4 }),
     },
     {
+      nom: 'virement bientôt attendu', methode: 'sendTransferDueNotice', kind: 'TRANSFER_DUE_NOTICE', public: 'adherent',
+      envoyer: () => emails.sendTransferDueNotice({ payment: { ...cheque, method: 'TRANSFER', status: 'EXPECTED' }, subscription: contrat, user: adherente, rang: 2, total: 4 }),
+    },
+    {
       nom: 'permanence confirmée', methode: 'sendShiftConfirmation', kind: 'SHIFT_CONFIRMATION', public: 'adherent',
       envoyer: () => emails.sendShiftConfirmation(permanence, adherente),
     },

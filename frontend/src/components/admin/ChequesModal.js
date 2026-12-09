@@ -36,12 +36,13 @@ const MOYENS = {
   }
 };
 
-export default function ChequesModal({ subscription, method = 'CHEQUE', onClose, onRecorded }) {
+export default function ChequesModal({ subscription, method = 'CHEQUE', initialPaymentType = '', onClose, onRecorded }) {
   const moyen = MOYENS[method];
   const virements = method === 'TRANSFER';
   const { showError } = useModal();
 
-  const [paymentType, setPaymentType] = useState('');
+  // Le nombre demandé par l'adhérent, quand l'équipe garde son moyen.
+  const [paymentType, setPaymentType] = useState(initialPaymentType);
   const [receivedAt, setReceivedAt] = useState(inputDate(new Date()));
   const [checkNumbers, setCheckNumbers] = useState({});
   const [busy, setBusy] = useState(false);

@@ -49,7 +49,7 @@ vi.mock('../../src/services/contract.service.js', () => ({ default: {} }));
 const { submitRequest, getCalendar } = await import('../../src/controllers/subscription-requests.controller.js');
 
 const deposer = (type) => appeler(submitRequest, {
-  body: { type, basketSize: 'SMALL', pricingType: 'NORMAL', paymentType: '1', street: '1 rue des Lilas', postalCode: '92140', city: 'Clamart' },
+  body: { type, basketSize: 'SMALL', pricingType: 'NORMAL', paymentType: '1', paymentMethod: 'CHEQUE', street: '1 rue des Lilas', postalCode: '92140', city: 'Clamart' },
   user: { id: 'adherente-0001' },
 });
 

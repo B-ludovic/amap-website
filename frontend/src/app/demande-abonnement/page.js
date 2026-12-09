@@ -25,6 +25,14 @@ const readOffers = (onRead) => api.subscriptionRequests.getCalendar()
   .then((data) => onRead(data.data.offers))
   .catch((error) => logger.error('Erreur récupération calendrier des adhésions:', error));
 
+const MOYENS = { CHEQUE: 'Chèque', TRANSFER: 'Virement' };
+
+// Tant qu'aucun moyen n'est choisi, la liste parle de chèques, comme avant les virements.
+const MODALITES = {
+  CHEQUE: { 1: '1 chèque — règlement intégral', 2: '2 chèques — 2 mois d’intervalle', 4: '4 chèques — 2 mois d’intervalle' },
+  TRANSFER: { 1: '1 virement — règlement intégral', 2: '2 virements — 2 mois d’intervalle', 4: '4 virements — 2 mois d’intervalle' },
+};
+
 function SubscriptionRequestPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -67,6 +75,7 @@ function SubscriptionRequestPage() {
         type: formData.type,
         basketSize: formData.basketSize,
         paymentType: formData.paymentType,
+        paymentMethod: formData.paymentMethod,
         message: formData.message
       };
       sessionStorage.setItem('pendingSubscriptionRequest', JSON.stringify(pendingRequest));
@@ -84,6 +93,7 @@ function SubscriptionRequestPage() {
     formData.type,
     formData.basketSize,
     formData.paymentType,
+    formData.paymentMethod,
     formData.message,
     router,
     showError,
@@ -123,12 +133,20 @@ function SubscriptionRequestPage() {
      engagement, lu à deux minutes d'intervalle par la même personne : il n'y a
      aucune raison qu'il change de mots en chemin. */
   const displayedInstallments = currentSubscription?.installments?.[formData.paymentType] ?? null;
+  const parVirement = formData.paymentMethod === 'TRANSFER';
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }));
+    }
+  };
+
+  const choisirMoyen = (paymentMethod) => {
+    setFormData(prev => ({ ...prev, paymentMethod }));
+    if (errors.paymentMethod) {
+      setErrors(prev => ({ ...prev, paymentMethod: '' }));
     }
   };
 
@@ -152,11 +170,12 @@ function SubscriptionRequestPage() {
 
     if (!formData.type) newErrors.type = 'Veuillez sélectionner un type d\'abonnement';
     if (!formData.basketSize) newErrors.basketSize = 'Veuillez sélectionner une taille de panier';
+    if (!formData.paymentMethod) newErrors.paymentMethod = 'Veuillez choisir un moyen de règlement';
     if (!formData.paymentType) newErrors.paymentType = 'Veuillez choisir une modalité de paiement';
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
-      if (newErrors.paymentType) {
+      if (newErrors.paymentMethod || newErrors.paymentType) {
         showError(
           'Modalité de paiement requise',
           'Veuillez choisir une modalité de paiement dans le récapitulatif avant d\'envoyer votre demande.'
@@ -172,6 +191,7 @@ function SubscriptionRequestPage() {
         type,
         basketSize: formData.basketSize,
         paymentType: formData.paymentType,
+        paymentMethod: formData.paymentMethod,
         message: formData.message,
         street: address.street,
         postalCode,
@@ -215,7 +235,11 @@ function SubscriptionRequestPage() {
               </li>
               <li className="numbered-step">
                 <span className="numbered-step-number">03</span>
-                <span className="numbered-step-text">Vous remettez votre règlement par chèque.</span>
+                <span className="numbered-step-text">
+                  {parVirement
+                    ? 'Vous mettez en place vos virements, avec votre numéro de contrat en libellé.'
+                    : 'Vous remettez votre règlement par chèque.'}
+                </span>
               </li>
               <li className="numbered-step">
                 <span className="numbered-step-number">04</span>
@@ -464,6 +488,20 @@ function SubscriptionRequestPage() {
 
                 <div className="side-block">
                   <p className="side-block-label">Modalité de règlement</p>
+                  <div className="subrequest-method" role="group" aria-label="Moyen de règlement">
+                    {Object.entries(MOYENS).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`subrequest-method-btn ${formData.paymentMethod === value ? 'is-active' : ''}`}
+                        aria-pressed={formData.paymentMethod === value}
+                        onClick={() => choisirMoyen(value)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {errors.paymentMethod && <span className="field-error">{errors.paymentMethod}</span>}
                   <select
                     id="paymentType"
                     name="paymentType"
@@ -473,14 +511,14 @@ function SubscriptionRequestPage() {
                     aria-label="Modalité de règlement"
                   >
                     <option value="" disabled>Choisissez une modalité *</option>
-                    <option value="1">1 chèque — règlement intégral</option>
-                    <option value="2">2 chèques — 2 mois d’intervalle</option>
-                    <option value="4">4 chèques — 2 mois d’intervalle</option>
+                    {Object.entries(MODALITES[parVirement ? 'TRANSFER' : 'CHEQUE']).map(([value, label]) => (
+                      <option key={value} value={value}>{label}</option>
+                    ))}
                   </select>
                   {errors.paymentType && <span className="field-error">{errors.paymentType}</span>}
                   {displayedInstallments && (
                     <p className="subrequest-breakdown">
-                      {displayedInstallments.text}
+                      {parVirement ? displayedInstallments.transferText : displayedInstallments.text}
                     </p>
                   )}
                 </div>
@@ -489,10 +527,18 @@ function SubscriptionRequestPage() {
                   {/* Insécables autour des guillemets : sans elles, le chevron
                       fermant se retrouve seul en début de ligne, la colonne
                       étant étroite. */}
-                  <p className="subrequest-note">
-                    Le règlement se fait après validation de votre demande, par chèque
-                    à l’ordre de «&nbsp;Les Trois Parcelles&nbsp;».
-                  </p>
+                  {parVirement ? (
+                    <p className="subrequest-note">
+                      Le règlement se fait après validation de votre demande, par virement
+                      sur le compte de la ferme Les Trois Parcelles. L’équipe vous communique
+                      ses coordonnées bancaires&nbsp;; votre numéro de contrat sert de libellé.
+                    </p>
+                  ) : (
+                    <p className="subrequest-note">
+                      Le règlement se fait après validation de votre demande, par chèque
+                      à l’ordre de «&nbsp;Les Trois Parcelles&nbsp;».
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

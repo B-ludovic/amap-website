@@ -8,7 +8,7 @@ import AdminPagination from '../../../components/admin/AdminPagination';
 import ChequesModal from '../../../components/admin/ChequesModal';
 import ChequeCorrectionModal from '../../../components/admin/ChequeCorrectionModal';
 import { monthYear, numericDate, euro, plural, parisMonthYear } from '../../../lib/format';
-import { paymentStatus, isTransfer } from '../../../lib/payments';
+import { paymentStatus, isTransfer, requestedPayment } from '../../../lib/payments';
 import '../../../styles/admin/subscriptions.css';
 
 const STATUS = {
@@ -424,6 +424,12 @@ export default function AdminSubscriptionsPage() {
               <dt className="def-label">Point de retrait</dt>
               <dd className="def-value">{selected.pickupLocation?.name ?? '—'}</dd>
             </div>
+            {remiseAFaire && selected.request && (
+              <div className="def-row">
+                <dt className="def-label">Règlement demandé</dt>
+                <dd className="def-value">{requestedPayment(selected.request)}</dd>
+              </div>
+            )}
             {selected.pickups?.length > 0 && (
               <div className="def-row">
                 <dt className="def-label">Dernier retrait</dt>
@@ -525,6 +531,7 @@ export default function AdminSubscriptionsPage() {
         <ChequesModal
           subscription={selected}
           method={reglementOuvert}
+          initialPaymentType={selected.request?.paymentMethod === reglementOuvert ? selected.request.paymentType : ''}
           onClose={() => setReglementOuvert(null)}
           onRecorded={() => {
             showSuccess(

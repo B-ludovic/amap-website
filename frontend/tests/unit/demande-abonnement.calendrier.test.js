@@ -32,18 +32,18 @@ const params = (query) => new URLSearchParams(query);
 
 describe('Pré-remplissage par le lien de renouvellement', () => {
   it('reprend la taille et la modalité du lien, jamais le tarif', () => {
-    expect(readPrefill(params('type=ANNUAL&size=LARGE&pricing=SOLIDARITY&payment=4'))).toEqual({
-      type: 'ANNUAL', basketSize: 'LARGE', paymentType: '4',
+    expect(readPrefill(params('type=ANNUAL&size=LARGE&pricing=SOLIDARITY&payment=4&method=TRANSFER'))).toEqual({
+      type: 'ANNUAL', basketSize: 'LARGE', paymentType: '4', paymentMethod: 'TRANSFER',
     });
   });
 
   it('laisse la modalité à choisir quand le lien n\'en porte pas', () => {
-    expect(readPrefill(params('type=ANNUAL&size=SMALL&pricing=NORMAL')).paymentType).toBe('');
+    expect(readPrefill(params('type=ANNUAL&size=SMALL&pricing=NORMAL'))).toMatchObject({ paymentType: '', paymentMethod: '' });
   });
 
   it('ignore les valeurs inconnues', () => {
-    expect(readPrefill(params('type=MENSUEL&size=XL&pricing=GRATUIT&payment=3'))).toEqual({
-      type: 'ANNUAL', basketSize: 'SMALL', paymentType: '',
+    expect(readPrefill(params('type=MENSUEL&size=XL&pricing=GRATUIT&payment=3&method=CASH'))).toEqual({
+      type: 'ANNUAL', basketSize: 'SMALL', paymentType: '', paymentMethod: '',
     });
   });
 });

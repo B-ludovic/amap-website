@@ -6,6 +6,7 @@ import { useModal } from '../../../contexts/ModalContext';
 import AdminModal from '../../../components/admin/AdminModal';
 import AdminPagination from '../../../components/admin/AdminPagination';
 import { dayMonthYear, dayMonthYearLong, longDate, euro, phone, plural } from '../../../lib/format';
+import { requestedPayment } from '../../../lib/payments';
 
 /* Les cinq statuts de l'enum RequestStatus. La maquette n'en montrait que
    trois ; « en cours » et « archivée » existent en base et doivent avoir leur
@@ -224,6 +225,10 @@ export default function AdminSubscriptionRequestsPage() {
                       <dt className="def-label">Tarif</dt>
                       <dd className="def-value">{pricingOf(request)}</dd>
                     </div>
+                    <div className="def-row">
+                      <dt className="def-label">Règlement demandé</dt>
+                      <dd className="def-value">{requestedPayment(request)}</dd>
+                    </div>
                   </dl>
 
                   {request.message && (
@@ -284,6 +289,10 @@ export default function AdminSubscriptionRequestsPage() {
             <div>
               <span className="admin-field-label">Formule demandée</span>
               <div className="admin-fact-value">{formulaOf(selected)}</div>
+            </div>
+            <div>
+              <span className="admin-field-label">Règlement demandé</span>
+              <div className="admin-fact-value">{requestedPayment(selected)}</div>
             </div>
             {selected.status === 'APPROVED' ? (
               <div>

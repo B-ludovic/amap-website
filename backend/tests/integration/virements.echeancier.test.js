@@ -13,11 +13,13 @@ import { prisma } from '../../src/config/database.js';
 const courriels = vi.hoisted(() => ({
   confirmation: vi.fn(async () => ({ success: true })),
   avis: vi.fn(async () => ({ success: true })),
+  avisVirement: vi.fn(async () => ({ success: true })),
 }));
 vi.mock('../../src/services/email.service.js', () => ({
   default: {
     sendSubscriptionConfirmation: courriels.confirmation,
     sendChequeDepositNotice: courriels.avis,
+    sendTransferDueNotice: courriels.avisVirement,
   },
 }));
 
@@ -147,6 +149,7 @@ describe('Échéancier de virements', () => {
     ]);
     expect(await relire(subscription)).toMatchObject({ status: 'ACTIVE', paidAmount: 0 });
     expect(courriels.confirmation).toHaveBeenCalledTimes(1);
+    expect(courriels.confirmation.mock.calls[0][2].transfers.map((l) => l.id)).toEqual(lignes.map((l) => l.id));
 
     const journal = await prisma.auditLog.findFirst({ where: { adminId: admin.id, targetId: subscription.id } });
     expect(journal.action).toBe('RECORD_TRANSFER_SCHEDULE');

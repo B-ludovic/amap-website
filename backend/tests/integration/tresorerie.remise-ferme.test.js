@@ -12,7 +12,7 @@ import { prisma } from '../../src/config/database.js';
 
 const avis = vi.hoisted(() => vi.fn(async () => ({ success: true })));
 vi.mock('../../src/services/email.service.js', () => ({
-  default: { sendChequeDepositNotice: avis },
+  default: { sendChequeDepositNotice: avis, sendTransferDueNotice: vi.fn(async () => ({ success: true })) },
 }));
 
 const { errorHandler } = await import('../../src/middlewares/error.middleware.js');

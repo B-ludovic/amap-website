@@ -111,6 +111,7 @@ describe('Export RGPD des demandes d\'abonnement', () => {
         basketSize: 'SMALL',
         pricingType: 'NORMAL',
         paymentType: '3',
+        paymentMethod: 'CHEQUE',
         message: MESSAGE,
         status: 'IN_PROGRESS',
         createdAt: demande.createdAt.toISOString(),

@@ -34,7 +34,9 @@ vi.mock('../../src/config/database.js', () => {
         },
       },
       payment: {
-        findMany: async ({ where }) => filtrerParDrapeau(base.payments, 'reminderSentAt', where.reminderSentAt).map(({ id }) => ({ id })),
+        findMany: async ({ where }) => filtrerParDrapeau(
+          base.payments.filter((p) => !where.method || p.method === where.method), 'reminderSentAt', where.reminderSentAt
+        ).map(({ id }) => ({ id })),
         updateMany: async ({ where, data }) => {
           const cibles = base.payments.filter((p) => where.id.in.includes(p.id) && p.reminderSentAt !== null);
           cibles.forEach((p) => Object.assign(p, data));
@@ -106,7 +108,7 @@ describe('Un drapeau levé sur un envoi qui n\'a jamais eu lieu retombe', () => 
 
   it('relâche un avis de chèque sans trace d\'envoi', async () => {
     poserBase({
-      payments: [{ id: 'cheque-1', reminderSentAt: ilYA(3 * HEURES) }],
+      payments: [{ id: 'cheque-1', method: 'CHEQUE', reminderSentAt: ilYA(3 * HEURES) }],
     });
 
     await releaseOrphanFlags();
@@ -147,7 +149,7 @@ describe('Un drapeau levé sur un envoi bien parti ne bouge pas', () => {
     const pose = ilYA(3 * HEURES);
     poserBase({
       subscriptions: [{ id: 'objet-1', renewalReminderSentAt: pose }],
-      payments: [{ id: 'objet-1', reminderSentAt: pose }],
+      payments: [{ id: 'objet-1', method: 'CHEQUE', reminderSentAt: pose }],
       /* Même identifiant, mais un seul des deux messages est parti. */
       emailLogs: [{ kind: 'RENEWAL_REMINDER', status: 'SENT', ref: 'objet-1' }],
     });
@@ -156,6 +158,37 @@ describe('Un drapeau levé sur un envoi bien parti ne bouge pas', () => {
 
     expect(base.subscriptions[0].renewalReminderSentAt).toBe(pose);
     expect(base.payments[0].reminderSentAt).toBeNull();
+  });
+});
+
+describe('Les avis de chèque et de virement partagent leur drapeau', () => {
+  it('relâche un avis de virement sans trace d\'envoi', async () => {
+    poserBase({
+      payments: [{ id: 'virement-1', method: 'TRANSFER', reminderSentAt: ilYA(3 * HEURES) }],
+    });
+
+    await releaseOrphanFlags();
+
+    expect(base.payments[0].reminderSentAt).toBeNull();
+    expect(journal.join('\n')).toContain('avis de virement relâché(s)');
+  });
+
+  it('juge chaque avis parti sur sa propre trace', async () => {
+    const pose = ilYA(3 * HEURES);
+    poserBase({
+      payments: [
+        { id: 'cheque-1', method: 'CHEQUE', reminderSentAt: pose },
+        { id: 'virement-1', method: 'TRANSFER', reminderSentAt: pose },
+      ],
+      emailLogs: [
+        { kind: 'CHEQUE_DEPOSIT_NOTICE', status: 'SENT', ref: 'cheque-1' },
+        { kind: 'TRANSFER_DUE_NOTICE', status: 'SENT', ref: 'virement-1' },
+      ],
+    });
+
+    await releaseOrphanFlags();
+
+    expect(base.payments.map((p) => p.reminderSentAt)).toEqual([pose, pose]);
   });
 });
 

@@ -106,6 +106,20 @@ export function computeSubscriptionPrice(
    en a pas d'autres, et cette liste est l'endroit qui le dit. */
 export const PAYMENT_TYPES = ['1', '2', '4'];
 
+export const PAYMENT_METHODS = ['CHEQUE', 'TRANSFER'];
+
+/* Moyen et nombre d'un contrat : l'échéancier enregistré, que l'équipe a pu
+   changer, sinon la demande ; null quand le contrat n'a ni l'un ni l'autre. */
+export function modaliteDuContrat(payments = [], request = null) {
+  if (payments.length > 0) {
+    return { method: payments[0].method, paymentType: String(payments.length) };
+  }
+  if (request) {
+    return { method: request.paymentMethod ?? 'CHEQUE', paymentType: request.paymentType };
+  }
+  return null;
+}
+
 /* Répartition d'un montant en chèques.
 
    La convention n'est pas « diviser », c'est « arrondir sauf le dernier ». Un

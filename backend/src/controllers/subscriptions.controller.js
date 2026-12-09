@@ -22,6 +22,7 @@ import {
   installmentsFor,
   splitPayment,
   computeDueDates,
+  modaliteDuContrat,
   PAYMENT_TYPES
 } from '../utils/subscriptionPricing.js';
 
@@ -330,6 +331,7 @@ const getSubscriptionById = asyncHandler(async (req, res) => {
           startDate: 'desc'
         }
       },
+      request: { select: { paymentType: true, paymentMethod: true } },
       /* Par échéance croissante : les chèques d'une même remise partagent leur
          date de création à la milliseconde près, un tri par createdAt les
          sortirait dans un ordre arbitraire. C'est l'ordre de dépôt qui compte,
@@ -551,7 +553,8 @@ const enregistrerReglements = async (req, res, { method, paymentType, receivedAt
   if (subscription.status === 'PENDING' && updated.status === 'ACTIVE') {
     await emailService.sendSubscriptionConfirmation(
       { ...updated, pickupLocation: subscription.pickupLocation },
-      subscription.user
+      subscription.user,
+      { transfers: method === 'TRANSFER' ? payments : [] }
     );
   }
 
@@ -1118,7 +1121,7 @@ const generateContractFromSubscription = asyncHandler(async (req, res) => {
       },
       pickupLocation: true,
       pricingGrid: true,
-      request: { select: { paymentType: true } },
+      request: { select: { paymentType: true, paymentMethod: true } },
       payments: { select: { method: true } }
     }
   });
@@ -1132,11 +1135,9 @@ const generateContractFromSubscription = asyncHandler(async (req, res) => {
     throw new HttpForbiddenError('Accès refusé à ce contrat');
   }
 
-  /* 2. La modalité vient de la demande qui a créé le contrat ; pour des
-     virements, de l'échéancier enregistré. */
-  const virements = subscription.payments.filter((payment) => payment.method === 'TRANSFER').length;
-  const method = virements > 0 ? 'TRANSFER' : 'CHEQUE';
-  const paymentType = virements > 0 ? String(virements) : subscription.request?.paymentType ?? '1';
+  // 2. Contrat créé par l'équipe, sans demande ni règlement : un chèque.
+  const { method, paymentType } = modaliteDuContrat(subscription.payments, subscription.request)
+    ?? { method: 'CHEQUE', paymentType: '1' };
 
   // 3. Générer le PDF
   const pdfBuffer = await contractService.generateContract(subscription, subscription.user, paymentType, method);
