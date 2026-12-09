@@ -4,6 +4,7 @@ import ConsentBanner from '../components/ConsentBanner';
 import ConditionalHeader from '../components/layout/ConditionalHeader';
 import ConditionalFooter from '../components/layout/ConditionalFooter';
 import Providers from '../components/Providers';
+import CguGate from '../components/CguGate';
 import JsonLd from '../components/JsonLd';
 import { organizationJsonLd, pickupPlaceJsonLd } from '../constants/structuredData';
 import { bypassedGate } from '../lib/inviteGate';
@@ -104,7 +105,7 @@ async function RootLayout({ children }) {
         <Providers>
           <ConditionalHeader />
           <main className="main-content" id="main-content">
-            {children}
+            <CguGate>{children}</CguGate>
           </main>
           <ConditionalFooter />
           <ConsentBanner />

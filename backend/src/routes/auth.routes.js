@@ -4,6 +4,7 @@ import {
   login,
   logout,
   getMe,
+  acceptCgu,
   exportMe,
   deleteMe,
   confirmEmail,
@@ -44,6 +45,9 @@ router.post('/logout', authMiddleware, logout);
 
 // Récupérer les informations de l'utilisateur connecté
 router.get('/me', authMiddleware, getMe);
+
+// Acceptation des CGU en vigueur
+router.post('/cgu', authMiddleware, acceptCgu);
 
 // Export des données personnelles (RGPD art. 20)
 router.get('/me/export', authMiddleware, exportMe);

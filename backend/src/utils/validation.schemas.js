@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PAYMENT_TYPES } from './subscriptionPricing.js';
 import { normalizePhone } from './normalize.js';
 import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
+import { CGU_VERSION } from '../config/cgu.js';
 
 /* Un champ numérique laissé vide dans un formulaire arrive en « » : sans ce
    filtre, la coercition le transformerait en 0 au lieu de le laisser vide. */
@@ -18,11 +19,21 @@ export const PasswordSchema = z.string()
   .regex(/[0-9]/, 'Doit contenir au moins un chiffre')
   .regex(/[\W_]/, 'Doit contenir au moins un caractère spécial');
 
+// Une page restée ouverte pendant un changement de version envoie l'ancienne.
+const cguEnVigueur = (manquante) => z
+  .string({ error: manquante })
+  .refine((version) => version === CGU_VERSION, 'Les conditions générales ont changé : rechargez la page pour lire la version en vigueur.');
+
+export const CguAcceptanceSchema = z.object({
+  version: cguEnVigueur('Acceptez les conditions générales d\'utilisation pour continuer.'),
+});
+
 export const RegisterSchema = z.object({
   email: z.string().trim().toLowerCase().email('Email invalide').max(200, 'Email : 200 caractères maximum'),
   firstName: z.string().trim().min(1, 'Prénom requis').max(80, 'Prénom : 80 caractères maximum').regex(/^[\p{L}\p{M}\s'’-]+$/u, 'Prénom invalide'),
   lastName: z.string().trim().min(1, 'Nom requis').max(80, 'Nom : 80 caractères maximum').regex(/^[\p{L}\p{M}\s'’-]+$/u, 'Nom invalide'),
   phone: z.string().trim().regex(/^[0-9+\s.-]{6,20}$/, 'Téléphone invalide').transform(normalizePhone),
+  cguVersion: cguEnVigueur('Acceptez les conditions générales d\'utilisation pour créer votre compte.'),
 });
 
 export const ProducerSchema = z.object({

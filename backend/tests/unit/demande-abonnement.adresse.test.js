@@ -4,6 +4,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { appeler } from '../helpers/expressFactice.js';
 import { RegisterSchema } from '../../src/utils/validation.schemas.js';
+import { CGU_VERSION } from '../../src/config/cgu.js';
 
 const { base } = vi.hoisted(() => ({ base: { comptes: [], demandes: [], enCours: null } }));
 
@@ -101,6 +102,7 @@ describe('L’inscription ne la demande plus', () => {
       lastName: 'Renard',
       phone: '0612345678',
       address: '12 rue des Fleurs, 92140 Clamart',
+      cguVersion: CGU_VERSION,
     });
 
     expect(success).toBe(true);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { CGU_VERSION } from '../../constants/cgu';
 
 /* Règles du mot de passe, affichées en pastilles sous le champ. Elles doublent
    la validation ci-dessous : la liste montre l'état, validate() bloque l'envoi. */
@@ -20,7 +21,7 @@ function RegisterForm({ onSubmit, loading }) {
     firstName: '',
     lastName: '',
     phone: '',
-    rgpdConsent: false,
+    cguAccepted: false,
   });
 
   const [errors, setErrors] = useState({});
@@ -78,8 +79,8 @@ function RegisterForm({ onSubmit, loading }) {
       newErrors.phone = 'Numéro de téléphone invalide';
     }
 
-    if (!formData.rgpdConsent) {
-      newErrors.rgpdConsent = 'Vous devez accepter la politique de confidentialité';
+    if (!formData.cguAccepted) {
+      newErrors.cguAccepted = 'Acceptez les conditions générales d’utilisation pour créer votre compte.';
     }
 
     return newErrors;
@@ -94,8 +95,8 @@ function RegisterForm({ onSubmit, loading }) {
       return;
     }
 
-    const { confirmPassword, rgpdConsent, ...rest } = formData;
-    onSubmit(rest);
+    const { confirmPassword, cguAccepted, ...rest } = formData;
+    onSubmit({ ...rest, cguVersion: CGU_VERSION });
   };
 
   const errorCount = Object.values(errors).filter(Boolean).length;
@@ -298,32 +299,38 @@ function RegisterForm({ onSubmit, loading }) {
           <legend className="register-legend">03 · Vos données</legend>
 
           <label
-            htmlFor="rgpdConsent"
-            className={`register-consent ${errors.rgpdConsent ? 'register-consent-error' : ''}`}
+            htmlFor="cguAccepted"
+            className={`register-consent ${errors.cguAccepted ? 'register-consent-error' : ''}`}
           >
             <input
               type="checkbox"
-              id="rgpdConsent"
-              name="rgpdConsent"
+              id="cguAccepted"
+              name="cguAccepted"
               className="register-consent-box"
-              checked={formData.rgpdConsent}
+              checked={formData.cguAccepted}
               onChange={handleChange}
               disabled={loading}
-              aria-describedby={errors.rgpdConsent ? 'reg-rgpd-error' : undefined}
+              aria-describedby={errors.cguAccepted ? 'reg-cgu-error' : undefined}
             />
             <span className="register-consent-text">
-              En créant mon compte, j&apos;accepte que l&apos;association Aux P&apos;tits Pois
-              collecte et traite mes données personnelles pour la gestion de mon abonnement,
-              l&apos;organisation des distributions et les communications de l&apos;AMAP. Pour
-              en savoir plus sur vos droits, consultez les{' '}
-              <a href="/mentions-legales" target="_blank" rel="noopener noreferrer">
-                mentions légales
-              </a>.
+              J&apos;ai lu et j&apos;accepte les{' '}
+              <a href="/cgu" target="_blank" rel="noopener noreferrer">
+                conditions générales d&apos;utilisation
+              </a>{' '}
+              (version {CGU_VERSION}).
             </span>
           </label>
-          {errors.rgpdConsent && (
-            <span id="reg-rgpd-error" className="field-error">{errors.rgpdConsent}</span>
+          {errors.cguAccepted && (
+            <span id="reg-cgu-error" className="field-error">{errors.cguAccepted}</span>
           )}
+          <p className="register-consent-note">
+            L&apos;association Aux P&apos;tits Pois traite vos données pour gérer votre
+            abonnement, organiser les distributions et vous écrire au sujet de l&apos;AMAP. Vos
+            droits sont détaillés dans les{' '}
+            <a href="/mentions-legales" target="_blank" rel="noopener noreferrer">
+              mentions légales
+            </a>.
+          </p>
         </fieldset>
 
         <div className="register-send">
