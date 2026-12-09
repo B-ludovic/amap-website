@@ -6,6 +6,7 @@ import emailService from '../services/email.service.js';
 import { usersNeedingContact } from '../services/extraContract.service.js';
 import { acceptWithNumber, orderNumberPrefix } from '../services/extraContractNumber.service.js';
 import { seasonSummary, summaryCsv } from '../services/extraContractSummary.service.js';
+import { loadContractOrder, sendExtraContractPdf } from '../services/extraContractPdf.service.js';
 import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 import { parisIsoDay, parisLongDate } from '../utils/parisDate.js';
 import { sendCsv, toCsv } from '../utils/csv.js';
@@ -198,6 +199,12 @@ export const rejectSeasonOrder = asyncHandler(async (req, res) => {
     message: 'Commande refusée.',
     data: { id: commande.id, status: commande.status, number: commande.number },
   });
+});
+
+// CONTRAT PDF (ADMIN) : une commande acceptée de la saison.
+export const downloadSeasonOrderContract = asyncHandler(async (req, res) => {
+  const commande = await loadContractOrder({ id: req.params.orderId, seasonId: req.params.id, ...COMPTE_VIVANT });
+  await sendExtraContractPdf(res, commande);
 });
 
 // RÉCAPITULATIF POUR LE PRODUCTEUR (ADMIN) : commandes acceptées seulement.

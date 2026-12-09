@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contrat d'engagement produits d'épicerie - Aux P'tits Pois</title>
+  <style>
+    @page {
+      margin: 1.5cm;
+      size: A4;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Arial', 'Helvetica', sans-serif;
+      font-size: 10pt;
+      line-height: 1.5;
+      color: #2d3748;
+      padding: 1.5cm;
+      max-width: 21cm;
+      margin: 0 auto;
+      background-color: #ffffff;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1cm;
+      padding-bottom: 0.5cm;
+    }
+
+    .header-left {
+      flex: 1;
+    }
+
+    .header-right {
+      width: 3cm;
+      text-align: right;
+    }
+
+    .logo {
+      width: 2.5cm;
+      height: 2.5cm;
+      object-fit: contain;
+    }
+
+    .season-title {
+      font-size: 14pt;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 0.2cm;
+      color: #6b9d5a;
+    }
+
+    .season-dates {
+      font-size: 11pt;
+      text-align: center;
+      margin-bottom: 0.2cm;
+    }
+
+    .product-type {
+      font-size: 12pt;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 0.8cm;
+      color: #6b9d5a;
+    }
+
+    .amap-info {
+      margin-bottom: 0.8cm;
+    }
+
+    .amap-name {
+      font-weight: bold;
+      font-size: 10pt;
+    }
+
+    .member-section {
+      margin-bottom: 0.8cm;
+    }
+
+    .section-title {
+      font-weight: bold;
+      margin-bottom: 0.3cm;
+      font-size: 10pt;
+    }
+
+    .form-field {
+      display: flex;
+      margin-bottom: 0.3cm;
+      align-items: center;
+    }
+
+    .form-label {
+      font-weight: bold;
+      min-width: 3.5cm;
+      font-size: 10pt;
+    }
+
+    .form-line {
+      flex: 1;
+      border-bottom: 1px solid #000;
+      min-height: 0.5cm;
+      padding-left: 0.2cm;
+    }
+
+    .engagements-intro {
+      margin: 0.8cm 0 0.5cm 0;
+      font-size: 10pt;
+      line-height: 1.6;
+    }
+
+    h2 {
+      font-size: 10pt;
+      font-weight: bold;
+      margin: 0.6cm 0 0.3cm 0;
+      text-decoration: underline;
+      color: #6b9d5a;
+    }
+
+    p {
+      text-align: justify;
+    }
+
+    ul {
+      margin: 0.3cm 0 0.3cm 0.5cm;
+      padding-left: 0.8cm;
+    }
+
+    li {
+      margin-bottom: 0.1cm;
+      font-size: 10pt;
+      line-height: 1.5;
+    }
+
+    .rappel-box {
+      margin: 0.6cm 0;
+      padding: 0.4cm;
+      border-left: 3px solid #6b9d5a;
+      background: #f0f7ed;
+      break-inside: avoid;
+    }
+
+    .cheque-choice {
+      margin-top: 0.4cm;
+    }
+
+    .cheque-choice span + span {
+      margin-left: 0.8cm;
+    }
+
+    .checkbox {
+      display: inline-block;
+      width: 0.4cm;
+      height: 0.4cm;
+      border: 1px solid #6b9d5a;
+      margin-right: 0.2cm;
+      vertical-align: middle;
+      text-align: center;
+      line-height: 0.4cm;
+    }
+
+    .checkbox.checked::before {
+      content: '✓';
+      font-size: 10pt;
+      font-weight: bold;
+      color: #6b9d5a;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.5pt;
+      line-height: 1.3;
+      margin: 0.5cm 0;
+    }
+
+    thead {
+      display: table-header-group;
+    }
+
+    tbody {
+      break-inside: avoid;
+    }
+
+    th,
+    td {
+      border: 1px solid #6b9d5a;
+      padding: 0.15cm;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th {
+      font-weight: bold;
+      background: #f0f7ed;
+      color: #6b9d5a;
+    }
+
+    .col-label {
+      width: 21%;
+    }
+
+    .col-desc {
+      width: 27%;
+    }
+
+    .col-price {
+      width: 11%;
+      text-align: right;
+    }
+
+    .col-total {
+      width: 12%;
+      text-align: right;
+    }
+
+    .col-date {
+      text-align: center;
+    }
+
+    td.col-price,
+    td.col-total,
+    td.col-date {
+      white-space: nowrap;
+    }
+
+    th.col-date {
+      white-space: nowrap;
+    }
+
+    .row-family td {
+      font-weight: bold;
+      background: #f0f7ed;
+    }
+
+    .row-spacer td {
+      height: 0.35cm;
+    }
+
+    .row-total td {
+      font-weight: bold;
+      border-top: 2px solid #6b9d5a;
+      background: #f0f7ed;
+    }
+
+    .notes {
+      white-space: pre-line;
+    }
+
+    .signature-section {
+      margin-top: 1cm;
+      page-break-inside: avoid;
+    }
+
+    .signature-line {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.3cm;
+    }
+
+    .signature-field {
+      flex: 1;
+      border-bottom: 1px solid #000;
+      margin: 0 0.2cm;
+    }
+
+    .signature-boxes {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 0.5cm;
+    }
+
+    .signature-box {
+      width: 48%;
+      text-align: left;
+    }
+
+    .farmer-signature {
+      text-align: right;
+      margin-top: 1cm;
+      font-size: 9pt;
+      line-height: 1.3;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="header">
+    <div class="header-left">
+      <div class="season-title">AMAP AUX P’TITS POIS - CLAMART</div>
+      <div class="product-type" style="margin-bottom: 0.2cm;">CONTRAT D'ENGAGEMENT PRODUITS D’ÉPICERIE {{contractYear}}</div>
+      <div class="season-dates">Du {{firstDate}} au {{lastDate}}</div>
+    </div>
+    <div class="header-right">
+      {{#if logoBase64}}
+        <img src="{{logoBase64}}" alt="Logo Aux P'tits Pois" class="logo" />
+      {{else}}
+        <div style="border: 1px solid #6b9d5a; width: 2.5cm; height: 2.5cm; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #6b9d5a; font-weight: bold; font-size: 8pt;">
+          Logo<br>AMAP
+        </div>
+      {{/if}}
+    </div>
+  </div>
+
+  <div class="amap-info">
+    <div class="section-title">PRODUCTEUR</div>
+    <div class="amap-name">{{producer.name}}</div>
+    {{#if producer.address}}<div>{{producer.address}}</div>{{/if}}
+    {{#if producer.cityLine}}<div>{{producer.cityLine}}</div>{{/if}}
+    <div>{{producer.email}}</div>
+  </div>
+
+  <div class="member-section">
+    <div class="section-title">ADHERENT</div>
+
+    <div class="form-field">
+      <span class="form-label">Nom et Prénom</span>
+      <span class="form-line">{{member.fullName}}</span>
+    </div>
+
+    <div class="form-field">
+      <span class="form-label">Adresse</span>
+      <span class="form-line">{{member.address}}</span>
+    </div>
+
+    <div class="form-field">
+      <span class="form-label">Ville</span>
+      <span class="form-line">{{member.city}}</span>
+    </div>
+
+    <div class="form-field">
+      <span class="form-label">Tél</span>
+      <span class="form-line" style="flex: 0.4;">{{member.phone}}</span>
+      <span class="form-label" style="margin-left: 0.5cm; min-width: 2cm;">Courriel</span>
+      <span class="form-line" style="flex: 0.6;">{{member.email}}</span>
+    </div>
+
+    <div class="form-field">
+      <span class="form-label">N° de contrat</span>
+      <span class="form-line">{{number}}</span>
+    </div>
+  </div>
+
+  <div class="engagements-intro">
+    Les signataires du présent contrat s'engagent à respecter les principes et engagements définis dans la
+    charte des AMAP (disponible auprès de l'association ou sur le site du réseau AMAP ile de France :
+    http://amap-idf.org), à savoir :
+  </div>
+
+  <h2>Engagement de l'adhérent(e)</h2>
+  <p>
+    Pré-financer la production, assurer au moins une permanence de distribution, gérer ses retards et absences
+    (vacances...), reconnaître les aléas possibles de la production et en tant que consommateur accepter les risques
+    liés à ces aléas.
+  </p>
+
+  <h2>Engagement du producteur partenaire</h2>
+  <p>
+    Livrer aux dates définies des produits certifiés BIO, de qualité, frais, issus de sa production, informer les
+    adhérents sur ses savoir-faire, pratiques, contraintes économiques, écologiques et sociales, être transparent sur
+    la gestion de son exploitation et accueillir les adhérents sur son exploitation lors des chantiers AMAP dont toutes
+    les dates sont annoncées en début d’année.
+  </p>
+
+  <h2>Fréquence et lieu de distribution</h2>
+  <p>
+    La distribution des produits d’épicerie se déroulera le mercredi soir <strong>{{deliveryCount}} fois dans
+    l’année</strong> au 340 Avenue du Général De Gaulle, à Clamart, aux dates suivantes (dates soumises à évolution au
+    cours de l’année) :
+  </p>
+  <ul>
+    {{#each deliveryDays}}
+    <li>{{this}}</li>
+    {{/each}}
+  </ul>
+
+  <div class="rappel-box">
+    Chaque adhérent s'organise pour récupérer ou faire récupérer son panier, y compris pendant ses congés, par un autre
+    membre de l’association ou toute autre personne de son choix, et en informe l'AMAP. Aucun remboursement ne sera
+    effectué.
+  </div>
+
+  <h2>Modalités de paiement</h2>
+  <p>
+    <strong>Les chèques sont libellés à l'ordre « {{chequePayee}} » et à remettre à la signature du contrat ou lors
+    de la première distribution. Paiement en {{chequeRange}} fois possible</strong>.
+  </p>
+  <div class="cheque-choice">
+    {{#each chequeOptions}}
+    <span><span class="checkbox {{#if checked}}checked{{/if}}"></span>{{label}}</span>
+    {{/each}}
+  </div>
+
+  <h2>DÉTAIL DU CONTRAT</h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th class="col-label">Contrat</th>
+        <th class="col-desc">Descriptif de ce que je vais recevoir à la livraison</th>
+        <th class="col-price">Prix unitaire TTC</th>
+        {{#each dateHeaders}}
+        <th class="col-date">{{this}}</th>
+        {{/each}}
+        <th class="col-total">Montant total TTC</th>
+      </tr>
+    </thead>
+    {{#each groups}}
+    <tbody>
+      {{#if spacer}}
+      <tr class="row-spacer">
+        <td colspan="2"></td>
+        <td></td>
+        {{#each ../dateHeaders}}<td></td>{{/each}}
+        <td></td>
+      </tr>
+      {{/if}}
+      {{#if family}}
+      <tr class="row-family">
+        <td colspan="2">{{family}}</td>
+        <td></td>
+        {{#each ../dateHeaders}}<td></td>{{/each}}
+        <td></td>
+      </tr>
+      {{/if}}
+      {{#each rows}}
+      <tr>
+        {{#if description}}
+        <td>{{label}}</td>
+        <td>{{description}}</td>
+        {{else}}
+        <td colspan="2">{{label}}</td>
+        {{/if}}
+        <td class="col-price">{{unitPrice}}</td>
+        {{#each cells}}
+        <td class="col-date">{{this}}</td>
+        {{/each}}
+        <td class="col-total">{{total}}</td>
+      </tr>
+      {{/each}}
+    </tbody>
+    {{/each}}
+    <tbody>
+      <tr class="row-total">
+        <td colspan="3" style="text-align: center;">Montant total du contrat</td>
+        {{#each dateTotals}}
+        <td class="col-total">{{this}}</td>
+        {{/each}}
+        <td class="col-total">{{grandTotal}}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  {{#if notes}}
+  <p class="notes"><strong>Précisions :</strong> {{notes}}</p>
+  {{/if}}
+
+  <div class="signature-section">
+    <p style="margin-bottom: 0.8cm;">
+      Les parties attestent avoir pris connaissance des principes de fonctionnement de l’AMAP et s'engagent à
+      les respecter.
+    </p>
+
+    <div class="signature-line">
+      <span>Fait à</span>
+      <span class="signature-field">{{contractCity}}</span>
+      <span>, le</span>
+      <span class="signature-field">{{contractDate}}</span>
+    </div>
+
+    <div class="signature-boxes">
+      <div class="signature-box">
+        <div style="font-weight: bold; margin-bottom: 0.3cm;">Signature de l'adhérent :</div>
+        <div style="height: 2cm; border-bottom: 1px solid #000; margin-top: 1cm;"></div>
+      </div>
+
+      <div class="signature-box" style="text-align: right;">
+        <div style="font-weight: bold; margin-bottom: 0.3cm;">Signature du producteur :</div>
+        <div style="height: 2cm; margin-top: 1cm;"></div>
+        <div class="farmer-signature">
+          <strong>{{producer.name}}</strong><br>
+          {{#if producer.address}}{{producer.address}} {{/if}}{{producer.cityLine}}<br>
+          {{#if producer.phone}}{{producer.phone}}<br>{{/if}}
+          {{producer.email}}
+        </div>
+      </div>
+    </div>
+  </div>
+
+</body>
+
+</html>

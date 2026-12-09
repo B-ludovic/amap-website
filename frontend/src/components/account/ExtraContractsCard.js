@@ -29,6 +29,17 @@ export default function ExtraContractsCard({ contracts, onChange }) {
     setBusyKind(null);
   };
 
+  const download = async (item) => {
+    setBusyKind(item.kind);
+    setFeedback('');
+    try {
+      await api.extraContracts.downloadContract(item.contract);
+    } catch (error) {
+      setFeedback(error.message);
+    }
+    setBusyKind(null);
+  };
+
   return (
     <article className="account-card">
       <div className="account-card-head">
@@ -74,6 +85,18 @@ export default function ExtraContractsCard({ contracts, onChange }) {
                     Voir ma commande
                     <span className="sr-only"> — {item.label}</span>
                   </Link>
+                )}
+
+                {item.contract && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary account-extra-btn"
+                    onClick={() => download(item)}
+                    disabled={busyKind !== null}
+                  >
+                    {busyKind === item.kind ? 'Préparation du PDF…' : 'Télécharger mon contrat'}
+                    <span className="sr-only"> — {item.label}</span>
+                  </button>
                 )}
 
                 {item.action === 'INTEREST' && (

@@ -118,7 +118,7 @@ describe('Carte des contrats œufs et épicerie', () => {
       });
     });
 
-    it('acceptée, saison fermée : numéro, total et chèques, sans bouton ; un contrat sans page n\'a pas de lien', () => {
+    it('acceptée, saison fermée : numéro, total, chèques et contrat PDF ; un contrat sans page n\'a ni lien ni PDF', () => {
       const acceptee = commande('ACCEPTED');
       const vue = extraContractsView([
         contrat('EGGS', 'Contrat œufs', { myOrder: commande('PENDING', { season: { id: 's2', kind: 'EGGS', label: 'Œufs 2027' } }) }),
@@ -137,7 +137,13 @@ describe('Carte des contrats œufs et épicerie', () => {
           summary: `Contrat n° EPI-2027-001 · ${euroCents(1805)} · 2 chèques à l’ordre de « Ferme du test »`,
           lines: acceptee.lines,
         },
+        contract: { id: 'c1', number: 'EPI-2027-001' },
       });
+
+      const oeufsAcceptee = commande('ACCEPTED', { season: { id: 's2', kind: 'EGGS', label: 'Œufs 2027', chequePayee: 'Ferme' } });
+      const [oeufs] = extraContractsView([contrat('EGGS', 'Contrat œufs', { myOrder: oeufsAcceptee })], EMAIL).items;
+      expect(oeufs).toMatchObject({ action: 'ACCEPTED' });
+      expect(oeufs).not.toHaveProperty('contract');
     });
 
     it('refusée, saison ouverte : annoncée au-dessus du formulaire ; le contact requis l\'emporte, sans annonce', () => {

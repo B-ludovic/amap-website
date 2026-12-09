@@ -39,6 +39,8 @@ describe('Limiteurs dédiés des routes publiques', () => {
     ['post', '/api/producer-inquiries', 'producerInquiriesRoutes', 'publicLimiter'],
     ['post', '/api/extra-contracts/EGGS/interest', 'extraContractsRoutes', 'publicLimiter'],
     ['delete', '/api/extra-contracts/GROCERY/interest', 'extraContractsRoutes', 'publicLimiter'],
+    ['get', '/api/extra-contracts/me/orders/42/contract', 'extraContractsRoutes', 'pdfLimiter'],
+    ['get', '/api/extra-contract-seasons/42/orders/43/contract', 'extraContractSeasonsRoutes', 'pdfLimiter'],
   ])('%s %s passe par %s puis %s', (verbe, url, routeur, limiteur) => {
     expect(limiteursAvant(verbe, url, routeur)).toContain(limiteur);
   });
