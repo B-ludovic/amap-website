@@ -64,12 +64,12 @@ describe('La proposition de continuer l\'année suivante', () => {
   });
 
   it('pré-remplit une demande d\'annuel avec la taille et la modalité du contrat, sans le tarif', async () => {
-    const decouverteSolidaire = { ...contrat, type: 'DISCOVERY', basketSize: 'LARGE', pricingType: 'SOLIDARITY', request: { paymentType: '4' } };
+    const decouverteSolidaire = { ...contrat, type: 'DISCOVERY', basketSize: 'LARGE', pricingType: 'SOLIDARITY', request: { paymentType: '4', paymentMethod: 'CHEQUE' } };
 
     await emails.sendRenewalReminderEmail(decouverteSolidaire, adherente);
 
     expect(dernierMessage().html).toContain(
-      'href="https://auxptitspois.test/demande-abonnement?type=ANNUAL&amp;size=LARGE&amp;payment=4"'
+      'href="https://auxptitspois.test/demande-abonnement?type=ANNUAL&amp;size=LARGE&amp;payment=4&amp;method=CHEQUE"'
     );
   });
 

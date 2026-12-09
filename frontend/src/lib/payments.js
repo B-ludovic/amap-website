@@ -20,3 +20,10 @@ export const paymentStatus = (payment) => (
 );
 
 export const isTransfer = (payment) => payment.method === 'TRANSFER';
+
+// « 4 virements », « 1 chèque » : la modalité d'une demande.
+export const requestedPayment = ({ paymentType, paymentMethod }) => {
+  const nombre = Number(paymentType);
+  const mot = paymentMethod === 'TRANSFER' ? 'virement' : 'chèque';
+  return `${nombre} ${mot}${nombre > 1 ? 's' : ''}`;
+};

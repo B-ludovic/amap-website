@@ -12,7 +12,7 @@ import { logAudit } from '../services/audit.service.js';
 import { createSubscriptionWithNumber } from '../services/subscriptionNumber.service.js';
 import { SubscriptionRequestSchema } from '../utils/validation.schemas.js';
 import { normalizeTitleCase } from '../utils/normalize.js';
-import { computeSubscriptionPrice, pricingBySize } from '../utils/subscriptionPricing.js';
+import { computeSubscriptionPrice, pricingBySize, modaliteDuContrat } from '../utils/subscriptionPricing.js';
 import { findGridInForce } from '../services/pricingGrid.service.js';
 import { findUpcomingClosures } from '../services/closure.service.js';
 import { subscriptionOffer } from '../utils/subscriptionCalendar.js';
@@ -87,6 +87,7 @@ export const submitRequest = asyncHandler(async (req, res) => {
     basketSize,
     pricingType,
     paymentType,
+    paymentMethod,
     message,
     street,
     postalCode,
@@ -103,7 +104,7 @@ export const submitRequest = asyncHandler(async (req, res) => {
   }
 
   // Validation
-  const parsed = SubscriptionRequestSchema.safeParse({ type, basketSize, pricingType, paymentType, message, street, postalCode, city });
+  const parsed = SubscriptionRequestSchema.safeParse({ type, basketSize, pricingType, paymentType, paymentMethod, message, street, postalCode, city });
   if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
   const address = normalizeTitleCase(`${parsed.data.street}, ${parsed.data.postalCode} ${parsed.data.city}`);
 
@@ -142,6 +143,7 @@ export const submitRequest = asyncHandler(async (req, res) => {
         basketSize,
         pricingType: 'NORMAL',
         paymentType,
+        paymentMethod: parsed.data.paymentMethod,
         contractStart: offer.contractStart,
         contractEnd: offer.contractEnd,
         deliveredWeeks: offer.deliveredWeeks,
@@ -408,7 +410,10 @@ export const approveAndCreateSubscription = asyncHandler(async (req, res) => {
 
   // 6. Envoyer email de confirmation — la modalité vient de la demande, le
   // contrat ne la porte pas : c'est elle qui dit combien de chèques préparer.
-  await emailService.sendSubscriptionConfirmation(subscription, user, { paymentType: request.paymentType });
+  await emailService.sendSubscriptionConfirmation(subscription, user, {
+    paymentType: request.paymentType,
+    paymentMethod: request.paymentMethod
+  });
 
   await logAudit(req, 'APPROVE_SUBSCRIPTION_REQUEST', 'IMPORTANT', { type: 'SUBSCRIPTION_REQUEST', id, label: user.email }, {
     subscriptionNumber: subscription.subscriptionNumber,
@@ -462,7 +467,8 @@ export const generateContract = asyncHandler(async (req, res) => {
         }
       },
       pickupLocation: true,
-      pricingGrid: true
+      pricingGrid: true,
+      payments: { select: { method: true } }
     }
   });
 
@@ -471,7 +477,8 @@ export const generateContract = asyncHandler(async (req, res) => {
   }
 
   // 3. Générer le PDF
-  const pdfBuffer = await contractService.generateContract(subscription, subscription.user, request.paymentType);
+  const { method, paymentType } = modaliteDuContrat(subscription.payments, request);
+  const pdfBuffer = await contractService.generateContract(subscription, subscription.user, paymentType, method);
 
   // 4. Définir les headers pour le téléchargement
   res.setHeader('Content-Type', 'application/pdf');

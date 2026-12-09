@@ -1,5 +1,6 @@
-/* Trois endroits posent un drapeau avant d'envoyer et le relâchent en cas
-   d'échec : rappel de renouvellement, avis de chèque, newsletter. Un processus
+/* Quatre endroits posent un drapeau avant d'envoyer et le relâchent en cas
+   d'échec : rappel de renouvellement, avis de chèque, avis de virement,
+   newsletter. Un processus
    mort entre les deux laisse le drapeau levé pour toujours.
 
    Le critère est « aucune ligne SENT dans EmailLog », et non « aucune ligne » :
@@ -32,9 +33,9 @@ async function refsRellementServis(kind, refs) {
 }
 
 // Le drapeau retombe à null, le job quotidien réessaiera de lui-même.
-async function relacherDrapeauxSimples({ modele, champ, kind, intitule }) {
+async function relacherDrapeauxSimples({ modele, champ, kind, intitule, filtre = {} }) {
   const candidats = await prisma[modele].findMany({
-    where: { [champ]: { lte: ilYA(GRACE_MS), gte: ilYA(FENETRE_MS) } },
+    where: { ...filtre, [champ]: { lte: ilYA(GRACE_MS), gte: ilYA(FENETRE_MS) } },
     select: { id: true },
   });
 
@@ -98,11 +99,21 @@ export async function releaseOrphanFlags() {
     intitule: 'rappel(s) de renouvellement',
   });
 
+  // Même drapeau pour les deux avis : chacun ne se juge que sur sa trace.
   await relacherDrapeauxSimples({
     modele: 'payment',
     champ: 'reminderSentAt',
     kind: 'CHEQUE_DEPOSIT_NOTICE',
     intitule: 'avis de dépôt de chèque',
+    filtre: { method: 'CHEQUE' },
+  });
+
+  await relacherDrapeauxSimples({
+    modele: 'payment',
+    champ: 'reminderSentAt',
+    kind: 'TRANSFER_DUE_NOTICE',
+    intitule: 'avis de virement',
+    filtre: { method: 'TRANSFER' },
   });
 
   await refermerNewslettersBloquees();

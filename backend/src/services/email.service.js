@@ -2,7 +2,7 @@ import nodemailer from 'nodemailer';
 import DOMPurify from 'isomorphic-dompurify';
 import { prisma } from '../config/database.js';
 import { CONTACT_EMAIL } from '../config/association.js';
-import { euroAmount, splitPayment, formatInstallments } from '../utils/subscriptionPricing.js';
+import { euroAmount, splitPayment, formatInstallments, modaliteDuContrat } from '../utils/subscriptionPricing.js';
 import { overridesOptOut } from './newsletterAudience.service.js';
 import { unsubscribePageUrl, unsubscribeHeaders } from '../utils/unsubscribeToken.js';
 import { estSupprimee } from './emailSuppression.service.js';
@@ -665,13 +665,26 @@ class EmailService {
      où il ne figure sur aucune liste. Le statut du contrat commande donc le
      texte, et le doute penche vers l'attente : on n'annonce jamais une
      activation dont on n'est pas sûr. */
-  async sendSubscriptionConfirmation(subscription, user, { paymentType = null } = {}) {
+  async sendSubscriptionConfirmation(subscription, user, { paymentType = null, paymentMethod = 'CHEQUE', transfers = [] } = {}) {
     const active = subscription.status === 'ACTIVE';
+    const numero = escapeHtml(subscription.subscriptionNumber);
 
     const ordre = 'à l\'ordre de « Les Trois Parcelles »';
     const echeances = paymentType
       ? ` : ${formatInstallments(splitPayment(subscription.price, paymentType))} ${ordre}, à remettre lors d'une distribution`
       : `, par chèque ${ordre}, à remettre lors d'une distribution`;
+
+    const etapeRestante = paymentMethod === 'TRANSFER' && paymentType
+      ? `votre abonnement sera activé dès que l'équipe aura enregistré votre échéancier : ${formatInstallments(splitPayment(subscription.price, paymentType), 'virement')} sur le compte de la ferme Les Trois Parcelles, avec en libellé votre numéro de contrat, ${numero}. L'équipe vous communique les coordonnées bancaires de la ferme.`
+      : `votre abonnement sera activé à réception de votre règlement${echeances}.`;
+
+    const mois = transfers.map((virement) => parisMonthYear(virement.dueDate));
+    const vosVirements = transfers.length === 0 ? '' : `<div class="info-box">
+              <h3>Vos virements</h3>
+              <p>${formatInstallments(transfers.map((virement) => virement.amount), 'virement')}, ${transfers.length > 1 ? 'attendus' : 'attendu'} en ${mois.length > 1 ? `${mois.slice(0, -1).join(', ')} et ${mois.at(-1)}` : mois[0]}, sur le compte de la ferme Les Trois Parcelles.</p>
+              <p>Libellé à indiquer sur chaque virement : <strong>${numero}</strong>.</p>
+              <p>Un avis vous est envoyé un mois avant ${transfers.length > 1 ? 'chacun' : 'son échéance'}.</p>
+            </div>`;
 
     return this.#send({
       from: EMAIL_FROM,
@@ -686,12 +699,12 @@ class EmailService {
               : '<p>Votre demande est validée : le contrat est enregistré à votre nom.</p>'}
             <div class="info-box">
               <h3>Votre abonnement</h3>
-              <p><strong>N° :</strong> ${escapeHtml(subscription.subscriptionNumber)}</p>
+              <p><strong>N° :</strong> ${numero}</p>
               <p><strong>Type :</strong> ${subscription.type === 'ANNUAL' ? 'Abonnement Annuel' : 'Abonnement Découverte'}</p>
               <p><strong>Panier :</strong> ${subscription.basketSize === 'SMALL' ? 'Petit panier (2-4 kg)' : 'Grand panier (6-8 kg)'}</p>
               <p><strong>Période :</strong> du ${parisLongDate(subscription.startDate)} au ${parisLongDate(subscription.endDate)} (${subscription.deliveredWeeks} distributions)</p>
             </div>
-            ${active ? '' : `<div class="warning"><strong>Il reste une étape :</strong> votre abonnement sera activé à réception de votre règlement${echeances}. Tant qu'il ne l'est pas, aucun panier ne vous est réservé le mercredi.</div>`}
+            ${active ? vosVirements : `<div class="warning"><strong>Il reste une étape :</strong> ${etapeRestante} Tant qu'il ne l'est pas, aucun panier ne vous est réservé le mercredi.</div>`}
             <div class="highlight">
               <h3>${active ? 'Retrait de votre panier' : 'Votre point de retrait'}</h3>
               <p><strong>Chaque mercredi de 18h15 à 19h15</strong><br>
@@ -707,17 +720,18 @@ class EmailService {
   }
 
   /* Proposition de continuer l'année suivante, en décembre. Le lien pré-remplit
-     la demande d'un annuel : même taille, et la modalité de la demande qui a
-     créé ce contrat, s'il en vient d'une. Le tarif solidaire ne se demande pas
-     en ligne : l'adhérent solidaire est prévenu que le formulaire affiche le
-     plein tarif. */
+     la demande d'un annuel : même taille, et le moyen et le nombre de
+     règlements de ce contrat, enregistrés ou à défaut demandés. Le tarif
+     solidaire ne se demande pas en ligne : l'adhérent solidaire est prévenu
+     que le formulaire affiche le plein tarif. */
   async sendRenewalReminderEmail(subscription, user) {
     const type = subscription.type === 'ANNUAL' ? 'Annuel' : 'Découverte';
     const nextYear = parisYear(subscription.endDate) + 1;
+    const modalite = modaliteDuContrat(subscription.payments, subscription.request);
     const prefill = new URLSearchParams({
       type: 'ANNUAL',
       size: subscription.basketSize,
-      ...(subscription.request?.paymentType && { payment: subscription.request.paymentType }),
+      ...(modalite && { payment: modalite.paymentType, method: modalite.method }),
     });
 
     return this.#send({
@@ -778,6 +792,41 @@ class EmailService {
         footerNote: rgpdNote(user.email, 'parce qu\'un chèque de votre contrat arrive à échéance'),
       }),
     }, { kind: 'CHEQUE_DEPOSIT_NOTICE', ref: payment.id });
+  }
+
+  // Virement : avis un mois avant le mois où la ferme l'attend.
+  async sendTransferDueNotice({ payment, subscription, user, rang, total }) {
+    const montant = euroAmount(payment.amount);
+    const mois = parisMonthYear(payment.dueDate);
+    const numero = escapeHtml(subscription.subscriptionNumber);
+    const rangTexte = total === 1
+      ? 'Virement unique de votre contrat'
+      : rang === total
+        ? 'Dernier virement de votre contrat'
+        : `${rang}${rang === 1 ? 'er' : 'e'} virement sur ${total}`;
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: user.email,
+      subject: `Votre virement de ${montant} est attendu en ${mois}`,
+      html: renderEmail({
+        title: 'Un virement est attendu',
+        content: `
+            <p>Bonjour ${escapeHtml(user.firstName)},</p>
+            <p>${total === 1 ? 'Le virement' : 'Un des virements'} de votre abonnement est attendu sur le compte de la ferme Les Trois Parcelles en <strong>${mois}</strong>.</p>
+            <div class="info-box">
+              <p class="amount" style="margin:0 0 8px;">${montant}</p>
+              <p>${rangTexte}, abonnement n° ${numero}.</p>
+            </div>
+            <p>Libellé à indiquer : <strong>${numero}</strong>. Si vous avez programmé ce virement, vous n'avez rien à faire.</p>
+            <div class="note">
+              Ce montant est celui inscrit sur votre contrat. Une suspension de panier ne le modifie pas : l'engagement porte sur la saison entière.
+            </div>
+            ${emailButton(`${process.env.FRONTEND_URL}/compte`, 'Voir mes virements')}
+            <p>Merci de votre soutien,<br>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(user.email, 'parce qu\'un virement de votre contrat arrive à échéance'),
+      }),
+    }, { kind: 'TRANSFER_DUE_NOTICE', ref: payment.id });
   }
 
   /* Permanence : Confirmation — proposition acceptée ou placement direct par un admin */

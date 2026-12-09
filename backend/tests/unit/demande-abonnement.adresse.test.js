@@ -50,6 +50,7 @@ const demande = {
   basketSize: 'SMALL',
   pricingType: 'NORMAL',
   paymentType: '1',
+  paymentMethod: 'CHEQUE',
   street: '12 rue des fleurs',
   postalCode: '92140',
   city: 'clamart',

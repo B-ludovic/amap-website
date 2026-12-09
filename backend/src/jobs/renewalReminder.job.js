@@ -32,7 +32,8 @@ export async function checkRenewalReminders(now = new Date()) {
     },
     include: {
       user: { select: { email: true, firstName: true, lastName: true } },
-      request: { select: { paymentType: true } },
+      request: { select: { paymentType: true, paymentMethod: true } },
+      payments: { select: { method: true } },
     },
   });
 

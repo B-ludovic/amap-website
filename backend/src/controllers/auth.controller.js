@@ -640,6 +640,7 @@ const exportMe = asyncHandler(async (req, res) => {
                     basketSize: true,
                     pricingType: true,
                     paymentType: true,
+                    paymentMethod: true,
                     message: true,
                     status: true,
                     createdAt: true,
