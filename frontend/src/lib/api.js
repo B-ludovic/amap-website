@@ -999,6 +999,22 @@ const api = {
       });
     },
 
+    getOpenSeason: async (kind) => fetchAPI(`/extra-contracts/${kind}/season`, { requiresAuth: true }),
+
+    // expectedTotalCents : le total affiché ; s'il ne correspond plus aux prix, le serveur répond SEASON_CHANGED.
+    createOrder: async (kind, order) => fetchAPI(`/extra-contracts/${kind}/orders`, {
+      method: 'POST',
+      body: order,
+      requiresAuth: true,
+    }),
+
+    getMyOrders: async () => fetchAPI('/extra-contracts/me/orders', { requiresAuth: true }),
+
+    withdrawOrder: async (id) => fetchAPI(`/extra-contracts/me/orders/${id}/withdraw`, {
+      method: 'POST',
+      requiresAuth: true,
+    }),
+
     getAll: async (params = {}) => {
       const queryString = new URLSearchParams(params).toString();
       return fetchAPI(`/extra-contracts${queryString ? `?${queryString}` : ''}`, {

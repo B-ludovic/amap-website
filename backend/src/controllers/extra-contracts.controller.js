@@ -28,19 +28,22 @@ const sorteDemandee = (req) => {
 
 // Chaque contrat, son état et la demande de l'adhérent : le navigateur n'a rien à décider.
 export const getMyExtraContracts = asyncHandler(async (req, res) => {
-  const [contactRequired, demandes] = await Promise.all([
+  const [contactRequired, demandes, saisons] = await Promise.all([
     needsContact(req.user.id, new Date()),
     prisma.extraContractRequest.findMany({ where: { userId: req.user.id }, select: MA_DEMANDE }),
+    prisma.extraContractSeason.findMany({ where: { status: 'OPEN' }, select: { id: true, kind: true, label: true } }),
   ]);
 
   const data = Object.entries(EXTRA_CONTRACTS).map(([kind, { label, status }]) => {
     const demande = demandes.find((d) => d.kind === kind);
+    const saison = saisons.find((s) => s.kind === kind);
     return {
       kind,
       label,
       status,
       contactRequired,
       myRequest: demande ? { status: demande.status, createdAt: demande.createdAt } : null,
+      season: saison ? { id: saison.id, label: saison.label } : null,
     };
   });
 

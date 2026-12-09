@@ -9,22 +9,17 @@ import { useModal } from '../../../../../contexts/ModalContext';
 import ExtraSeasonModal from '../../../../../components/admin/ExtraSeasonModal';
 import ExtraSeasonDateModal from '../../../../../components/admin/ExtraSeasonDateModal';
 import ExtraSeasonProductModal from '../../../../../components/admin/ExtraSeasonProductModal';
-import { DAYS_LONG, dayMonthYearLong, toDate } from '../../../../../lib/format';
+import { dayMonthYearLong } from '../../../../../lib/format';
 import {
   KIND_LABELS,
   SEASON_STATUS,
   count,
+  deliveryDay,
   euroCents,
   groupByFamily,
   moveWithinFamily,
 } from '../../../../../lib/extraContractSeasons';
 import '../../../../../styles/admin/extra-contracts.css';
-
-// « Mercredi 1er septembre 2027 »
-const deliveryDay = (value) => {
-  const day = DAYS_LONG[toDate(value).getDay()];
-  return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${dayMonthYearLong(value)}`;
-};
 
 const cheques = (n) => (n === 1 ? 'en 1 fois' : `en 1 à ${n} fois`);
 

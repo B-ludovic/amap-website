@@ -2,6 +2,9 @@ import { dayMonthYearLong } from './format';
 
 const AVAILABILITY = { SOON: 'Bientôt disponible' };
 
+// Les contrats qui ont leur formulaire ; les œufs attendent le leur.
+export const ORDER_PAGES = { GROCERY: '/compte/contrat-epicerie' };
+
 const mailto = (email, subject) => `mailto:${email}?subject=${encodeURIComponent(subject)}`;
 
 export const CONTACT_PHRASE = 'Pour ce contrat, l’équipe fait le point avec vous : écrivez-nous.';
@@ -9,7 +12,7 @@ export const SUPPORT_NOTE = 'Vous êtes accompagné·e par le Secours Catholique
 export const LOAD_ERROR = 'Les contrats œufs et épicerie n’ont pas pu être chargés. Réessayez dans un instant.';
 export const ARCHIVED_NOTE = 'L’équipe a clos le suivi de votre intérêt. Vous pouvez le redire à tout moment.';
 
-function itemView({ kind, label, status, contactRequired, myRequest }, contactEmail) {
+function itemView({ kind, label, status, contactRequired, myRequest, season }, contactEmail) {
   const view = { kind, label, availability: AVAILABILITY[status] ?? status };
 
   if (contactRequired) {
@@ -19,6 +22,9 @@ function itemView({ kind, label, status, contactRequired, myRequest }, contactEm
       text: CONTACT_PHRASE,
       mailto: mailto(contactEmail, label),
     };
+  }
+  if (season && ORDER_PAGES[kind]) {
+    return { ...view, availability: 'Commandes ouvertes', action: 'ORDER', text: season.label, href: ORDER_PAGES[kind] };
   }
   if (myRequest?.status === 'ARCHIVED') {
     return { ...view, action: 'INTEREST', text: ARCHIVED_NOTE };

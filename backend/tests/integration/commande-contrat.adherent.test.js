@@ -137,7 +137,7 @@ describe('Saison ouverte vue par l\'adhérent', () => {
     expect((await appel('GET', '/extra-contracts/me/orders')).statut).toBe(401);
   });
 
-  it('montre les seules livraisons à venir, les produits dans l\'ordre de l\'équipe, et rien pour une sorte sans saison', async () => {
+  it('annonce la saison ouverte, montre ses seules livraisons à venir et ses produits dans l\'ordre de l\'équipe, rien pour une sorte sans saison', async () => {
     const lea = await adherent();
     const { statut, corps } = await appel('GET', '/extra-contracts/GROCERY/season', { cookie: lea.cookie });
 
@@ -145,6 +145,12 @@ describe('Saison ouverte vue par l\'adhérent', () => {
     expect(corps.data.season).toMatchObject({ id: s.saison.id, maxChequeCount: 3, producer: { name: ferme.name } });
     expect(corps.data.season.dates.map((d) => d.id)).toEqual([s.mars.id, s.juin.id]);
     expect(corps.data.season.products.map((p) => p.id)).toEqual([s.confiture.id, s.miel.id]);
+
+    const contrats = await appel('GET', '/extra-contracts/me', { cookie: lea.cookie });
+    expect(contrats.corps.data.map((c) => [c.kind, c.season])).toEqual([
+      ['EGGS', null],
+      ['GROCERY', { id: s.saison.id, label: s.saison.label }],
+    ]);
 
     const oeufs = await appel('GET', '/extra-contracts/EGGS/season', { cookie: lea.cookie });
     expect(oeufs).toMatchObject({ statut: 200, corps: { data: { season: null } } });

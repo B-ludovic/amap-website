@@ -85,8 +85,8 @@ describe('Lecture des contrats œufs et épicerie', () => {
 
     expect(statut).toBe(200);
     expect(corps.data).toEqual([
-      { kind: 'EGGS', label: 'Contrat œufs', status: 'SOON', contactRequired: false, myRequest: null },
-      { kind: 'GROCERY', label: 'Contrat épicerie', status: 'SOON', contactRequired: false, myRequest: null },
+      { kind: 'EGGS', label: 'Contrat œufs', status: 'SOON', contactRequired: false, myRequest: null, season: null },
+      { kind: 'GROCERY', label: 'Contrat épicerie', status: 'SOON', contactRequired: false, myRequest: null, season: null },
     ]);
   });
 });

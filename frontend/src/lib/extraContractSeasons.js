@@ -1,4 +1,4 @@
-import { euro, plural } from './format';
+import { DAYS_LONG, dayMonthYearLong, euro, plural, toDate } from './format';
 
 export const KIND_LABELS = { EGGS: 'Contrat œufs', GROCERY: 'Contrat épicerie' };
 
@@ -22,6 +22,12 @@ export const centsToField = (cents) => `${Math.floor(cents / 100)},${String(cent
 export const euroCents = (cents) => euro(cents / 100);
 
 export const count = (n, singular, pluralForm) => `${n} ${plural(n, singular, pluralForm)}`;
+
+// « Mercredi 1er septembre 2027 »
+export const deliveryDay = (value) => {
+  const day = DAYS_LONG[toDate(value).getDay()];
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${dayMonthYearLong(value)}`;
+};
 
 /* Familles dans l'ordre de leur premier produit, produits dans l'ordre reçu
    (rang croissant). Un produit sans famille forme la sienne. */
