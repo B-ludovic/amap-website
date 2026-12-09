@@ -34,7 +34,7 @@ const faqSchema = {
       name: 'Les produits sont-ils toujours bio ?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: "Oui, tous nos producteurs partenaires pratiquent une agriculture biologique ou en conversion vers le bio. Les légumes sont cultivés sans pesticides ni engrais chimiques. Certains producteurs sont certifiés AB (Agriculture Biologique), d'autres s'inscrivent dans une démarche équivalente sans avoir encore la certification officielle."
+        text: "Pas forcément. Certains de nos producteurs partenaires sont certifiés Agriculture Biologique, d'autres sont en conversion ou ne sont pas certifiés. Sur la page « Nos producteurs », un badge signale les fermes certifiées ou en conversion."
       }
     },
     {
