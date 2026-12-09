@@ -5,6 +5,10 @@ import {
   withdrawInterest,
   getAllExtraContractRequests,
   updateExtraContractRequestStatus,
+  getOpenSeason,
+  createExtraContractOrder,
+  getMyExtraContractOrders,
+  withdrawExtraContractOrder,
 } from '../controllers/extra-contracts.controller.js';
 import { authMiddleware } from '../middlewares/auth.middleware.js';
 import { adminOnly } from '../middlewares/role.middleware.js';
@@ -16,6 +20,10 @@ const router = express.Router();
 router.get('/me', authMiddleware, getMyExtraContracts);
 router.post('/:kind/interest', authMiddleware, expressInterest);
 router.delete('/:kind/interest', authMiddleware, withdrawInterest);
+router.get('/me/orders', authMiddleware, getMyExtraContractOrders);
+router.post('/me/orders/:id/withdraw', authMiddleware, withdrawExtraContractOrder);
+router.get('/:kind/season', authMiddleware, getOpenSeason);
+router.post('/:kind/orders', authMiddleware, createExtraContractOrder);
 
 // Routes admin
 router.get('/', authMiddleware, adminOnly, adminLimiter, getAllExtraContractRequests);

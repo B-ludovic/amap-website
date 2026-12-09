@@ -1,0 +1,39 @@
+import { Router } from 'express';
+import { authMiddleware } from '../middlewares/auth.middleware.js';
+import { adminOnly } from '../middlewares/role.middleware.js';
+import { adminLimiter } from '../middlewares/rateLimit.middleware.js';
+import {
+  listSeasons,
+  getSeason,
+  createSeason,
+  updateSeason,
+  updateSeasonStatus,
+  addSeasonDate,
+  updateSeasonDate,
+  deleteSeasonDate,
+  addSeasonProduct,
+  updateSeasonProduct,
+  deleteSeasonProduct,
+  reorderSeasonProducts
+} from '../controllers/extra-contract-seasons.controller.js';
+
+const router = Router();
+const admin = [authMiddleware, adminOnly, adminLimiter];
+
+router.get('/', ...admin, listSeasons);
+router.post('/', ...admin, createSeason);
+router.get('/:id', ...admin, getSeason);
+router.put('/:id', ...admin, updateSeason);
+router.put('/:id/status', ...admin, updateSeasonStatus);
+
+router.post('/:id/dates', ...admin, addSeasonDate);
+router.put('/:id/dates/:dateId', ...admin, updateSeasonDate);
+router.delete('/:id/dates/:dateId', ...admin, deleteSeasonDate);
+
+router.post('/:id/products', ...admin, addSeasonProduct);
+// Avant /:productId, qui prendrait « order » pour un identifiant.
+router.put('/:id/products/order', ...admin, reorderSeasonProducts);
+router.put('/:id/products/:productId', ...admin, updateSeasonProduct);
+router.delete('/:id/products/:productId', ...admin, deleteSeasonProduct);
+
+export default router;

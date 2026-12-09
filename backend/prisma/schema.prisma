@@ -43,6 +43,7 @@ model User {
   subscriptions       Subscription[]
   subscriptionRequests SubscriptionRequest[]
   extraContractRequests ExtraContractRequest[]
+  extraContractOrders ExtraContractOrder[]
   shiftVolunteers     ShiftVolunteer[]
   newsletters         Newsletter[]
   recipes             Recipe[]
@@ -145,7 +146,8 @@ enum RequestStatus {
 
 /* Contrats œufs et épicerie, tenus à part de Subscription, que tout le site lit
    comme le contrat légumes. Sans conditions connues, une ligne vaut intérêt :
-   PENDING = reçu, IN_PROGRESS = l'équipe a pris contact. */
+   PENDING = reçu, IN_PROGRESS = l'équipe a pris contact, ARCHIVED = l'équipe ne
+   compte plus la personne (raison dans la note) ; l'adhérent peut se redéclarer. */
 model ExtraContractRequest {
   id          String            @id @default(uuid())
   userId      String
@@ -169,6 +171,121 @@ model ExtraContractRequest {
 enum ExtraContractKind {
   EGGS
   GROCERY
+}
+
+// Une saison par sorte de contrat et par année, saisie par l'équipe.
+model ExtraContractSeason {
+  id             String                    @id @default(uuid())
+  kind           ExtraContractKind
+  label          String
+  producerId     String
+  maxChequeCount Int                       @default(1)
+  chequePayee    String
+  status         ExtraContractSeasonStatus @default(DRAFT)
+
+  producer Producer               @relation(fields: [producerId], references: [id], onDelete: Restrict)
+  dates    ExtraContractDate[]
+  products ExtraContractProduct[]
+  orders   ExtraContractOrder[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([kind, status])
+  @@index([producerId])
+}
+
+enum ExtraContractSeasonStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+// Les lignes pointent la date par son id : la déplacer déplace ce qui y est commandé.
+model ExtraContractDate {
+  id       String   @id @default(uuid())
+  seasonId String
+  date     DateTime
+
+  season ExtraContractSeason      @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  lines  ExtraContractOrderLine[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([seasonId, date])
+}
+
+// Un nouveau prix vaut pour les commandes envoyées ensuite : chaque ligne garde le sien.
+model ExtraContractProduct {
+  id             String  @id @default(uuid())
+  seasonId       String
+  family         String?
+  label          String
+  description    String? @db.Text
+  unitPriceCents Int
+  position       Int     @default(0)
+
+  season ExtraContractSeason      @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  lines  ExtraContractOrderLine[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([seasonId, position])
+}
+
+/**
+ * La demande et le contrat sont une même ligne : le numéro (EPI-2027-001) se
+ * pose à l'acceptation. Restrict vers le compte et la commande : la purge RGPD
+ * retire elle-même lignes puis commandes.
+ */
+model ExtraContractOrder {
+  id          String                   @id @default(uuid())
+  number      String?                  @unique
+  userId      String
+  seasonId    String
+  status      ExtraContractOrderStatus @default(PENDING)
+  chequeCount Int
+  notes       String?                  @db.Text
+  adminNotes  String?                  @db.Text
+  totalCents  Int
+  processedAt DateTime?
+  processedBy String?
+
+  user   User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  season ExtraContractSeason      @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  lines  ExtraContractOrderLine[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([seasonId, status])
+}
+
+enum ExtraContractOrderStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+model ExtraContractOrderLine {
+  id             String @id @default(uuid())
+  orderId        String
+  productId      String
+  dateId         String
+  quantity       Int
+  unitPriceCents Int
+
+  order   ExtraContractOrder   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  product ExtraContractProduct @relation(fields: [productId], references: [id], onDelete: Restrict)
+  date    ExtraContractDate    @relation(fields: [dateId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, productId, dateId])
+  @@index([productId])
+  @@index([dateId])
 }
 
 
@@ -197,6 +314,7 @@ model Producer {
   products    Product[]
   absences    ProducerAbsence[]
   accounts    User[]
+  extraContractSeasons ExtraContractSeason[]
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -934,6 +1052,17 @@ enum AuditAction {
   CREATE_PRICING_GRID
   DELETE_PRICING_GRID
   FAILED_PRICING_GRID_WRITE
+  // Saisons des contrats œufs et épicerie : saison, dates, produits et prix
+  CREATE_EXTRA_CONTRACT_SEASON
+  UPDATE_EXTRA_CONTRACT_SEASON
+  OPEN_EXTRA_CONTRACT_SEASON
+  CLOSE_EXTRA_CONTRACT_SEASON
+  CREATE_EXTRA_CONTRACT_DATE
+  UPDATE_EXTRA_CONTRACT_DATE
+  DELETE_EXTRA_CONTRACT_DATE
+  CREATE_EXTRA_CONTRACT_PRODUCT
+  UPDATE_EXTRA_CONTRACT_PRODUCT
+  DELETE_EXTRA_CONTRACT_PRODUCT
 }
 
 enum AuditSeverity {

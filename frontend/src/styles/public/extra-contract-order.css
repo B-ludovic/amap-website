@@ -1,0 +1,171 @@
+/* Commande du contrat épicerie : la mise en page de la demande d'abonnement
+   (subscription-request.css), plus les familles repliables du tableau
+   produits × livraisons. */
+
+.extra-order-families {
+  display: grid;
+  gap: 12px;
+}
+
+.extra-order-family {
+  border: var(--border-width) solid var(--border-card);
+  border-radius: var(--border-radius-md);
+  background-color: var(--surface-page);
+}
+
+.extra-order-family-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 16px 18px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.extra-order-family-head::-webkit-details-marker {
+  display: none;
+}
+
+.extra-order-family-head::after {
+  content: '+';
+  font-family: var(--font-mono);
+  color: var(--terracotta);
+}
+
+.extra-order-family[open] > .extra-order-family-head::after {
+  content: '−';
+}
+
+.extra-order-family-head:hover {
+  background-color: var(--surface-hover);
+}
+
+.extra-order-family-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+}
+
+.extra-order-family-meta {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.extra-order-products {
+  list-style: none;
+  margin: 0;
+  padding: 0 18px;
+}
+
+.extra-order-product {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 24px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: var(--border-width) solid var(--border-card);
+}
+
+.extra-order-product-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.extra-order-product-name {
+  font-size: 15px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.extra-order-product-desc {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.extra-order-product-price {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--terracotta);
+}
+
+.extra-order-cells {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 64px;
+  gap: 8px;
+}
+
+.extra-order-cell {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+
+.extra-order-cell-date {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.extra-order-qty {
+  width: 100%;
+  padding: 8px 4px;
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.extra-order-payee {
+  margin-top: 10px;
+}
+
+.extra-order-submit {
+  display: grid;
+  gap: 12px;
+}
+
+.extra-order-feedback {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.extra-order-feedback:empty {
+  display: none;
+}
+
+/* Sous 760 px, les cases passent sous le produit et vont à la ligne au besoin. */
+@media (max-width: 760px) {
+  .extra-order-product {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .extra-order-cells {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  }
+
+  .extra-order-family-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 16px;
+  }
+
+  .extra-order-family-meta {
+    grid-row: 2;
+    white-space: normal;
+  }
+
+  .extra-order-family-head::after {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+}

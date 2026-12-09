@@ -1,0 +1,386 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useAuth } from '../../../contexts/AuthContext';
+import { useModal } from '../../../contexts/ModalContext';
+import api from '../../../lib/api';
+import { CONTACT_EMAIL } from '../../../constants/association';
+import { CONTACT_PHRASE } from '../../../lib/extraContracts';
+import { count, deliveryDay, euroCents, groupByFamily } from '../../../lib/extraContractSeasons';
+import {
+  cellKey,
+  cellsTotal,
+  cleanQuantity,
+  orderLines,
+  orderPageState,
+  quantitiesFromOrder,
+  shortDay,
+} from '../../../lib/extraContractOrder';
+import { dayMonthYearLong } from '../../../lib/format';
+import '../../../styles/public/subscription-request.css';
+import '../../../styles/public/extra-contract-order.css';
+
+const KIND = 'GROCERY';
+const FORM_ID = 'extra-order-form';
+const mailto = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Contrat épicerie')}`;
+
+async function readAll() {
+  const [season, contracts, orders] = await Promise.all([
+    api.extraContracts.getOpenSeason(KIND),
+    api.extraContracts.getMine(),
+    api.extraContracts.getMyOrders(),
+  ]);
+  return {
+    season: season.data.season,
+    contract: contracts.data.find((contract) => contract.kind === KIND) ?? null,
+    orders: orders.data,
+  };
+}
+
+function Panel({ eyebrow, title, children, action = null }) {
+  return (
+    <div className="subrequest-page">
+      <div className="container">
+        <div className="subrequest-done">
+          <p className="eyebrow">{eyebrow}</p>
+          <h1 className="subrequest-title">{title}</h1>
+          {children}
+          <div className="subrequest-done-actions">
+            {action}
+            <Link href="/compte" className="btn btn-secondary btn-lg">Retour à mon compte</Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function ContratEpiceriePage() {
+  const router = useRouter();
+  const { user, loading, isAuthenticated } = useAuth();
+  const { showConfirm } = useModal();
+
+  const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [quantities, setQuantities] = useState({});
+  const [chequeCount, setChequeCount] = useState(1);
+  const [notes, setNotes] = useState('');
+  const [sending, setSending] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [sent, setSent] = useState(null);
+
+  useEffect(() => {
+    if (!loading && !isAuthenticated) router.push('/auth/login');
+  }, [isAuthenticated, loading, router]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    let cancelled = false;
+    readAll()
+      .then((next) => { if (!cancelled) setData(next); })
+      .catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [isAuthenticated]);
+
+  const reload = useCallback(async () => {
+    try {
+      setData(await readAll());
+    } catch {
+      setFailed(true);
+    }
+  }, []);
+
+  if (loading || !user || (!data && !failed)) {
+    return (
+      <div className="subrequest-page">
+        <div className="container"><p className="subrequest-lede">Chargement…</p></div>
+      </div>
+    );
+  }
+
+  if (failed) {
+    return (
+      <Panel eyebrow="Contrat épicerie" title="Lecture impossible.">
+        <p className="subrequest-lede">Le contrat n’a pas pu être chargé. Réessayez dans un instant.</p>
+      </Panel>
+    );
+  }
+
+  const { season } = data;
+
+  if (sent) {
+    return (
+      <Panel eyebrow="Commande envoyée" title="C’est envoyé.">
+        <p className="subrequest-lede">
+          Votre commande de {euroCents(sent.totalCents)} est en attente : elle devient votre
+          contrat quand l’équipe l’accepte.
+        </p>
+      </Panel>
+    );
+  }
+
+  const view = orderPageState({ ...data, emailVerified: user.emailVerified });
+
+  if (view.state === 'CLOSED') {
+    return (
+      <Panel eyebrow="Contrat épicerie" title="Pas de commande en cours.">
+        <p className="subrequest-lede">Le contrat épicerie n’est pas ouvert aux commandes pour l’instant.</p>
+      </Panel>
+    );
+  }
+
+  const title = `${season.label}.`;
+
+  if (view.state === 'ACCEPTED') {
+    return (
+      <Panel eyebrow="Contrat épicerie" title={title}>
+        <p className="subrequest-lede">
+          Votre commande {view.order.number} de {euroCents(view.order.totalCents)} est acceptée :
+          c’est votre contrat. Pour la modifier, <a href={mailto}>écrivez à l’AMAP</a>.
+        </p>
+      </Panel>
+    );
+  }
+
+  if (view.state === 'PENDING') {
+    const { order } = view;
+    const withdraw = () => showConfirm(
+      'Retirer votre commande pour la modifier ?',
+      'Le formulaire se rouvre avec vos quantités ; la nouvelle commande prend les prix du jour.',
+      async () => {
+        setFeedback('');
+        try {
+          await api.extraContracts.withdrawOrder(order.id);
+          setQuantities(quantitiesFromOrder(order));
+          setChequeCount(order.chequeCount);
+          setNotes(order.notes ?? '');
+        } catch (error) {
+          setFeedback(error.message);
+        }
+        await reload();
+      }
+    );
+    return (
+      <Panel
+        eyebrow="Contrat épicerie"
+        title={title}
+        action={(
+          <button type="button" className="btn btn-primary btn-lg" onClick={withdraw}>
+            Retirer pour la modifier
+          </button>
+        )}
+      >
+        <p className="subrequest-lede">
+          Votre commande du {dayMonthYearLong(order.createdAt)}, de {euroCents(order.totalCents)},
+          attend la validation de l’équipe.
+        </p>
+        <p className="extra-order-feedback" role="status">{feedback}</p>
+      </Panel>
+    );
+  }
+
+  if (view.state === 'CONTACT') {
+    return (
+      <Panel eyebrow="Contrat épicerie" title={title}>
+        <p className="subrequest-lede">{CONTACT_PHRASE} <a href={mailto}>Écrire à l’AMAP</a></p>
+      </Panel>
+    );
+  }
+
+  if (view.state === 'UNVERIFIED') {
+    return (
+      <Panel eyebrow="Contrat épicerie" title={title}>
+        <p className="subrequest-lede">
+          Confirmez votre adresse email avant de commander : le lien se renvoie depuis votre compte.
+        </p>
+      </Panel>
+    );
+  }
+
+  if (view.state === 'NO_DATES') {
+    return (
+      <Panel eyebrow="Contrat épicerie" title={title}>
+        <p className="subrequest-lede">Toutes les livraisons de cette saison sont passées.</p>
+      </Panel>
+    );
+  }
+
+  const groups = groupByFamily(season.products);
+  const total = cellsTotal(season.products, season.dates, quantities).cents;
+  const cheques = Math.min(chequeCount, season.maxChequeCount);
+
+  const setQuantity = (productId, dateId, value) => {
+    setQuantities((current) => ({ ...current, [cellKey(productId, dateId)]: cleanQuantity(value) }));
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    const lines = orderLines(season, quantities);
+    if (!lines.length) {
+      setFeedback('Choisissez au moins un produit.');
+      return;
+    }
+    setSending(true);
+    setFeedback('');
+    try {
+      const response = await api.extraContracts.createOrder(KIND, {
+        seasonId: season.id,
+        chequeCount: cheques,
+        notes,
+        expectedTotalCents: total,
+        lines,
+      });
+      setSent(response.data);
+    } catch (error) {
+      setFeedback(error.message);
+      // Saison, prix ou commande ont bougé : la page relit tout, les quantités saisies restent.
+      if (error.status === 409 || error.status === 403) await reload();
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="subrequest-page">
+      <div className="container">
+        <div className="subrequest-head">
+          <p className="eyebrow">Contrat épicerie · {season.producer.name}</p>
+          <h1 className="subrequest-title">{title}</h1>
+          <p className="subrequest-lede">
+            Indiquez une quantité par produit et par livraison ; elle peut changer d’une livraison
+            à l’autre. L’équipe valide votre commande avant qu’elle devienne votre contrat.
+          </p>
+        </div>
+
+        <div className="subrequest-layout">
+          <form id={FORM_ID} onSubmit={submit} noValidate>
+            <section className="subrequest-section">
+              <h2 className="eyebrow">Produits</h2>
+              <div className="extra-order-families">
+                {groups.map((group) => {
+                  const picked = cellsTotal(group.products, season.dates, quantities);
+                  return (
+                    <details key={group.products[0].id} className="extra-order-family">
+                      <summary className="extra-order-family-head">
+                        <span className="extra-order-family-name">{group.family ?? 'Autres produits'}</span>
+                        <span className="extra-order-family-meta">
+                          {picked.chosen
+                            ? `${count(picked.chosen, 'produit choisi', 'produits choisis')} · ${euroCents(picked.cents)}`
+                            : count(group.products.length, 'produit', 'produits')}
+                        </span>
+                      </summary>
+                      <ul className="extra-order-products">
+                        {group.products.map((product) => (
+                          <li key={product.id} className="extra-order-product">
+                            <div className="extra-order-product-info">
+                              <span className="extra-order-product-name">{product.label}</span>
+                              {product.description && (
+                                <span className="extra-order-product-desc">{product.description}</span>
+                              )}
+                              <span className="extra-order-product-price">{euroCents(product.unitPriceCents)}</span>
+                            </div>
+                            <div className="extra-order-cells">
+                              {season.dates.map((date) => (
+                                <label key={date.id} className="extra-order-cell">
+                                  <span className="extra-order-cell-date">{shortDay(date.date)}</span>
+                                  <span className="sr-only">{product.label}, quantité</span>
+                                  <input
+                                    className="input extra-order-qty"
+                                    inputMode="numeric"
+                                    autoComplete="off"
+                                    placeholder="0"
+                                    value={quantities[cellKey(product.id, date.id)] ?? ''}
+                                    onChange={(event) => setQuantity(product.id, date.id, event.target.value)}
+                                  />
+                                </label>
+                              ))}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="subrequest-section">
+              <h2 className="eyebrow">Précisions</h2>
+              <div className="field">
+                <label className="field-label" htmlFor="notes">Précisions pour l’équipe</label>
+                <textarea
+                  id="notes"
+                  className="textarea"
+                  rows="3"
+                  maxLength={1000}
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  aria-describedby="notes-hint"
+                />
+                <span id="notes-hint" className="field-hint">
+                  Une variété, un type, une question : l’équipe les lit avec votre commande.
+                </span>
+              </div>
+            </section>
+          </form>
+
+          <aside className="subrequest-side">
+            <div className="side-card">
+              <div className="side-card-head">
+                <h2 className="side-card-title">Récapitulatif</h2>
+              </div>
+              <div className="side-card-body">
+                <div className="side-block">
+                  <div className="split-list">
+                    {season.dates.map((date) => (
+                      <div key={date.id} className="split-row">
+                        <span className="split-label">{deliveryDay(date.date)}</span>
+                        <span className="split-value">
+                          {euroCents(cellsTotal(season.products, [date], quantities).cents)}
+                        </span>
+                      </div>
+                    ))}
+                    <div className="split-row subrequest-price-row">
+                      <span className="split-label">Total du contrat</span>
+                      <span className="split-value">{euroCents(total)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="side-block">
+                  {season.maxChequeCount > 1 ? (
+                    <>
+                      <label className="side-block-label" htmlFor="chequeCount">Règlement</label>
+                      <select
+                        id="chequeCount"
+                        className="select"
+                        value={cheques}
+                        onChange={(event) => setChequeCount(Number(event.target.value))}
+                      >
+                        {Array.from({ length: season.maxChequeCount }, (_, index) => index + 1).map((n) => (
+                          <option key={n} value={n}>{count(n, 'chèque', 'chèques')}</option>
+                        ))}
+                      </select>
+                    </>
+                  ) : (
+                    <p className="side-block-label">Règlement en 1 chèque</p>
+                  )}
+                  <p className="subrequest-note extra-order-payee">À l’ordre de « {season.chequePayee} ».</p>
+                </div>
+
+                <div className="side-block extra-order-submit">
+                  <button type="submit" form={FORM_ID} className="form-submit" disabled={sending}>
+                    {sending ? 'Envoi en cours…' : 'Envoyer ma commande'}
+                  </button>
+                  <p className="extra-order-feedback" role="status">{feedback}</p>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}

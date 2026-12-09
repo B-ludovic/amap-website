@@ -46,8 +46,8 @@ class HttpNotFoundError extends HttpError {
 
 // 409 - conflit (doublon, état invalide, etc)
 class HttpConflictError extends HttpError {
-  constructor(message = 'Conflit détecté. Cette action ne peut pas être effectuée.') {
-    super(message, httpStatusCodes.CONFLICT);
+  constructor(message = 'Conflit détecté. Cette action ne peut pas être effectuée.', code) {
+    super(message, httpStatusCodes.CONFLICT, code);
   }
 }
 

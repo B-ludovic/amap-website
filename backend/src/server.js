@@ -32,6 +32,7 @@ import pricingGridsRoutes from './routes/pricing-grids.routes.js';
 import producerAbsencesRoutes from './routes/producer-absences.routes.js';
 import producerAccessRequestsRoutes from './routes/producer-access-requests.routes.js';
 import extraContractsRoutes from './routes/extra-contracts.routes.js';
+import extraContractSeasonsRoutes from './routes/extra-contract-seasons.routes.js';
 import producerSpaceRoutes from './routes/producer-space.routes.js';
 import emailsRoutes from './routes/emails.routes.js';
 import jobsRoutes from './routes/jobs.routes.js';
@@ -285,6 +286,7 @@ app.use('/api/producer-access-requests', producerAccessRequestsRoutes);
 // Écritures seules (POST et DELETE) ; compteur partagé avec les formulaires publics.
 app.use('/api/extra-contracts/:kind/interest', publicLimiter);
 app.use('/api/extra-contracts', extraContractsRoutes);
+app.use('/api/extra-contract-seasons', extraContractSeasonsRoutes);
 app.use('/api/producer', producerSpaceRoutes);
 app.use('/api/emails/brevo', webhookLimiter);
 app.use('/api/emails', emailsRoutes);

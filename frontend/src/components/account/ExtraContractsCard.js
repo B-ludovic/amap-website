@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import api from '../../lib/api';
 import { extraContractsView } from '../../lib/extraContracts';
 import { CONTACT_EMAIL } from '../../constants/association';
@@ -48,7 +49,7 @@ export default function ExtraContractsCard({ contracts, onChange }) {
                   <div className="account-extra-name">{item.label}</div>
                   <div className="account-extra-meta">
                     {item.availability}
-                    {item.action === 'WITHDRAW' && ` · ${item.text}`}
+                    {item.action !== 'CONTACT' && item.text && ` · ${item.text}`}
                   </div>
                   {item.action === 'CONTACT' && (
                     <p className="account-extra-contact">
@@ -56,6 +57,13 @@ export default function ExtraContractsCard({ contracts, onChange }) {
                     </p>
                   )}
                 </div>
+
+                {item.action === 'ORDER' && (
+                  <Link href={item.href} className="btn btn-primary account-extra-btn">
+                    Remplir le contrat
+                    <span className="sr-only"> — {item.label}</span>
+                  </Link>
+                )}
 
                 {item.action === 'INTEREST' && (
                   <button

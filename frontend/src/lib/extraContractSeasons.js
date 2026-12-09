@@ -1,0 +1,60 @@
+import { DAYS_LONG, dayMonthYearLong, euro, plural, toDate } from './format';
+
+export const KIND_LABELS = { EGGS: 'Contrat œufs', GROCERY: 'Contrat épicerie' };
+
+export const SEASON_STATUS = {
+  DRAFT: { label: 'Brouillon', tone: '' },
+  OPEN: { label: 'Ouverte', tone: 'admin-badge-green' },
+  CLOSED: { label: 'Fermée', tone: 'admin-badge-ink' },
+};
+
+/* « 3,50 », « 3.5 » ou « 3 » → 350 centimes, sans passer par un flottant :
+   3,50 × 100 vaut 350,00000000000006. Vide ou illisible → null. */
+export function parseEuros(value) {
+  const match = String(value ?? '').trim().match(/^(\d{1,6})(?:[.,](\d{1,2}))?$/);
+  if (!match) return null;
+  return Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+}
+
+// 350 → « 3,50 », pour remplir le champ.
+export const centsToField = (cents) => `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`;
+
+export const euroCents = (cents) => euro(cents / 100);
+
+export const count = (n, singular, pluralForm) => `${n} ${plural(n, singular, pluralForm)}`;
+
+// « Mercredi 1er septembre 2027 »
+export const deliveryDay = (value) => {
+  const day = DAYS_LONG[toDate(value).getDay()];
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${dayMonthYearLong(value)}`;
+};
+
+/* Familles dans l'ordre de leur premier produit, produits dans l'ordre reçu
+   (rang croissant). Un produit sans famille forme la sienne. */
+export function groupByFamily(products) {
+  const groups = [];
+  for (const product of products) {
+    const last = groups.at(-1);
+    const group = groups.find((item) => item.family === product.family && (product.family !== null || item === last));
+    if (group) group.products.push(product);
+    else groups.push({ family: product.family, products: [product] });
+  }
+  return groups;
+}
+
+/* Nouvel ordre complet après avoir monté (-1) ou descendu (+1) un produit dans
+   sa famille ; null s'il est déjà au bord. L'ordre rendu suit l'affichage. */
+export function moveWithinFamily(products, productId, direction) {
+  const groups = groupByFamily(products);
+  const group = groups.find((item) => item.products.some((product) => product.id === productId));
+  if (!group) return null;
+
+  const index = group.products.findIndex((product) => product.id === productId);
+  const target = index + direction;
+  if (target < 0 || target >= group.products.length) return null;
+
+  const moved = [...group.products];
+  [moved[index], moved[target]] = [moved[target], moved[index]];
+
+  return groups.flatMap((item) => (item === group ? moved : item.products)).map((product) => product.id);
+}

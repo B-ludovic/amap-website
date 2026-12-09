@@ -1,0 +1,155 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import api from '../../lib/api';
+import AdminModal from './AdminModal';
+import { KIND_LABELS } from '../../lib/extraContractSeasons';
+
+const CHEQUES = Array.from({ length: 12 }, (_, i) => i + 1);
+
+// Création sans saison ; modification d'une saison existante, dont la sorte ne change plus.
+export default function ExtraSeasonModal({ season, onClose }) {
+  const [form, setForm] = useState({
+    kind: season?.kind ?? 'GROCERY',
+    label: season?.label ?? '',
+    producerId: season?.producerId ?? '',
+    maxChequeCount: season?.maxChequeCount ?? 1,
+    chequePayee: season?.chequePayee ?? '',
+  });
+  const [producers, setProducers] = useState([]);
+  const [isDirty, setIsDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let current = true;
+    api.admin.producers.getAll()
+      .then((response) => {
+        if (current) setProducers(response.data);
+      })
+      .catch((err) => {
+        if (current) setError(err.message);
+      });
+    return () => { current = false; };
+  }, []);
+
+  const setField = (key) => (event) => {
+    setForm((previous) => ({ ...previous, [key]: event.target.value }));
+    setIsDirty(true);
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setError('');
+    setBusy(true);
+    const { kind, ...fields } = form;
+    const data = { ...fields, maxChequeCount: Number(form.maxChequeCount) };
+    try {
+      const response = season
+        ? await api.extraContractSeasons.update(season.id, data)
+        : await api.extraContractSeasons.create({ kind, ...data });
+      onClose(true, response.message, response.data);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AdminModal
+      title={season ? `Modifier « ${season.label} »` : 'Nouvelle saison'}
+      onClose={() => onClose(false)}
+      isDirty={isDirty}
+    >
+      <form onSubmit={submit}>
+        <div className="admin-form">
+          {!season && (
+            <div className="admin-form-field">
+              <label htmlFor="season-kind" className="admin-field-label">Contrat *</label>
+              <select id="season-kind" className="admin-select-full" value={form.kind} onChange={setField('kind')}>
+                {Object.entries(KIND_LABELS).map(([kind, label]) => (
+                  <option key={kind} value={kind}>{label}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="admin-form-field">
+            <label htmlFor="season-label" className="admin-field-label">Libellé *</label>
+            <input
+              id="season-label"
+              type="text"
+              className="admin-input"
+              placeholder="Ex : Contrat épicerie 2027"
+              maxLength={120}
+              value={form.label}
+              onChange={setField('label')}
+            />
+          </div>
+
+          <div className="admin-form-field">
+            <label htmlFor="season-producer" className="admin-field-label">Ferme *</label>
+            <select
+              id="season-producer"
+              className="admin-select-full"
+              value={form.producerId}
+              onChange={setField('producerId')}
+              aria-describedby="season-producer-hint"
+            >
+              <option value="">Choisir une ferme</option>
+              {producers.map((producer) => (
+                <option key={producer.id} value={producer.id}>{producer.name}</option>
+              ))}
+            </select>
+            <p id="season-producer-hint" className="admin-field-hint">
+              Une ferme absente de la liste se crée d&apos;abord dans l&apos;écran Producteurs.
+            </p>
+          </div>
+
+          <div className="admin-form-row">
+            <div className="admin-form-field">
+              <label htmlFor="season-cheques" className="admin-field-label">Chèques, au plus *</label>
+              <select
+                id="season-cheques"
+                className="admin-select-full"
+                value={form.maxChequeCount}
+                onChange={setField('maxChequeCount')}
+              >
+                {CHEQUES.map((n) => (
+                  <option key={n} value={n}>{n === 1 ? 'En 1 fois' : `En 1 à ${n} fois`}</option>
+                ))}
+              </select>
+            </div>
+            <div className="admin-form-field">
+              <label htmlFor="season-payee" className="admin-field-label">Ordre des chèques *</label>
+              <input
+                id="season-payee"
+                type="text"
+                className="admin-input"
+                maxLength={120}
+                value={form.chequePayee}
+                onChange={setField('chequePayee')}
+              />
+            </div>
+          </div>
+
+          {error && (
+            <div className="form-alert">
+              <span className="form-alert-dot" />
+              <span className="form-alert-text">{error}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="admin-modal-actions">
+          <button type="submit" className="admin-btn-primary" disabled={busy}>
+            {busy ? 'Enregistrement…' : season ? 'Enregistrer' : 'Créer la saison en brouillon'}
+          </button>
+          <button type="button" className="admin-btn-ghost" onClick={() => onClose(false)} disabled={busy}>
+            Annuler
+          </button>
+        </div>
+      </form>
+    </AdminModal>
+  );
+}
