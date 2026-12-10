@@ -349,10 +349,8 @@ export const ExtraContractSeasonSchema = z.object({
   chequePayee:     texteRequis(120, 'Bénéficiaire des règlements requis', 'Bénéficiaire des règlements'),
 });
 
-// La sorte ne change plus après la création ; la livraison du 2e règlement se choisit parmi des dates déjà posées.
-export const UpdateExtraContractSeasonSchema = ExtraContractSeasonSchema.omit({ kind: true }).partial().extend({
-  secondPaymentDateId: identifiant('Livraison du 2e règlement invalide').nullable().optional(),
-});
+// La sorte ne change plus après la création.
+export const UpdateExtraContractSeasonSchema = ExtraContractSeasonSchema.omit({ kind: true }).partial();
 
 export const ExtraContractSeasonStatusSchema = z.object({
   status: z.enum(['OPEN', 'CLOSED'], { message: 'Statut invalide' }),

@@ -426,11 +426,6 @@ export default function ContratEpiceriePage() {
                     </select>
                   )}
                   <p className="subrequest-note extra-order-payment">{paymentSentence(paymentMethod, plan, season.chequePayee)}</p>
-                  {plan.secondTooEarly && (
-                    <p className="subrequest-note extra-order-payment">
-                      En 1 fois&nbsp;: votre première livraison tombe le jour du 2e règlement ou après.
-                    </p>
-                  )}
                   {paymentMethod === 'TRANSFER' && (
                     <p className="subrequest-note extra-order-payment">
                       L’équipe vous communique ses coordonnées bancaires&nbsp;; votre numéro de contrat sert de libellé.

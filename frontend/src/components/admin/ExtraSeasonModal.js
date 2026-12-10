@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import api from '../../lib/api';
 import AdminModal from './AdminModal';
-import { KIND_LABELS, deliveryDay } from '../../lib/extraContractSeasons';
+import { KIND_LABELS } from '../../lib/extraContractSeasons';
 
 // Création sans saison ; modification d'une saison existante, dont la sorte ne change plus.
 export default function ExtraSeasonModal({ season, onClose }) {
@@ -13,7 +13,6 @@ export default function ExtraSeasonModal({ season, onClose }) {
     producerId: season?.producerId ?? '',
     maxPaymentCount: season?.maxPaymentCount ?? 1,
     chequePayee: season?.chequePayee ?? '',
-    secondPaymentDateId: season?.secondPaymentDateId ?? '',
   });
   const [producers, setProducers] = useState([]);
   const [isDirty, setIsDirty] = useState(false);
@@ -41,11 +40,11 @@ export default function ExtraSeasonModal({ season, onClose }) {
     event.preventDefault();
     setError('');
     setBusy(true);
-    const { kind, secondPaymentDateId, ...fields } = form;
+    const { kind, ...fields } = form;
     const data = { ...fields, maxPaymentCount: Number(form.maxPaymentCount) };
     try {
       const response = season
-        ? await api.extraContractSeasons.update(season.id, { ...data, secondPaymentDateId: secondPaymentDateId || null })
+        ? await api.extraContractSeasons.update(season.id, data)
         : await api.extraContractSeasons.create({ kind, ...data });
       onClose(true, response.message, response.data);
     } catch (err) {
@@ -134,27 +133,6 @@ export default function ExtraSeasonModal({ season, onClose }) {
               </p>
             </div>
           </div>
-
-          {season && Number(form.maxPaymentCount) === 2 && (
-            <div className="admin-form-field">
-              <label htmlFor="season-second-payment" className="admin-field-label">Livraison du 2e règlement</label>
-              <select
-                id="season-second-payment"
-                className="admin-select-full"
-                value={form.secondPaymentDateId}
-                onChange={setField('secondPaymentDateId')}
-                aria-describedby="season-second-payment-hint"
-              >
-                <option value="">Choisir une livraison</option>
-                {season.dates.slice(1).map((date) => (
-                  <option key={date.id} value={date.id}>{deliveryDay(date.date)}</option>
-                ))}
-              </select>
-              <p id="season-second-payment-hint" className="admin-field-hint">
-                Le 1er règlement tombe à la première livraison commandée par l&apos;adhérent&nbsp;; le 2e, à celle-ci.
-              </p>
-            </div>
-          )}
 
           {error && (
             <div className="form-alert">

@@ -9,7 +9,7 @@ import { useModal } from '../../../../../contexts/ModalContext';
 import ExtraSeasonModal from '../../../../../components/admin/ExtraSeasonModal';
 import ExtraSeasonDateModal from '../../../../../components/admin/ExtraSeasonDateModal';
 import ExtraSeasonProductModal from '../../../../../components/admin/ExtraSeasonProductModal';
-import { dayMonth, dayMonthYearLong } from '../../../../../lib/format';
+import { dayMonthYearLong } from '../../../../../lib/format';
 import {
   KIND_LABELS,
   SEASON_STATUS,
@@ -21,11 +21,7 @@ import {
 } from '../../../../../lib/extraContractSeasons';
 import '../../../../../styles/admin/extra-contracts.css';
 
-function paymentTerms(season) {
-  if (season.maxPaymentCount < 2) return 'en 1 fois';
-  const second = season.dates.find((date) => date.id === season.secondPaymentDateId);
-  return second ? `en 1 à 2 fois, le 2e à la livraison du ${dayMonth(second.date)}` : 'en 1 à 2 fois';
-}
+const paymentTerms = (season) => (season.maxPaymentCount < 2 ? 'en 1 fois' : 'en 1 à 2 fois');
 
 export default function AdminExtraSeasonPage() {
   const { id } = useParams();

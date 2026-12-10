@@ -1,7 +1,8 @@
 /* La table des règlements épicerie, contre la base de test : une commande se
-   paie par chèque tant que rien n'est choisi, un règlement naît attendu, une
-   livraison d'une commande ne porte qu'un règlement, et ni la livraison ni la
-   commande qui portent un règlement ne se suppriment. */
+   paie par chèque tant que rien n'est choisi, un règlement naît attendu, il
+   tombe sur une livraison ou porte sa propre date (jamais les deux, jamais
+   aucune), une livraison d'une commande ne porte qu'un règlement, et ni la
+   livraison ni la commande qui portent un règlement ne se suppriment. */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -69,10 +70,21 @@ describe('Règlements des commandes épicerie', () => {
     expect(await prisma.extraContractPayment.count({ where: { orderId: commande.id } })).toBe(1);
   });
 
-  it('accepte un règlement par livraison', async () => {
+  it('accepte un 2e règlement à sa propre date, sans livraison', async () => {
     await prisma.extraContractPayment.create({
-      data: { orderId: commande.id, dateId: saison.dates[1].id, amountCents: 500 },
+      data: { orderId: commande.id, dueDate: new Date('2027-07-15T10:00:00Z'), amountCents: 500 },
     });
+    expect(await prisma.extraContractPayment.count({ where: { orderId: commande.id } })).toBe(2);
+  });
+
+  it('refuse un règlement sans livraison ni date propre, ou avec les deux', async () => {
+    const contrainte = /ExtraContractPayment_dateId_or_dueDate_check/;
+    await expect(prisma.extraContractPayment.create({
+      data: { orderId: commande.id, amountCents: 1 },
+    })).rejects.toThrow(contrainte);
+    await expect(prisma.extraContractPayment.create({
+      data: { orderId: commande.id, dateId: saison.dates[1].id, dueDate: new Date('2027-07-15T10:00:00Z'), amountCents: 1 },
+    })).rejects.toThrow(contrainte);
     expect(await prisma.extraContractPayment.count({ where: { orderId: commande.id } })).toBe(2);
   });
 
