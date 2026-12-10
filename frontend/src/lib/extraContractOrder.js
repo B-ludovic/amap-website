@@ -158,3 +158,48 @@ export function linesByDate(lines) {
   }
   return deliveries.map(({ date, lines: dateLines, totalCents }) => ({ date, lines: dateLines, totalCents }));
 }
+
+/* Règlements d'une commande acceptée. Le chèque épicerie naît attendu ; un pas
+   en avant se fait d'un clic, tout autre mouvement passe par « Corriger ». */
+export const EXTRA_PAYMENT = {
+  CHEQUE: {
+    name: 'chèque',
+    forward: { EXPECTED: 'RECEIVED', RECEIVED: 'REMITTED' },
+    states: [
+      { value: 'EXPECTED', label: 'Attendu', tone: 'admin-badge-amber', detail: 'pas encore remis par l’adhérent' },
+      { value: 'RECEIVED', label: 'En main', tone: 'admin-badge-amber', detail: 'dans la pochette, pas encore remis à la ferme' },
+      { value: 'REMITTED', label: 'Remis à la ferme', tone: 'admin-badge-green', detail: 'la ferme l’encaisse' },
+      { value: 'FAILED', label: 'Rejeté', tone: 'admin-badge-red', detail: 'signalé par la ferme' },
+      { value: 'RETURNED', label: 'Rendu', tone: '', detail: 'restitué à l’adhérent' },
+    ],
+  },
+  TRANSFER: {
+    name: 'virement',
+    forward: { EXPECTED: 'RECEIVED' },
+    states: [
+      { value: 'EXPECTED', label: 'Attendu', tone: 'admin-badge-amber', detail: 'la ferme ne l’a pas encore signalé' },
+      { value: 'RECEIVED', label: 'Reçu', tone: 'admin-badge-green', detail: 'arrivé sur le compte de la ferme' },
+      { value: 'FAILED', label: 'Manquant', tone: 'admin-badge-red', detail: 'signalé par la ferme' },
+      { value: 'RETURNED', label: 'Annulé', tone: '', detail: 'plus attendu, ou remboursé par la ferme' },
+    ],
+  },
+};
+
+const paymentKind = (method) => EXTRA_PAYMENT[method === 'TRANSFER' ? 'TRANSFER' : 'CHEQUE'];
+
+export const paymentState = (method, status) => (
+  paymentKind(method).states.find((state) => state.value === status) ?? { value: status, label: status, tone: '' }
+);
+
+// L'état que donne le bouton d'un clic, ou null.
+export function nextPaymentState(method, status) {
+  const next = paymentKind(method).forward[status];
+  return next ? paymentState(method, next) : null;
+}
+
+export const correctionTargets = (method, status) => paymentKind(method).states.filter((state) => state.value !== status);
+
+// « livraison du 2 juin 2027 » pour le 1er règlement, « 15 juillet 2027 » pour le 2e.
+export const paymentDue = (payment) => `${payment.atDelivery ? 'livraison du ' : ''}${dayMonthYearLong(payment.dueDate)}`;
+
+export const paymentLine = (method, payment) => `${paymentKind(method).name} · ${paymentDue(payment)}`;

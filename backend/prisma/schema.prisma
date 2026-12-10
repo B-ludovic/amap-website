@@ -1127,6 +1127,9 @@ enum AuditAction {
   // Commandes des contrats œufs et épicerie : décision de l'équipe
   ACCEPT_EXTRA_CONTRACT_ORDER
   REJECT_EXTRA_CONTRACT_ORDER
+  // Règlements des contrats œufs et épicerie : pointage, mot de passe refusé
+  UPDATE_EXTRA_CONTRACT_PAYMENT
+  FAILED_EXTRA_CONTRACT_PAYMENT_REAUTH
 }
 
 enum AuditSeverity {

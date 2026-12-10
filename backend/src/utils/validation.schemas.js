@@ -396,6 +396,12 @@ export const ExtraContractOrderAcceptSchema = ExtraContractOrderDecisionSchema.e
   secondPaymentDate: z.iso.date({ error: (issue) => (issue.input ? 'Date du 2e règlement invalide' : 'Date du 2e règlement requise') }).optional(),
 });
 
+// Un statut absent ou inconnu tombe sur le refus propre au moyen, écrit par le contrôleur.
+export const ExtraContractPaymentUpdateSchema = z.object({
+  status: z.enum(['EXPECTED', 'RECEIVED', 'REMITTED', 'FAILED', 'RETURNED']).optional().catch(undefined),
+  password: z.string().optional().catch(undefined),
+});
+
 export const ExtraContractProductOrderSchema = z.object({
   productIds: z.array(identifiant('Produit invalide'), { error: 'Liste des produits requise' })
     .min(1, 'Liste des produits requise').max(500, 'Liste des produits : 500 maximum'),

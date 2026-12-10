@@ -1,15 +1,19 @@
 /* Commandes d'une saison vues par l'équipe : les commandes en attente d'abord,
    un compteur par statut, le détail de chaque commande rangé par livraison
-   avec son total, et la date du 2e règlement choisie à l'acceptation, 1 à 2
-   mois après la première livraison. */
+   avec son total, la date du 2e règlement choisie à l'acceptation, 1 à 2
+   mois après la première livraison, et le pointage des règlements. */
 
 import { describe, it, expect } from 'vitest';
 import { ORDER_FILTERS, filterOrders, orderCounts } from '../../src/lib/extraContractSeasons.js';
 import {
   addMonths,
+  correctionTargets,
   firstDeliveryDay,
   inSecondPaymentWindow,
   linesByDate,
+  nextPaymentState,
+  paymentLine,
+  paymentState,
   secondPaymentHint,
   secondPaymentWindow,
 } from '../../src/lib/extraContractOrder.js';
@@ -87,5 +91,47 @@ describe('Date du 2e règlement', () => {
       .toBe(`Entre le 2 juillet et le 2 août 2027${NBSP}: 1 à 2 mois après la première livraison de l’adhérent, le 2 juin 2027.`);
     expect(secondPaymentHint('2027-11-30'))
       .toBe(`Entre le 30 décembre 2027 et le 30 janvier 2028${NBSP}: 1 à 2 mois après la première livraison de l’adhérent, le 30 novembre 2027.`);
+  });
+});
+
+describe('Règlements d\'une commande acceptée', () => {
+  it('disent le moyen et l\'échéance : la livraison pour le 1er, sa date pour le 2e', () => {
+    expect(paymentLine('CHEQUE', { atDelivery: true, dueDate: new Date(2027, 5, 2) })).toBe('chèque · livraison du 2 juin 2027');
+    expect(paymentLine('CHEQUE', { atDelivery: false, dueDate: new Date(2027, 6, 15) })).toBe('chèque · 15 juillet 2027');
+    expect(paymentLine('TRANSFER', { atDelivery: true, dueDate: new Date(2027, 8, 1) })).toBe('virement · livraison du 1er septembre 2027');
+  });
+
+  it('nomment les états du chèque et du virement', () => {
+    const libelles = (method, statuts) => statuts.map((status) => paymentState(method, status).label);
+    expect(libelles('CHEQUE', ['EXPECTED', 'RECEIVED', 'REMITTED', 'FAILED', 'RETURNED']))
+      .toEqual(['Attendu', 'En main', 'Remis à la ferme', 'Rejeté', 'Rendu']);
+    expect(libelles('TRANSFER', ['EXPECTED', 'RECEIVED', 'FAILED', 'RETURNED']))
+      .toEqual(['Attendu', 'Reçu', 'Manquant', 'Annulé']);
+    expect(paymentState(undefined, 'RECEIVED').label).toBe('En main');
+  });
+
+  it('n\'avancent d\'un clic que d\'un pas : chèque attendu, puis en main ; virement attendu', () => {
+    const pas = (method, status) => nextPaymentState(method, status)?.label ?? null;
+    expect(['EXPECTED', 'RECEIVED', 'REMITTED', 'FAILED', 'RETURNED'].map((status) => pas('CHEQUE', status)))
+      .toEqual(['En main', 'Remis à la ferme', null, null, null]);
+    expect(['EXPECTED', 'RECEIVED', 'FAILED', 'RETURNED'].map((status) => pas('TRANSFER', status)))
+      .toEqual(['Reçu', null, null, null]);
+    expect(nextPaymentState('CHEQUE', 'EXPECTED').value).toBe('RECEIVED');
+  });
+
+  it('proposent à la correction tous les autres états, chacun avec ce qu\'il veut dire', () => {
+    expect(correctionTargets('CHEQUE', 'EXPECTED').map(({ value, detail }) => [value, detail])).toEqual([
+      ['RECEIVED', 'dans la pochette, pas encore remis à la ferme'],
+      ['REMITTED', 'la ferme l’encaisse'],
+      ['FAILED', 'signalé par la ferme'],
+      ['RETURNED', 'restitué à l’adhérent'],
+    ]);
+    expect(correctionTargets('CHEQUE', 'RECEIVED')[0]).toMatchObject({ value: 'EXPECTED', detail: 'pas encore remis par l’adhérent' });
+    expect(correctionTargets('TRANSFER', 'RECEIVED').map(({ value, detail }) => [value, detail])).toEqual([
+      ['EXPECTED', 'la ferme ne l’a pas encore signalé'],
+      ['FAILED', 'signalé par la ferme'],
+      ['RETURNED', 'plus attendu, ou remboursé par la ferme'],
+    ]);
+    expect(correctionTargets('TRANSFER', 'EXPECTED')[0]).toMatchObject({ value: 'RECEIVED', detail: 'arrivé sur le compte de la ferme' });
   });
 });

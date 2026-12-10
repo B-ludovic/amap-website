@@ -6,7 +6,7 @@ import { HttpForbiddenError } from '../utils/httpErrors.js';
 /* Redemande le mot de passe de la session avant un geste sur un compte. Les refus
    sont journalisés : une invite que personne ne compte permet de deviner le mot
    de passe depuis une session laissée ouverte. */
-export async function confirmPassword(req, password, { cible, details = {}, refus }) {
+export async function confirmPassword(req, password, { cible, details = {}, refus, action = 'FAILED_ACCOUNT_REAUTH' }) {
   // req.user ne porte pas l'empreinte : on la relit pour cette seule comparaison.
   const compte = await prisma.user.findUnique({
     where: { id: req.user.id },
@@ -20,7 +20,7 @@ export async function confirmPassword(req, password, { cible, details = {}, refu
 
   if (valide) return;
 
-  await logAudit(req, 'FAILED_ACCOUNT_REAUTH', 'CRITICAL', cible, {
+  await logAudit(req, action, 'CRITICAL', cible, {
     ...details,
     motif: password ? 'mot de passe incorrect' : 'mot de passe absent'
   }, password ? 'MOT_DE_PASSE_INCORRECT' : 'MOT_DE_PASSE_ABSENT');

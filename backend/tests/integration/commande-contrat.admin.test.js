@@ -3,7 +3,7 @@
    l'acceptation (le 2e à la date choisie, 1 à 2 mois après la première
    livraison), livraison passée qui bloque l'acceptation, retrait de l'adhérent
    qui ne croise jamais une acceptation, compte supprimé invisible, chaque
-   décision au journal. */
+   décision au journal, l'acceptation avec ses règlements. */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -225,9 +225,9 @@ describe('Commandes d\'une saison vues par l\'équipe', () => {
     const { corps } = await lister(s.lointaine);
     const listee = corps.data.orders.find((ligne) => ligne.id === sienne.id);
     expect(listee.paymentMethod).toBe('CHEQUE');
-    expect(listee.payments.map(({ amountCents, dueDate }) => ({ amountCents, dueDate: new Date(dueDate).getTime() }))).toEqual([
-      { amountCents: 1000, dueDate: s.lointaine.dates[1].date.getTime() },
-      { amountCents: 800, dueDate: parisMinuit(ANNEE, 7, 20).getTime() },
+    expect(listee.payments.map(({ amountCents, atDelivery, dueDate }) => ({ amountCents, atDelivery, dueDate: new Date(dueDate).getTime() }))).toEqual([
+      { amountCents: 1000, atDelivery: true, dueDate: s.lointaine.dates[1].date.getTime() },
+      { amountCents: 800, atDelivery: false, dueDate: parisMinuit(ANNEE, 7, 20).getTime() },
     ]);
   });
 
@@ -251,7 +251,13 @@ describe('Acceptation', () => {
 
     const [ligne] = await journal('ACCEPT_EXTRA_CONTRACT_ORDER');
     expect(ligne).toMatchObject({ severity: 'IMPORTANT', targetType: 'EXTRA_CONTRACT_ORDER', targetId: sienne.id, targetLabel: ana.email });
-    expect(ligne.details).toMatchObject({ number: `EPI-${ANNEE}-001`, seasonId: s.lointaine.id, totalCents: 1800 });
+    expect(ligne.details).toEqual({
+      number: `EPI-${ANNEE}-001`,
+      seasonId: s.lointaine.id,
+      totalCents: 1800,
+      paymentMethod: 'CHEQUE',
+      payments: [{ amountCents: 1800, dueDate: parisMinuit(ANNEE, 6, 6).toISOString() }],
+    });
 
     expect(courriels.sendExtraContractOrderAccepted).toHaveBeenCalledTimes(1);
     const [envoyee] = courriels.sendExtraContractOrderAccepted.mock.calls[0];
@@ -275,7 +281,7 @@ describe('Acceptation', () => {
       select: { dateId: true, dueDate: true, amountCents: true, status: true },
     })).toEqual([{ dateId: juin.id, dueDate: null, amountCents: 1800, status: 'EXPECTED' }]);
     expect(envoyee.paymentMethod).toBe('CHEQUE');
-    expect(envoyee.payments).toEqual([{ id: expect.any(String), amountCents: 1800, status: 'EXPECTED', dueDate: juin.date }]);
+    expect(envoyee.payments).toEqual([{ id: expect.any(String), amountCents: 1800, status: 'EXPECTED', atDelivery: true, dueDate: juin.date }]);
   });
 
   it('part du plus grand numéro de l\'année, pas du nombre de commandes', async () => {
@@ -392,6 +398,16 @@ describe('Acceptation', () => {
     expect(envoyee.paymentMethod).toBe('TRANSFER');
     expect(envoyee.payments.map(({ amountCents, dueDate }) => ({ amountCents, dueDate })))
       .toEqual([{ amountCents: 7400, dueDate: juin.date }, { amountCents: 7330, dueDate: parisMinuit(ANNEE, 7, 20) }]);
+
+    // Le journal garde ce que le courriel annonce : moyen, montants et échéances.
+    const ligne = (await journal('ACCEPT_EXTRA_CONTRACT_ORDER')).find((entree) => entree.targetId === sienne.id);
+    expect(ligne.details).toMatchObject({
+      paymentMethod: 'TRANSFER',
+      payments: [
+        { amountCents: 7400, dueDate: juin.date.toISOString() },
+        { amountCents: 7330, dueDate: parisMinuit(ANNEE, 7, 20).toISOString() },
+      ],
+    });
   });
 
   it('en 2 fois, accepte les deux bornes de la fenêtre, 1 et 2 mois après la première livraison', async () => {

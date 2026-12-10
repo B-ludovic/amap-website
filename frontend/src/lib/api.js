@@ -1113,6 +1113,14 @@ const api = {
       requiresAuth: true,
     }),
 
+    /* Pointer un règlement : un pas en avant sans rien, toute autre destination
+       avec le mot de passe de la session. */
+    updateOrderPayment: async (id, orderId, paymentId, changes) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/payments/${paymentId}`, {
+      method: 'PATCH',
+      body: changes,
+      requiresAuth: true,
+    }),
+
     // Commandes acceptées seulement : quantités et montants par produit et par livraison.
     downloadOrderContract: async (id, order) => downloadPdf(`/extra-contract-seasons/${id}/orders/${order.id}/contract`, `contrat-${order.number}.pdf`),
 
