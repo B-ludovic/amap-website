@@ -3,6 +3,7 @@ import { adresseBaseDeTest } from './backend/tests/helpers/baseDeTest.js';
 
 const API = 'http://localhost:4001';
 const SITE = 'http://localhost:3001';
+const BOITE = 'http://127.0.0.1:8025';
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -20,6 +21,12 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
+      // Base temporaire : la boîte est vide à chaque lancement.
+      command: 'mailpit --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025 --disable-version-check',
+      url: `${BOITE}/readyz`,
+      reuseExistingServer: false,
+    },
+    {
       command: 'node tests/e2e/serveur-api.js',
       url: `${API}/api/health`,
       // Un serveur déjà ouvert sur ce port pourrait viser une autre base.
@@ -32,6 +39,8 @@ export default defineConfig({
         PUBLIC_API_URL: `${API}/api`,
         JWT_SECRET: 'jeton-de-bout-en-bout-sans-valeur-hors-de-cette-suite',
         CONTACT_EMAIL: 'contact@auxptitspois.test',
+        SMTP_HOST: '127.0.0.1',
+        SMTP_PORT: '1025',
         BREVO_SMTP_USER: '',
         BREVO_SMTP_KEY: '',
         BREVO_API_KEY: '',

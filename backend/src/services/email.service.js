@@ -15,9 +15,12 @@ import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
    Délais de garde : le défaut de nodemailer est de dix minutes sur un socket
    muet, de quoi immobiliser la boucle d'envoi. Valeurs calibrées pour Brevo
    depuis l'Europe — un relais plus lent demanderait de les relever. */
+// Hors production, SMTP_HOST peut viser un capteur local ; la production reste sur Brevo.
+const relaisLocal = process.env.NODE_ENV !== 'production' && process.env.SMTP_HOST;
+
 const transporter = nodemailer.createTransport({
-  host: 'smtp-relay.brevo.com',
-  port: 587,
+  host: relaisLocal ? process.env.SMTP_HOST : 'smtp-relay.brevo.com',
+  port: relaisLocal ? Number(process.env.SMTP_PORT) || 587 : 587,
   secure: false,
   auth: {
     user: process.env.BREVO_SMTP_USER,
