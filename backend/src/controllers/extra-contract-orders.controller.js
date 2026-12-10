@@ -329,6 +329,78 @@ export const updateSeasonOrderPayment = asyncHandler(async (req, res) => {
   });
 });
 
+/* TRÉSORERIE (ADMIN) : tous les règlements épicerie, l'échéance lue comme dans
+   la fiche. Un compte supprimé attend la purge : il n'y figure plus. */
+export const listExtraContractPayments = asyncHandler(async (req, res) => {
+  const reglements = await prisma.extraContractPayment.findMany({
+    where: { order: COMPTE_VIVANT },
+    select: {
+      id: true,
+      amountCents: true,
+      status: true,
+      checkNumber: true,
+      receivedAt: true,
+      remittedAt: true,
+      dueDate: true,
+      date: { select: { date: true } },
+      order: {
+        select: {
+          id: true,
+          number: true,
+          paymentMethod: true,
+          user: { select: { firstName: true, lastName: true } },
+          season: { select: { id: true, kind: true, label: true, chequePayee: true } },
+        },
+      },
+    },
+  });
+
+  const payments = reglements
+    .map(({ date, dueDate, order, ...reglement }) => ({
+      ...reglement,
+      method: order.paymentMethod,
+      atDelivery: Boolean(date),
+      dueDate: date?.date ?? dueDate,
+      orderId: order.id,
+      orderNumber: order.number,
+      member: `${order.user.firstName} ${order.user.lastName}`,
+      season: order.season,
+    }))
+    .sort((a, b) => a.dueDate - b.dueDate);
+
+  res.json({ success: true, data: { payments } });
+});
+
+/* REMISE À LA FERME (ADMIN) : tous les chèques en main d'une saison d'un coup,
+   comme ils quittent la pochette pour la même ferme. Une requête, une ligne au
+   journal. */
+export const remitSeasonCheques = asyncHandler(async (req, res) => {
+  const saison = await prisma.extraContractSeason.findUnique({
+    where: { id: req.params.id },
+    select: { id: true, label: true },
+  });
+  if (!saison) throw new HttpNotFoundError('Saison introuvable');
+
+  const remis = await prisma.extraContractPayment.updateManyAndReturn({
+    where: { status: 'RECEIVED', order: { seasonId: saison.id, paymentMethod: 'CHEQUE', ...COMPTE_VIVANT } },
+    data: { status: 'REMITTED', remittedAt: new Date() },
+    select: { id: true, amountCents: true },
+  });
+  if (!remis.length) throw new HttpConflictError('Aucun chèque en main pour cette saison');
+
+  await logAudit(req, 'UPDATE_EXTRA_CONTRACT_PAYMENT', 'IMPORTANT', { type: 'EXTRA_CONTRACT_SEASON', id: saison.id, label: saison.label }, {
+    geste: 'REMIT_TO_FARM',
+    paymentIds: remis.map((reglement) => reglement.id),
+    amountCents: remis.reduce((total, reglement) => total + reglement.amountCents, 0),
+  });
+
+  res.json({
+    success: true,
+    message: `${remis.length} ${remis.length > 1 ? 'chèques remis' : 'chèque remis'} à la ferme`,
+    data: { count: remis.length },
+  });
+});
+
 // CONTRAT PDF (ADMIN) : une commande acceptée de la saison.
 export const downloadSeasonOrderContract = asyncHandler(async (req, res) => {
   const commande = await loadContractOrder({ id: req.params.orderId, seasonId: req.params.id, ...COMPTE_VIVANT });

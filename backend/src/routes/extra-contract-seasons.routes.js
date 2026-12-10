@@ -21,6 +21,8 @@ import {
   acceptSeasonOrder,
   rejectSeasonOrder,
   updateSeasonOrderPayment,
+  listExtraContractPayments,
+  remitSeasonCheques,
   downloadSeasonOrderContract,
   getSeasonSummary,
   exportSeasonSummary
@@ -31,6 +33,8 @@ const admin = [authMiddleware, adminOnly, adminLimiter];
 
 router.get('/', ...admin, listSeasons);
 router.post('/', ...admin, createSeason);
+// Avant /:id, qui prendrait « payments » pour un identifiant de saison.
+router.get('/payments', ...admin, listExtraContractPayments);
 router.get('/:id', ...admin, getSeason);
 router.put('/:id', ...admin, updateSeason);
 router.put('/:id/status', ...admin, updateSeasonStatus);
@@ -50,6 +54,7 @@ router.post('/:id/orders/:orderId/accept', ...admin, acceptSeasonOrder);
 router.post('/:id/orders/:orderId/reject', ...admin, rejectSeasonOrder);
 router.patch('/:id/orders/:orderId/payments/:paymentId', paymentPasswordLimiter, ...admin, updateSeasonOrderPayment);
 router.get('/:id/orders/:orderId/contract', ...admin, downloadSeasonOrderContract);
+router.post('/:id/payments/remit', ...admin, remitSeasonCheques);
 
 router.get('/:id/summary', ...admin, getSeasonSummary);
 router.get('/:id/summary/export', ...admin, exportSeasonSummary);

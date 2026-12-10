@@ -4,54 +4,43 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import api from '../../../lib/api';
 import { useModal } from '../../../contexts/ModalContext';
-import { euro, plural, MONTHS } from '../../../lib/format';
-import { paymentStatus, isTransfer } from '../../../lib/payments';
+import { euro, plural } from '../../../lib/format';
+import {
+  CONTRACTS,
+  STATE_FILTERS,
+  byMonth,
+  filterRows,
+  inContract,
+  paymentLabel,
+  rowState,
+  seasonsToRemit,
+  totalOf,
+  totals,
+  treasuryRows,
+} from '../../../lib/treasury';
 import '../../../styles/admin/treasury.css';
 
-/* Mêmes libellés que sur la fiche d'abonnement, où se font la remise et le
-   pointage. « À traiter » ouvre la page : les chèques encore à remettre, les
-   rejets et les virements manquants. Les autres restent consultables sans
-   encombrer la liste. */
-const chequeEnMain = (c) => !isTransfer(c) && c.status === 'RECEIVED';
-
-const FILTERS = [
-  { value: 'TODO', label: 'À traiter', match: (c) => chequeEnMain(c) || c.status === 'FAILED' },
-  { value: 'RECEIVED', label: 'Chèques en main', match: chequeEnMain },
-  { value: 'REMITTED', label: 'Chèques remis à la ferme', match: (c) => c.status === 'REMITTED' },
-  { value: 'EXPECTED', label: 'Virements attendus', match: (c) => c.status === 'EXPECTED' },
-  { value: 'TRANSFER_RECEIVED', label: 'Virements reçus', match: (c) => isTransfer(c) && c.status === 'RECEIVED' },
-  { value: 'FAILED', label: 'Rejetés ou manquants', match: (c) => c.status === 'FAILED' },
-  { value: 'RETURNED', label: 'Rendus ou annulés', match: (c) => c.status === 'RETURNED' },
-  { value: 'ALL', label: 'Tous', match: () => true }
-];
-
-const monthKey = (value) => {
-  const date = new Date(value);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-};
-
-const monthLabel = (value) => {
-  const date = new Date(value);
-  return `${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
-};
-
-const totalOf = (cheques) => cheques.reduce((somme, cheque) => somme + cheque.amount, 0);
-
+/* Mêmes libellés que sur les fiches, où se fait le pointage : la fiche
+   d'abonnement pour les légumes, celle de la commande pour l'épicerie. Seule la
+   remise des chèques épicerie en main se fait d'ici, saison par saison. */
 export default function AdminTreasuryPage() {
-  const { showError } = useModal();
+  const { showConfirm, showError, showSuccess } = useModal();
 
-  const [cheques, setCheques] = useState([]);
-  const [summary, setSummary] = useState({});
+  const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [contract, setContract] = useState('ALL');
   const [filter, setFilter] = useState('TODO');
   const [search, setSearch] = useState('');
 
   const charger = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await api.subscriptions.getTreasuryCheques();
-      setCheques(response.data.cheques);
-      setSummary(response.data.summary);
+      const [legumes, annexes] = await Promise.all([
+        api.subscriptions.getTreasuryCheques(),
+        api.extraContractSeasons.getPayments(),
+      ]);
+      setRows(treasuryRows(legumes.data.cheques, annexes.data.payments));
     } catch (error) {
       showError('Erreur', 'Impossible de charger les chèques.');
     } finally {
@@ -61,37 +50,39 @@ export default function AdminTreasuryPage() {
 
   useEffect(() => { charger(); }, [charger]);
 
-  const visibles = useMemo(() => {
-    const test = FILTERS.find((f) => f.value === filter)?.match ?? (() => true);
-    const terme = search.trim().toLowerCase();
+  const duContrat = useMemo(() => inContract(rows, contract), [rows, contract]);
+  const visibles = useMemo(() => filterRows(duContrat, filter, search), [duContrat, filter, search]);
+  const mois = useMemo(() => byMonth(visibles), [visibles]);
+  const remises = useMemo(() => (contract === 'LEGUMES' ? [] : seasonsToRemit(duContrat)), [duContrat, contract]);
 
-    return cheques.filter((cheque) => (
-      test(cheque)
-      && (!terme
-        || cheque.member.toLowerCase().includes(terme)
-        || cheque.subscriptionNumber.toLowerCase().includes(terme)
-        || (cheque.checkNumber ?? '').toLowerCase().includes(terme))
-    ));
-  }, [cheques, filter, search]);
-
-  // Un groupe par mois d'encaissement : le mois écrit au dos du chèque.
-  const mois = useMemo(() => {
-    const groupes = new Map();
-    for (const cheque of visibles) {
-      const cle = monthKey(cheque.dueDate);
-      if (!groupes.has(cle)) groupes.set(cle, { cle, label: monthLabel(cheque.dueDate), cheques: [] });
-      groupes.get(cle).cheques.push(cheque);
-    }
-    return [...groupes.values()];
-  }, [visibles]);
-
-  const seau = (method, status) => summary[method]?.[status] ?? { count: 0, amount: 0 };
+  const summary = totals(duContrat);
+  const seau = (method, status) => summary[method][status] ?? { count: 0, amount: 0 };
   const enMain = seau('CHEQUE', 'RECEIVED');
   const remis = seau('CHEQUE', 'REMITTED');
   const attendus = seau('TRANSFER', 'EXPECTED');
   const recus = seau('TRANSFER', 'RECEIVED');
+  const chequesAttendus = seau('CHEQUE', 'EXPECTED');
   const rejetes = seau('CHEQUE', 'FAILED');
   const manquants = seau('TRANSFER', 'FAILED');
+  const avecAttendus = contract !== 'LEGUMES';
+
+  const remettre = ({ season, count, amount }) => showConfirm(
+    'Remis à la ferme',
+    `${count} ${plural(count, 'chèque', 'chèques')} de la saison ${season.label}, pour ${euro(amount)}, ${plural(count, 'sera marqué remis', 'seront marqués remis')} à la ferme.`,
+    async () => {
+      setBusy(true);
+      try {
+        const response = await api.extraContractSeasons.remitCheques(season.id);
+        const remisCount = response.data.count;
+        showSuccess('Remise enregistrée', `${remisCount} ${plural(remisCount, 'chèque remis', 'chèques remis')} à la ferme.`);
+      } catch (error) {
+        showError('Erreur', error.message);
+      } finally {
+        setBusy(false);
+        charger();
+      }
+    }
+  );
 
   return (
     <div className="admin-treasury">
@@ -104,7 +95,17 @@ export default function AdminTreasuryPage() {
         </div>
       </div>
 
-      <div className="admin-treasury-tiles">
+      <div className={`admin-treasury-tiles${avecAttendus ? ' is-five' : ''}`}>
+        {avecAttendus && (
+          <div className="admin-treasury-tile">
+            <span className="admin-treasury-tile-label">Chèques attendus</span>
+            <span className="admin-treasury-tile-value">{euro(chequesAttendus.amount)}</span>
+            <span className="admin-treasury-tile-note">
+              {chequesAttendus.count} {plural(chequesAttendus.count, 'chèque à recevoir', 'chèques à recevoir')}
+            </span>
+          </div>
+        )}
+
         <div className="admin-treasury-tile">
           <span className="admin-treasury-tile-label">En main</span>
           <span className="admin-treasury-tile-value">{euro(enMain.amount)}</span>
@@ -153,6 +154,26 @@ export default function AdminTreasuryPage() {
         </div>
       )}
 
+      {remises.length > 0 && (
+        <div className="admin-treasury-remits">
+          {remises.map((remise) => (
+            <div key={remise.season.id} className="admin-treasury-remit">
+              <span className="admin-treasury-remit-text">
+                <span className="admin-cell-strong">
+                  {remise.season.label} · ordre « {remise.season.chequePayee} »
+                </span>
+                <span className="admin-treasury-remit-note">
+                  {remise.count} {plural(remise.count, 'chèque en main', 'chèques en main')} · {euro(remise.amount)}
+                </span>
+              </span>
+              <button type="button" className="admin-btn-primary" onClick={() => remettre(remise)} disabled={busy}>
+                Remis à la ferme ({remise.count})
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="admin-toolbar-da">
         <label htmlFor="admin-treasury-search" className="sr-only">Rechercher un règlement</label>
         <input
@@ -164,6 +185,18 @@ export default function AdminTreasuryPage() {
           onChange={(event) => setSearch(event.target.value)}
         />
 
+        <label htmlFor="admin-treasury-contract" className="sr-only">Filtrer par contrat</label>
+        <select
+          id="admin-treasury-contract"
+          className="admin-select"
+          value={contract}
+          onChange={(event) => setContract(event.target.value)}
+        >
+          {CONTRACTS.map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
+        </select>
+
         <label htmlFor="admin-treasury-filter" className="sr-only">Filtrer les règlements</label>
         <select
           id="admin-treasury-filter"
@@ -171,7 +204,7 @@ export default function AdminTreasuryPage() {
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
         >
-          {FILTERS.map((option) => (
+          {STATE_FILTERS.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>
@@ -196,8 +229,8 @@ export default function AdminTreasuryPage() {
              encore été saisi ». Servir le premier message le jour de la mise en
              service laisse croire à une panne de filtre. */
           <p className="admin-empty">
-            {cheques.length === 0
-              ? 'Aucun règlement enregistré pour l’instant. Ils apparaîtront ici dès qu’une remise de chèques ou un échéancier de virements sera saisi sur un abonnement.'
+            {rows.length === 0
+              ? 'Aucun règlement enregistré pour l’instant. Ils apparaîtront ici dès qu’une remise de chèques ou un échéancier de virements sera saisi sur un abonnement, ou qu’une commande épicerie sera acceptée.'
               : 'Aucun règlement ne correspond à ce filtre.'}
           </p>
         ) : (
@@ -206,26 +239,26 @@ export default function AdminTreasuryPage() {
               <div className="admin-treasury-month">
                 <span className="admin-treasury-month-title">{groupe.label}</span>
                 <span className="admin-treasury-month-total">
-                  {groupe.cheques.length} {plural(groupe.cheques.length, 'règlement', 'règlements')} · {euro(totalOf(groupe.cheques))}
+                  {groupe.rows.length} {plural(groupe.rows.length, 'règlement', 'règlements')} · {euro(totalOf(groupe.rows))}
                 </span>
               </div>
 
-              {groupe.cheques.map((cheque) => {
-                const etat = paymentStatus(cheque);
+              {groupe.rows.map((row) => {
+                const etat = rowState(row);
 
                 return (
-                  <div key={cheque.id} className="admin-table-row">
+                  <div key={row.id} className="admin-table-row">
                     <span className="admin-treasury-member">
-                      <span className="admin-cell-strong">{cheque.member}</span>
-                      <Link href="/admin/abonnements" className="admin-treasury-ref">
-                        {cheque.subscriptionNumber}
+                      <span className="admin-cell-strong">{row.member}</span>
+                      <Link href={row.href} className="admin-treasury-ref">
+                        {row.ref}
                       </Link>
                     </span>
 
-                    <span className="admin-treasury-amount">{euro(cheque.amount)}</span>
+                    <span className="admin-treasury-amount">{euro(row.amount)}</span>
 
                     <span className="admin-treasury-number admin-treasury-number-cell">
-                      {isTransfer(cheque) ? 'Virement' : `Chèque${cheque.checkNumber ? ` n° ${cheque.checkNumber}` : ''}`}
+                      {paymentLabel(row)}
                     </span>
 
                     <span>
