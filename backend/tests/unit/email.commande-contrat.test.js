@@ -1,6 +1,7 @@
 /* Les deux réponses de l'équipe à une commande épicerie. Acceptée : le numéro,
-   le producteur et son adresse, le total, le règlement sans montant par chèque,
-   le détail par livraison et les précisions de l'adhérent, échappées. Refusée :
+   le producteur et son adresse, le total, chaque règlement avec son montant et
+   son échéance selon le moyen (libellé et coordonnées pour un virement), le
+   détail par livraison et les précisions de l'adhérent, échappées. Refusée :
    aucun motif, une invitation à renvoyer. */
 
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
@@ -28,7 +29,7 @@ beforeEach(() => {
 });
 
 describe('Commande acceptée', () => {
-  it('donne le numéro, le total et le règlement, sans partager le total entre les chèques', async () => {
+  it('donne le numéro, le total et les 2 chèques avec montant et échéance', async () => {
     await emails.sendExtraContractOrderAccepted(commandeEpicerie);
     const { to, subject, html } = dernierMessage();
 
@@ -36,9 +37,42 @@ describe('Commande acceptée', () => {
     expect(subject).toBe('Contrat épicerie : votre commande est acceptée');
     expect(html).toContain('<strong>N° :</strong> EPI-2027-001');
     expect(html).toContain(`<strong>Total :</strong> 18,00${NBSP}€`);
-    expect(html).toContain('<strong>Règlement :</strong> 2 chèques à l\'ordre de « Ferme du test »');
-    expect(html).not.toContain(`9,00${NBSP}€ chacun`);
-    expect(html).not.toContain('chèques de');
+    expect(html).toContain(`<strong>Règlement :</strong> 2 chèques à l'ordre de «${NBSP}Ferme du test${NBSP}»${NBSP}: 9,00${NBSP}€, encaissé à votre première livraison, le 2 juin 2027, puis 9,00${NBSP}€, encaissé le 15 juillet 2027.</p>`);
+    expect(html).not.toContain('Libellé');
+  });
+
+  it('donne 1 chèque du total, à la première livraison', async () => {
+    await emails.sendExtraContractOrderAccepted({
+      ...commandeEpicerie,
+      paymentCount: 1,
+      payments: [{ id: 'r1', amountCents: 1800, status: 'EXPECTED', dueDate: new Date('2027-06-01T22:00:00.000Z') }],
+    });
+
+    expect(dernierMessage().html).toContain(`<strong>Règlement :</strong> 1 chèque de 18,00${NBSP}€ à l'ordre de «${NBSP}Ferme du test${NBSP}», encaissé à votre première livraison, le 2 juin 2027.</p>`);
+  });
+
+  it('dit les virements sur le compte du bénéficiaire, avec le numéro pour libellé et les coordonnées données par l\'équipe', async () => {
+    await emails.sendExtraContractOrderAccepted({ ...commandeEpicerie, paymentMethod: 'TRANSFER' });
+    const { html } = dernierMessage();
+
+    expect(html).toContain(`<strong>Règlement :</strong> 2 virements sur le compte de «${NBSP}Ferme du test${NBSP}»${NBSP}: 9,00${NBSP}€, attendu pour votre première livraison, le 2 juin 2027, puis 9,00${NBSP}€, attendu pour le 15 juillet 2027.</p>`);
+    expect(html).toContain('<p>Libellé à indiquer : <strong>EPI-2027-001</strong>.</p>');
+    expect(html).toContain('<p>L\'équipe vous communique les coordonnées bancaires de ce compte.</p>');
+    // Le thème du courriel nomme les chèques dans un commentaire CSS : seul un nombre de chèques compte.
+    expect(html).not.toMatch(/\d chèques? /);
+  });
+
+  it('dit 1 virement du total, attendu pour la première livraison', async () => {
+    await emails.sendExtraContractOrderAccepted({
+      ...commandeEpicerie,
+      paymentMethod: 'TRANSFER',
+      paymentCount: 1,
+      payments: [{ id: 'r1', amountCents: 1800, status: 'EXPECTED', dueDate: new Date('2027-06-01T22:00:00.000Z') }],
+    });
+    const { html } = dernierMessage();
+
+    expect(html).toContain(`<strong>Règlement :</strong> 1 virement de 18,00${NBSP}€ sur le compte de «${NBSP}Ferme du test${NBSP}», attendu pour votre première livraison, le 2 juin 2027.</p>`);
+    expect(html).toContain('<p>Libellé à indiquer : <strong>EPI-2027-001</strong>.</p>');
   });
 
   it('nomme le producteur, partie au contrat, avec son adresse et son courriel', async () => {
@@ -93,7 +127,7 @@ describe('Commande acceptée', () => {
     expect(html).not.toContain('<b>2027</b>');
     expect(html).not.toContain('<i>test</i>');
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;<br>fusilli');
-    expect(html).toContain('« Ferme &quot;du&quot; test »');
+    expect(html).toContain(`«${NBSP}Ferme &quot;du&quot; test${NBSP}»`);
   });
 
   it('n\'écrit pas de bloc de précisions quand l\'adhérent n\'en a pas donné', async () => {

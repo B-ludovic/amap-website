@@ -63,6 +63,8 @@ const ACTION_LABELS = {
   DELETE_EXTRA_CONTRACT_PRODUCT:     'Produit de saison retiré',
   ACCEPT_EXTRA_CONTRACT_ORDER:       'Commande acceptée (œufs, épicerie)',
   REJECT_EXTRA_CONTRACT_ORDER:       'Commande refusée (œufs, épicerie)',
+  UPDATE_EXTRA_CONTRACT_PAYMENT:     'Règlement pointé (œufs, épicerie)',
+  FAILED_EXTRA_CONTRACT_PAYMENT_REAUTH: 'Mot de passe refusé (règlement œufs, épicerie)',
 };
 
 export default function AdminJournalPage() {

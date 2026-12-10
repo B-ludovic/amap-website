@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authMiddleware } from '../middlewares/auth.middleware.js';
 import { adminOnly } from '../middlewares/role.middleware.js';
-import { adminLimiter } from '../middlewares/rateLimit.middleware.js';
+import { adminLimiter, paymentPasswordLimiter } from '../middlewares/rateLimit.middleware.js';
 import {
   listSeasons,
   getSeason,
@@ -20,6 +20,7 @@ import {
   listSeasonOrders,
   acceptSeasonOrder,
   rejectSeasonOrder,
+  updateSeasonOrderPayment,
   downloadSeasonOrderContract,
   getSeasonSummary,
   exportSeasonSummary
@@ -47,6 +48,7 @@ router.delete('/:id/products/:productId', ...admin, deleteSeasonProduct);
 router.get('/:id/orders', ...admin, listSeasonOrders);
 router.post('/:id/orders/:orderId/accept', ...admin, acceptSeasonOrder);
 router.post('/:id/orders/:orderId/reject', ...admin, rejectSeasonOrder);
+router.patch('/:id/orders/:orderId/payments/:paymentId', paymentPasswordLimiter, ...admin, updateSeasonOrderPayment);
 router.get('/:id/orders/:orderId/contract', ...admin, downloadSeasonOrderContract);
 
 router.get('/:id/summary', ...admin, getSeasonSummary);

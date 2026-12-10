@@ -1,4 +1,4 @@
-import { MONTHS_SHORT, dayMonth, euro, euroRound, toDate } from './format';
+import { MONTHS_SHORT, dayMonth, dayMonthYearLong, euro, euroRound, inputDate, toDate } from './format';
 
 const LIVE = ['PENDING', 'ACCEPTED'];
 
@@ -44,25 +44,58 @@ export function splitInTwo(totalCents) {
   return [first, totalCents - first];
 }
 
+// Jours « AAAA-MM-JJ », même règle que le serveur : même quantième, ramené au dernier jour du mois.
+export function addMonths(day, months) {
+  const [year, month, date] = day.split('-').map(Number);
+  const target = new Date(Date.UTC(year, month - 1 + months, 1));
+  const lastDate = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${target.getUTCFullYear()}-${pad(target.getUTCMonth() + 1)}-${pad(Math.min(date, lastDate))}`;
+}
+
+// Le 2e règlement tombe 1 à 2 mois après la première livraison commandée, bornes comprises.
+export const secondPaymentWindow = (firstDeliveryDay) => ({
+  from: addMonths(firstDeliveryDay, 1),
+  to: addMonths(firstDeliveryDay, 2),
+});
+
+// Jour de la première livraison d'une commande servie par l'API, lignes rangées par date.
+export const firstDeliveryDay = (order) => inputDate(order.lines[0]?.date);
+
+export function inSecondPaymentWindow(firstDay, day) {
+  const { from, to } = secondPaymentWindow(firstDay);
+  return Boolean(day) && day >= from && day <= to;
+}
+
+const localDay = (day) => {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year, month - 1, date);
+};
+
+// Aide du champ « Date du 2e règlement » ; l'année de la 1re borne seulement si elle diffère.
+export function secondPaymentHint(firstDay) {
+  const { from, to } = secondPaymentWindow(firstDay);
+  const start = from.slice(0, 4) === to.slice(0, 4) ? dayMonth(localDay(from)) : dayMonthYearLong(localDay(from));
+  return `Entre le ${start} et le ${dayMonthYearLong(localDay(to))}\u00a0: 1 à 2 mois après la première livraison de l’adhérent, le ${dayMonthYearLong(localDay(firstDay))}.`;
+}
+
 /* Règlement de la commande saisie : le 1er tombe à la première livraison
-   commandée, le 2e à la livraison désignée dans la saison, seulement si elle la
-   suit et si chaque part vaut quelque chose. */
+   commandée ; le 2e, si chaque part vaut quelque chose, à la date que l'équipe
+   fixe à l'acceptation, inconnue ici. */
 export function paymentPlan(season, quantities, wanted) {
   const totalCents = cellsTotal(season.products, season.dates, quantities).cents;
   const first = season.dates.find((date) => cellsTotal(season.products, [date], quantities).cents > 0) ?? null;
-  const second = season.secondPaymentDate ?? null;
-  const offersTwo = season.maxPaymentCount >= 2 && Boolean(second);
-  const secondTooEarly = Boolean(offersTwo && first && toDate(second.date) <= toDate(first.date));
+  const offersTwo = season.maxPaymentCount >= 2;
   const [firstCents, secondCents] = splitInTwo(totalCents);
-  const canSplit = Boolean(offersTwo && first && !secondTooEarly && firstCents > 0 && secondCents > 0);
+  const canSplit = Boolean(offersTwo && first && firstCents > 0 && secondCents > 0);
   const count = canSplit && wanted === 2 ? 2 : 1;
   let payments = [];
   if (first) {
     payments = count === 2
-      ? [{ cents: firstCents, date: first.date }, { cents: secondCents, date: second.date }]
+      ? [{ cents: firstCents, date: first.date }, { cents: secondCents, date: null }]
       : [{ cents: totalCents, date: first.date }];
   }
-  return { offersTwo, canSplit, secondTooEarly, count, payments };
+  return { offersTwo, canSplit, count, payments };
 }
 
 const amount = (cents) => (cents % 100 === 0 ? euroRound(cents / 100) : euro(cents / 100));
@@ -76,11 +109,11 @@ export function paymentSentence(method, plan, payee) {
   }
   if (method === 'CHEQUE') {
     return second
-      ? `2 chèques à l’ordre de ${quoted(payee)}\u00a0: ${amount(first.cents)}, encaissé à votre première livraison, le ${dayMonth(first.date)}, puis ${amount(second.cents)}, encaissé le ${dayMonth(second.date)}.`
+      ? `2 chèques à l’ordre de ${quoted(payee)}\u00a0: ${amount(first.cents)}, encaissé à votre première livraison, le ${dayMonth(first.date)}, puis ${amount(second.cents)}, encaissé 1 à 2 mois plus tard, à la date que l’équipe vous indique en acceptant votre commande.`
       : `1 chèque de ${amount(first.cents)} à l’ordre de ${quoted(payee)}, encaissé à votre première livraison, le ${dayMonth(first.date)}.`;
   }
   return second
-    ? `2 virements sur le compte de ${quoted(payee)}\u00a0: ${amount(first.cents)}, attendu pour votre première livraison, le ${dayMonth(first.date)}, puis ${amount(second.cents)}, attendu pour le ${dayMonth(second.date)}.`
+    ? `2 virements sur le compte de ${quoted(payee)}\u00a0: ${amount(first.cents)}, attendu pour votre première livraison, le ${dayMonth(first.date)}, puis ${amount(second.cents)}, attendu 1 à 2 mois plus tard, à la date que l’équipe vous indique en acceptant votre commande.`
     : `1 virement de ${amount(first.cents)} sur le compte de ${quoted(payee)}, attendu pour votre première livraison, le ${dayMonth(first.date)}.`;
 }
 
@@ -125,3 +158,48 @@ export function linesByDate(lines) {
   }
   return deliveries.map(({ date, lines: dateLines, totalCents }) => ({ date, lines: dateLines, totalCents }));
 }
+
+/* Règlements d'une commande acceptée. Le chèque épicerie naît attendu ; un pas
+   en avant se fait d'un clic, tout autre mouvement passe par « Corriger ». */
+export const EXTRA_PAYMENT = {
+  CHEQUE: {
+    name: 'chèque',
+    forward: { EXPECTED: 'RECEIVED', RECEIVED: 'REMITTED' },
+    states: [
+      { value: 'EXPECTED', label: 'Attendu', tone: 'admin-badge-amber', detail: 'pas encore remis par l’adhérent' },
+      { value: 'RECEIVED', label: 'En main', tone: 'admin-badge-amber', detail: 'dans la pochette, pas encore remis à la ferme' },
+      { value: 'REMITTED', label: 'Remis à la ferme', tone: 'admin-badge-green', detail: 'la ferme l’encaisse' },
+      { value: 'FAILED', label: 'Rejeté', tone: 'admin-badge-red', detail: 'signalé par la ferme' },
+      { value: 'RETURNED', label: 'Rendu', tone: '', detail: 'restitué à l’adhérent' },
+    ],
+  },
+  TRANSFER: {
+    name: 'virement',
+    forward: { EXPECTED: 'RECEIVED' },
+    states: [
+      { value: 'EXPECTED', label: 'Attendu', tone: 'admin-badge-amber', detail: 'la ferme ne l’a pas encore signalé' },
+      { value: 'RECEIVED', label: 'Reçu', tone: 'admin-badge-green', detail: 'arrivé sur le compte de la ferme' },
+      { value: 'FAILED', label: 'Manquant', tone: 'admin-badge-red', detail: 'signalé par la ferme' },
+      { value: 'RETURNED', label: 'Annulé', tone: '', detail: 'plus attendu, ou remboursé par la ferme' },
+    ],
+  },
+};
+
+const paymentKind = (method) => EXTRA_PAYMENT[method === 'TRANSFER' ? 'TRANSFER' : 'CHEQUE'];
+
+export const paymentState = (method, status) => (
+  paymentKind(method).states.find((state) => state.value === status) ?? { value: status, label: status, tone: '' }
+);
+
+// L'état que donne le bouton d'un clic, ou null.
+export function nextPaymentState(method, status) {
+  const next = paymentKind(method).forward[status];
+  return next ? paymentState(method, next) : null;
+}
+
+export const correctionTargets = (method, status) => paymentKind(method).states.filter((state) => state.value !== status);
+
+// « livraison du 2 juin 2027 » pour le 1er règlement, « 15 juillet 2027 » pour le 2e.
+export const paymentDue = (payment) => `${payment.atDelivery ? 'livraison du ' : ''}${dayMonthYearLong(payment.dueDate)}`;
+
+export const paymentLine = (method, payment) => `${paymentKind(method).name} · ${paymentDue(payment)}`;

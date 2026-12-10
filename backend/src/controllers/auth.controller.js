@@ -669,6 +669,7 @@ const exportMe = asyncHandler(async (req, res) => {
                             receivedAt: true,
                             remittedAt: true,
                             date: { select: { date: true } },
+                            dueDate: true,
                         },
                         orderBy: { date: { date: 'asc' } },
                     },
@@ -787,7 +788,8 @@ const exportMe = asyncHandler(async (req, res) => {
 
     const extraContractOrders = user.extraContractOrders.map(({ lines, payments, ...commande }) => ({
         ...commande,
-        payments: payments.map(({ date, ...reglement }) => ({ date: date.date, ...reglement })),
+        // Échéance : la livraison du 1er règlement, la date propre du 2e (sans livraison, rangé après).
+        payments: payments.map(({ date, dueDate, ...reglement }) => ({ date: date?.date ?? dueDate, ...reglement })),
         lines: lines.map(({ product, date, ...ligne }) => ({
             date: date.date,
             family: product.family,

@@ -85,6 +85,23 @@ const rgpdNote = (email, raison) =>
 const rgpdNoteSansCompte = (email, raison) =>
   `Cet email a été envoyé à ${escapeHtml(email)} ${raison}.<br>${droitsViaEmail()}`;
 
+// Règlement d'une commande épicerie acceptée, d'après ses règlements créés : le 1er à la première livraison, le 2e à sa date propre.
+function reglementEpicerie({ paymentMethod, payments, season }) {
+  const [premier, second] = payments;
+  const euros = (cents) => euroAmount(cents / 100);
+  const beneficiaire = `«\u00a0${escapeHtml(season.chequePayee)}\u00a0»`;
+  const livraison = parisLongDate(premier.dueDate);
+
+  if (paymentMethod === 'TRANSFER') {
+    return second
+      ? `2 virements sur le compte de ${beneficiaire}\u00a0: ${euros(premier.amountCents)}, attendu pour votre première livraison, le ${livraison}, puis ${euros(second.amountCents)}, attendu pour le ${parisLongDate(second.dueDate)}.`
+      : `1 virement de ${euros(premier.amountCents)} sur le compte de ${beneficiaire}, attendu pour votre première livraison, le ${livraison}.`;
+  }
+  return second
+    ? `2 chèques à l'ordre de ${beneficiaire}\u00a0: ${euros(premier.amountCents)}, encaissé à votre première livraison, le ${livraison}, puis ${euros(second.amountCents)}, encaissé le ${parisLongDate(second.dueDate)}.`
+    : `1 chèque de ${euros(premier.amountCents)} à l'ordre de ${beneficiaire}, encaissé à votre première livraison, le ${livraison}.`;
+}
+
 class EmailService {
 
   /* La liste des adresses mortes, consultée juste avant d'écrire.
@@ -1225,8 +1242,8 @@ class EmailService {
   }
 
   /* Commande acceptée : c'est le contrat. Les lignes viennent par date de
-     livraison ; le partage entre plusieurs chèques n'est pas écrit, le contrat
-     de la cliente ne le fixe pas. */
+     livraison ; les règlements, avec montant et échéance, tels que créés à
+     l'acceptation (le 1er à la première livraison, le 2e à sa date propre). */
   async sendExtraContractOrderAccepted(order) {
     const contrat = EXTRA_CONTRACTS[order.season.kind].label;
     const euros = (cents) => euroAmount(cents / 100);
@@ -1266,7 +1283,12 @@ class EmailService {
       .filter(Boolean)
       .map(escapeHtml)
       .join('<br>');
-    const cheques = `${order.paymentCount} chèque${order.paymentCount > 1 ? 's' : ''}`;
+    const reglement = reglementEpicerie(order);
+    const virement = order.paymentMethod === 'TRANSFER'
+      ? `
+              <p>Libellé à indiquer : <strong>${escapeHtml(order.number)}</strong>.</p>
+              <p>L'équipe vous communique les coordonnées bancaires de ce compte.</p>`
+      : '';
     const precisions = order.notes
       ? `<p><strong>Vos précisions :</strong><br>${escapeHtml(order.notes).replace(/\r?\n/g, '<br>')}</p>`
       : '';
@@ -1285,7 +1307,7 @@ class EmailService {
               <p><strong>N° :</strong> ${escapeHtml(order.number)}</p>
               <p><strong>Producteur :</strong><br>${producteur}</p>
               <p><strong>Total :</strong> ${euros(order.totalCents)}</p>
-              <p><strong>Règlement :</strong> ${cheques} à l'ordre de « ${escapeHtml(order.season.chequePayee)} »</p>
+              <p><strong>Règlement :</strong> ${reglement}</p>${virement}
             </div>
             ${tableaux}
             ${precisions}

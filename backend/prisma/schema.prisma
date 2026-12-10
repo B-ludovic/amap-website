@@ -194,21 +194,19 @@ enum ExtraContractKind {
 
 // Une saison par sorte de contrat et par année, saisie par l'équipe.
 model ExtraContractSeason {
-  id                  String                    @id @default(uuid())
-  kind                ExtraContractKind
-  label               String
-  producerId          String
-  // Règlements en 1 ou 2 fois ; le 2e tombe à la livraison désignée ici.
-  maxPaymentCount     Int                       @default(1)
-  secondPaymentDateId String?
-  chequePayee         String
-  status              ExtraContractSeasonStatus @default(DRAFT)
+  id              String                    @id @default(uuid())
+  kind            ExtraContractKind
+  label           String
+  producerId      String
+  // Règlements en 1 ou 2 fois ; la date du 2e se fixe à l'acceptation de chaque commande.
+  maxPaymentCount Int                       @default(1)
+  chequePayee     String
+  status          ExtraContractSeasonStatus @default(DRAFT)
 
-  producer          Producer               @relation(fields: [producerId], references: [id], onDelete: Restrict)
-  dates             ExtraContractDate[]    @relation("SeasonDates")
-  secondPaymentDate ExtraContractDate?     @relation("SecondPaymentDate", fields: [secondPaymentDateId], references: [id], onDelete: SetNull)
-  products          ExtraContractProduct[]
-  orders            ExtraContractOrder[]
+  producer Producer               @relation(fields: [producerId], references: [id], onDelete: Restrict)
+  dates    ExtraContractDate[]
+  products ExtraContractProduct[]
+  orders   ExtraContractOrder[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -229,10 +227,9 @@ model ExtraContractDate {
   seasonId String
   date     DateTime
 
-  season          ExtraContractSeason      @relation("SeasonDates", fields: [seasonId], references: [id], onDelete: Cascade)
-  lines           ExtraContractOrderLine[]
-  payments        ExtraContractPayment[]
-  secondPaymentOf ExtraContractSeason[]    @relation("SecondPaymentDate")
+  season   ExtraContractSeason      @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  lines    ExtraContractOrderLine[]
+  payments ExtraContractPayment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -316,24 +313,26 @@ model ExtraContractOrderLine {
 }
 
 /**
- * Un ou deux règlements par commande. L'échéance est la date de la livraison où
- * le règlement tombe, lue par dateId et non copiée : déplacer la livraison
- * déplace l'échéance. Le moyen est celui de la commande.
+ * Un ou deux règlements par commande. Le 1er tombe à la première livraison
+ * commandée, lue par dateId et non copiée : déplacer la livraison déplace
+ * l'échéance. Le 2e porte la date fixée par l'équipe à l'acceptation (dueDate) ;
+ * une contrainte CHECK de la migration impose l'un ou l'autre. Le moyen est celui de la commande.
  */
 model ExtraContractPayment {
   id             String        @id @default(uuid())
   orderId        String
-  dateId         String
+  dateId         String?
+  dueDate        DateTime?
   amountCents    Int
   status         PaymentStatus @default(EXPECTED)
   checkNumber    String?
   receivedAt     DateTime?
   remittedAt     DateTime?
-  // Garde anti-doublon du courriel envoyé avant la livraison.
+  // Garde anti-doublon du courriel envoyé avant l'échéance.
   reminderSentAt DateTime?
 
-  order ExtraContractOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  date  ExtraContractDate  @relation(fields: [dateId], references: [id], onDelete: Restrict)
+  order ExtraContractOrder  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  date  ExtraContractDate? @relation(fields: [dateId], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1128,6 +1127,9 @@ enum AuditAction {
   // Commandes des contrats œufs et épicerie : décision de l'équipe
   ACCEPT_EXTRA_CONTRACT_ORDER
   REJECT_EXTRA_CONTRACT_ORDER
+  // Règlements des contrats œufs et épicerie : pointage, mot de passe refusé
+  UPDATE_EXTRA_CONTRACT_PAYMENT
+  FAILED_EXTRA_CONTRACT_PAYMENT_REAUTH
 }
 
 enum AuditSeverity {

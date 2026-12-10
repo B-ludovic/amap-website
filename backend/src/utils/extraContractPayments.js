@@ -1,6 +1,6 @@
 /* Règlement d'une commande épicerie, en 1 ou 2 fois. Le 1er tombe à la première
-   livraison commandée, le 2e à la livraison que l'équipe a désignée dans la
-   saison. Le navigateur applique la même règle (lib/extraContractOrder.js). */
+   livraison commandée, le 2e à la date que l'équipe fixe à l'acceptation. Le
+   navigateur applique la même règle (lib/extraContractOrder.js). */
 
 // En 2 fois : le 1er arrondi à l'euro, le 2e prend le reste (147,30 € → 74 € puis 73,30 €).
 export function splitInTwo(totalCents) {
@@ -8,10 +8,23 @@ export function splitInTwo(totalCents) {
   return [first, totalCents - first];
 }
 
-// 2 fois seulement si la livraison du 2e règlement suit la première livraison commandée, et si chaque part vaut quelque chose.
-export function canPayInTwo({ totalCents, firstDelivery, secondPaymentDelivery }) {
-  if (!firstDelivery || !secondPaymentDelivery) return false;
-  if (secondPaymentDelivery.getTime() <= firstDelivery.getTime()) return false;
+// 2 fois seulement si chaque part vaut quelque chose.
+export function canPayInTwo(totalCents) {
   const [first, second] = splitInTwo(totalCents);
   return first > 0 && second > 0;
 }
+
+// Jours « AAAA-MM-JJ ». Un mois après : même quantième, ramené au dernier jour du mois (31 janvier → 28 ou 29 février).
+export function addMonths(day, months) {
+  const [year, month, date] = day.split('-').map(Number);
+  const target = new Date(Date.UTC(year, month - 1 + months, 1));
+  const lastDate = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${target.getUTCFullYear()}-${pad(target.getUTCMonth() + 1)}-${pad(Math.min(date, lastDate))}`;
+}
+
+// Le 2e règlement tombe 1 à 2 mois après la première livraison commandée, bornes comprises.
+export const secondPaymentWindow = (firstDeliveryDay) => ({
+  from: addMonths(firstDeliveryDay, 1),
+  to: addMonths(firstDeliveryDay, 2),
+});

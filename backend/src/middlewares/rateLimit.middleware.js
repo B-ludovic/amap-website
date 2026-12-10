@@ -32,3 +32,22 @@ export const adminLimiter = limiteur('admin', {
   legacyHeaders: false,
   message: { success: false, error: { message: 'Trop de requêtes admin, réessayez dans 15 minutes.' } },
 });
+
+/* La correction d'un règlement peut demander le mot de passe de l'administrateur.
+   Une invite de mot de passe est un oracle : sans plafond, elle offrirait un
+   moyen d'essayer des mots de passe depuis une session déjà ouverte. Même
+   fenêtre que la connexion, un peu plus large — un trésorier qui se trompe deux
+   fois de suite ne doit pas rester bloqué toute une permanence. Une seule
+   instance pour les légumes et l'épicerie : un seul compteur d'essais. */
+export const paymentLimiter = limiteur('paiement', {
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: { message: 'Trop de tentatives, réessayez dans 15 minutes.' } },
+});
+
+// Épicerie : seule une requête qui porte un mot de passe entame le compteur commun.
+export const paymentPasswordLimiter = (req, res, next) => (
+  req.body?.password === undefined ? next() : paymentLimiter(req, res, next)
+);

@@ -349,10 +349,8 @@ export const ExtraContractSeasonSchema = z.object({
   chequePayee:     texteRequis(120, 'Bénéficiaire des règlements requis', 'Bénéficiaire des règlements'),
 });
 
-// La sorte ne change plus après la création ; la livraison du 2e règlement se choisit parmi des dates déjà posées.
-export const UpdateExtraContractSeasonSchema = ExtraContractSeasonSchema.omit({ kind: true }).partial().extend({
-  secondPaymentDateId: identifiant('Livraison du 2e règlement invalide').nullable().optional(),
-});
+// La sorte ne change plus après la création.
+export const UpdateExtraContractSeasonSchema = ExtraContractSeasonSchema.omit({ kind: true }).partial();
 
 export const ExtraContractSeasonStatusSchema = z.object({
   status: z.enum(['OPEN', 'CLOSED'], { message: 'Statut invalide' }),
@@ -391,6 +389,17 @@ export const ExtraContractOrderSchema = z.object({
 // Acceptation ou refus d'une commande : la note reste à l'équipe.
 export const ExtraContractOrderDecisionSchema = z.object({
   adminNotes: texteFacultatif(2000, 'Note interne'),
+});
+
+// La date du 2e règlement n'est requise que pour une commande en 2 fois : le contrôleur le vérifie.
+export const ExtraContractOrderAcceptSchema = ExtraContractOrderDecisionSchema.extend({
+  secondPaymentDate: z.iso.date({ error: (issue) => (issue.input ? 'Date du 2e règlement invalide' : 'Date du 2e règlement requise') }).optional(),
+});
+
+// Un statut absent ou inconnu tombe sur le refus propre au moyen, écrit par le contrôleur.
+export const ExtraContractPaymentUpdateSchema = z.object({
+  status: z.enum(['EXPECTED', 'RECEIVED', 'REMITTED', 'FAILED', 'RETURNED']).optional().catch(undefined),
+  password: z.string().optional().catch(undefined),
 });
 
 export const ExtraContractProductOrderSchema = z.object({

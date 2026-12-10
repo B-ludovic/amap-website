@@ -1100,15 +1100,24 @@ const api = {
   extraContractSeasons: {
     getOrders: async (id) => fetchAPI(`/extra-contract-seasons/${id}/orders`, { requiresAuth: true }),
 
-    acceptOrder: async (id, orderId, adminNotes) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/accept`, {
+    // secondPaymentDate « AAAA-MM-JJ » : seulement pour une commande en 2 fois.
+    acceptOrder: async (id, orderId, adminNotes, secondPaymentDate) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/accept`, {
       method: 'POST',
-      body: { adminNotes },
+      body: { adminNotes, secondPaymentDate },
       requiresAuth: true,
     }),
 
     rejectOrder: async (id, orderId, adminNotes) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/reject`, {
       method: 'POST',
       body: { adminNotes },
+      requiresAuth: true,
+    }),
+
+    /* Pointer un règlement : un pas en avant sans rien, toute autre destination
+       avec le mot de passe de la session. */
+    updateOrderPayment: async (id, orderId, paymentId, changes) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/payments/${paymentId}`, {
+      method: 'PATCH',
+      body: changes,
       requiresAuth: true,
     }),
 

@@ -172,29 +172,16 @@ describe('API admin des saisons œufs et épicerie', () => {
     expect(prixDecimal).toMatchObject({ statut: 400, json: { error: { message: 'Prix en centimes : nombre entier requis' } } });
   });
 
-  it('en 2 règlements, refuse d\'ouvrir sans la livraison du 2e, qui se choisit parmi ses dates après la première', async () => {
-    expect((await appel('PUT', `/extra-contract-seasons/${s.saison.id}`, { maxPaymentCount: 2 })).statut).toBe(200);
-    const sansLivraison = await appel('PUT', `/extra-contract-seasons/${s.saison.id}/status`, { status: 'OPEN' });
-    expect(sansLivraison).toMatchObject({
-      statut: 409, json: { error: { message: 'Choisissez la livraison du 2e règlement avant d\'ouvrir la saison.' } },
-    });
-
-    const message = 'La livraison du 2e règlement doit être une date de cette saison, après la première.';
-    for (const dateId of [s.juin.id, randomUUID()]) {
-      const refus = await appel('PUT', `/extra-contract-seasons/${s.saison.id}`, { secondPaymentDateId: dateId });
-      expect(refus).toMatchObject({ statut: 400, json: { error: { message } } });
-    }
-
-    const choisie = await appel('PUT', `/extra-contract-seasons/${s.saison.id}`, { secondPaymentDateId: s.decembre.id });
-    expect(choisie).toMatchObject({ statut: 200, json: { data: { secondPaymentDateId: s.decembre.id } } });
-    const ligne = (await journal('UPDATE_EXTRA_CONTRACT_SEASON')).at(-1);
-    expect(ligne.details).toEqual({ before: { secondPaymentDateId: null }, after: { secondPaymentDateId: s.decembre.id } });
+  it('passe en 2 règlements sans livraison à désigner : la date du 2e se fixe à l\'acceptation', async () => {
+    const deux = await appel('PUT', `/extra-contract-seasons/${s.saison.id}`, { maxPaymentCount: 2, secondPaymentDateId: s.decembre.id });
+    expect(deux).toMatchObject({ statut: 200, json: { data: { maxPaymentCount: 2 } } });
+    expect(deux.json.data).not.toHaveProperty('secondPaymentDateId');
   });
 
-  it('ouvre la saison, et n\'en ouvre pas une seconde de la même sorte', async () => {
+  it('ouvre la saison, en 2 règlements, et n\'en ouvre pas une seconde de la même sorte', async () => {
     const ouverture = await appel('PUT', `/extra-contract-seasons/${s.saison.id}/status`, { status: 'OPEN' });
     expect(ouverture.statut).toBe(200);
-    expect(ouverture.json.data.status).toBe('OPEN');
+    expect(ouverture.json.data).toMatchObject({ status: 'OPEN', maxPaymentCount: 2 });
 
     const seconde = await appel('POST', '/extra-contract-seasons', { ...saisonValide(`Seconde ${MARQUE}`), maxPaymentCount: 1 });
     s.seconde = seconde.json.data;
@@ -264,9 +251,8 @@ describe('API admin des saisons œufs et épicerie', () => {
     expect(produit).toMatchObject({ statut: 409, json: { error: { message: 'Des commandes portent sur ce produit : il ne peut plus être retiré' } } });
   });
 
-  it('retire une date et un produit libres, sans vider une saison ouverte ; retirer la livraison du 2e règlement la désélectionne', async () => {
+  it('retire une date et un produit libres, sans vider une saison ouverte', async () => {
     expect((await appel('DELETE', `/extra-contract-seasons/${s.saison.id}/dates/${s.decembre.id}`)).statut).toBe(200);
-    expect((await prisma.extraContractSeason.findUnique({ where: { id: s.saison.id } })).secondPaymentDateId).toBeNull();
     expect((await appel('DELETE', `/extra-contract-seasons/${s.saison.id}/products/${s.son.id}`)).statut).toBe(200);
     expect(await journal('DELETE_EXTRA_CONTRACT_DATE')).toHaveLength(1);
     expect(await journal('DELETE_EXTRA_CONTRACT_PRODUCT')).toHaveLength(1);

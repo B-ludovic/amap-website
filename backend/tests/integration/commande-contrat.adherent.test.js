@@ -111,7 +111,6 @@ beforeAll(async () => {
   s.passee = await date(-2);
   s.juin = await date(180);
   s.mars = await date(90);
-  await prisma.extraContractSeason.update({ where: { id: s.saison.id }, data: { secondPaymentDateId: s.juin.id } });
   const produit = (label, family, prix, position) => prisma.extraContractProduct.create({
     data: { seasonId: s.saison.id, label, family, unitPriceCents: prix, position },
   });
@@ -155,7 +154,8 @@ describe('Saison ouverte vue par l\'adhérent', () => {
     const { statut, corps } = await appel('GET', '/extra-contracts/GROCERY/season', { cookie: lea.cookie });
 
     expect(statut).toBe(200);
-    expect(corps.data.season).toMatchObject({ id: s.saison.id, maxPaymentCount: 2, secondPaymentDate: { id: s.juin.id } });
+    expect(corps.data.season).toMatchObject({ id: s.saison.id, maxPaymentCount: 2 });
+    expect(corps.data.season).not.toHaveProperty('secondPaymentDate');
     expect(corps.data.season.producer).toEqual({
       name: ferme.name, address: '3 chemin du Test', postalCode: '45300', city: 'Testville', email: ferme.email,
     });
@@ -299,25 +299,30 @@ describe('Envoi d\'une commande', () => {
       .toEqual({ paymentMethod: 'TRANSFER', paymentCount: 1 });
   });
 
-  it('refuse 2 règlements quand la première livraison commandée tombe le jour du 2e ou après, ou sans livraison désignée', async () => {
+  it('accepte 2 règlements quelle que soit la première livraison commandée, la dernière de la saison comprise', async () => {
     const max = await adherent();
     const juinSeul = { lines: [{ productId: s.miel.id, dateId: s.juin.id, quantity: 1 }], expectedTotalCents: 900 };
 
-    const refus = await commander(max, commandeValide(juinSeul));
-    expect(refus).toMatchObject({
-      statut: 409,
-      corps: { error: { code: 'SEASON_CHANGED', message: 'En 1 fois : votre première livraison tombe le jour du 2e règlement ou après.' } },
+    const { statut, corps } = await commander(max, commandeValide(juinSeul));
+    expect(statut).toBe(201);
+    expect(corps.data).toMatchObject({ paymentCount: 2, totalCents: 900 });
+  });
+
+  it('refuse 2 règlements pour une commande trop petite pour être partagée', async () => {
+    const eva = await adherent();
+    const bonbon = await prisma.extraContractProduct.create({
+      data: { seasonId: s.saison.id, label: 'Bonbon de test', unitPriceCents: 100, position: 2 },
     });
-
-    await prisma.extraContractSeason.update({ where: { id: s.saison.id }, data: { secondPaymentDateId: null } });
     try {
-      expect((await commander(max)).corps.error.code).toBe('SEASON_CHANGED');
+      const refus = await commander(eva, commandeValide({
+        lines: [{ productId: bonbon.id, dateId: s.mars.id, quantity: 1 }],
+        expectedTotalCents: 100,
+      }));
+      expect(refus).toMatchObject({ statut: 400, corps: { error: { message: 'Commande trop petite pour un règlement en 2 fois.' } } });
+      expect(await prisma.extraContractOrder.count({ where: { userId: eva.id } })).toBe(0);
     } finally {
-      await prisma.extraContractSeason.update({ where: { id: s.saison.id }, data: { secondPaymentDateId: s.juin.id } });
+      await prisma.extraContractProduct.delete({ where: { id: bonbon.id } });
     }
-    expect(await prisma.extraContractOrder.count({ where: { userId: max.id } })).toBe(0);
-
-    expect((await commander(max, commandeValide({ ...juinSeul, paymentCount: 1 }))).statut).toBe(201);
   });
 
   it('refuse 2 règlements dans une saison réglée en 1 fois', async () => {

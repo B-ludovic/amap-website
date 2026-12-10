@@ -136,7 +136,7 @@ describe('Export RGPD des commandes des contrats œufs et épicerie', () => {
       await prisma.extraContractOrderLine.create({ data: { orderId: acceptee.id, ...ligne } });
     }
     await prisma.extraContractPayment.create({
-      data: { orderId: acceptee.id, dateId: septembre.id, amountCents: 600 },
+      data: { orderId: acceptee.id, dueDate: new Date('2027-07-15T10:00:00Z'), amountCents: 600 },
     });
     await prisma.extraContractPayment.create({
       data: {
@@ -194,7 +194,7 @@ describe('Export RGPD des commandes des contrats œufs et épicerie', () => {
             remittedAt: null,
           },
           {
-            date: septembreIso,
+            date: '2027-07-15T10:00:00.000Z',
             amountCents: 600,
             status: 'EXPECTED',
             checkNumber: null,

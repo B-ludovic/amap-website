@@ -16,6 +16,7 @@ import {
   orderCounts,
 } from '../../../../../../lib/extraContractSeasons';
 import '../../../../../../styles/admin/extra-contracts.css';
+import '../../../../../../styles/admin/subscriptions.css';
 
 export default function AdminExtraSeasonOrdersPage() {
   const { id } = useParams();
@@ -154,7 +155,7 @@ export default function AdminExtraSeasonOrdersPage() {
         )}
       </section>
 
-      {selected && <ExtraOrderModal key={selected.id} season={season} order={selected} onClose={closeModal} />}
+      {selected && <ExtraOrderModal key={selected.id} season={season} order={selected} onClose={closeModal} onChanged={() => setVersion((value) => value + 1)} />}
     </div>
   );
 }
