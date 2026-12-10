@@ -1,10 +1,18 @@
 /* Commandes d'une saison vues par l'équipe : les commandes en attente d'abord,
-   un compteur par statut, et le détail de chaque commande rangé par livraison
-   avec son total. */
+   un compteur par statut, le détail de chaque commande rangé par livraison
+   avec son total, et la date du 2e règlement choisie à l'acceptation, 1 à 2
+   mois après la première livraison. */
 
 import { describe, it, expect } from 'vitest';
 import { ORDER_FILTERS, filterOrders, orderCounts } from '../../src/lib/extraContractSeasons.js';
-import { linesByDate } from '../../src/lib/extraContractOrder.js';
+import {
+  addMonths,
+  firstDeliveryDay,
+  inSecondPaymentWindow,
+  linesByDate,
+  secondPaymentHint,
+  secondPaymentWindow,
+} from '../../src/lib/extraContractOrder.js';
 
 const commandes = [
   { id: 'a', status: 'PENDING' },
@@ -51,5 +59,33 @@ describe('Détail d\'une commande par livraison', () => {
 
   it('ne rend rien pour une commande sans ligne', () => {
     expect(linesByDate([])).toEqual([]);
+  });
+});
+
+describe('Date du 2e règlement', () => {
+  const NBSP = '\u00a0';
+
+  it('part du jour de la première livraison de la commande', () => {
+    expect(firstDeliveryDay({ lines: [{ date: new Date(2027, 5, 2) }, { date: new Date(2027, 8, 1) }] })).toBe('2027-06-02');
+  });
+
+  it('s\'ouvre 1 mois après et se ferme 2 mois après, bornes comprises, comme le serveur', () => {
+    expect(secondPaymentWindow('2027-06-02')).toEqual({ from: '2027-07-02', to: '2027-08-02' });
+    expect(addMonths('2027-01-31', 1)).toBe('2027-02-28');
+    expect(addMonths('2028-01-31', 1)).toBe('2028-02-29');
+    expect(secondPaymentWindow('2027-11-30')).toEqual({ from: '2027-12-30', to: '2028-01-30' });
+
+    expect(inSecondPaymentWindow('2027-06-02', '2027-07-02')).toBe(true);
+    expect(inSecondPaymentWindow('2027-06-02', '2027-08-02')).toBe(true);
+    expect(inSecondPaymentWindow('2027-06-02', '2027-07-01')).toBe(false);
+    expect(inSecondPaymentWindow('2027-06-02', '2027-08-03')).toBe(false);
+    expect(inSecondPaymentWindow('2027-06-02', '')).toBe(false);
+  });
+
+  it('dit la fenêtre et la première livraison, l\'année de la 1re borne seulement si elle change', () => {
+    expect(secondPaymentHint('2027-06-02'))
+      .toBe(`Entre le 2 juillet et le 2 août 2027${NBSP}: 1 à 2 mois après la première livraison de l’adhérent, le 2 juin 2027.`);
+    expect(secondPaymentHint('2027-11-30'))
+      .toBe(`Entre le 30 décembre 2027 et le 30 janvier 2028${NBSP}: 1 à 2 mois après la première livraison de l’adhérent, le 30 novembre 2027.`);
   });
 });

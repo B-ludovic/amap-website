@@ -1,4 +1,4 @@
-import { MONTHS_SHORT, dayMonth, euro, euroRound, toDate } from './format';
+import { MONTHS_SHORT, dayMonth, dayMonthYearLong, euro, euroRound, inputDate, toDate } from './format';
 
 const LIVE = ['PENDING', 'ACCEPTED'];
 
@@ -42,6 +42,41 @@ export function orderLines(season, quantities) {
 export function splitInTwo(totalCents) {
   const first = Math.round(totalCents / 200) * 100;
   return [first, totalCents - first];
+}
+
+// Jours « AAAA-MM-JJ », même règle que le serveur : même quantième, ramené au dernier jour du mois.
+export function addMonths(day, months) {
+  const [year, month, date] = day.split('-').map(Number);
+  const target = new Date(Date.UTC(year, month - 1 + months, 1));
+  const lastDate = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${target.getUTCFullYear()}-${pad(target.getUTCMonth() + 1)}-${pad(Math.min(date, lastDate))}`;
+}
+
+// Le 2e règlement tombe 1 à 2 mois après la première livraison commandée, bornes comprises.
+export const secondPaymentWindow = (firstDeliveryDay) => ({
+  from: addMonths(firstDeliveryDay, 1),
+  to: addMonths(firstDeliveryDay, 2),
+});
+
+// Jour de la première livraison d'une commande servie par l'API, lignes rangées par date.
+export const firstDeliveryDay = (order) => inputDate(order.lines[0]?.date);
+
+export function inSecondPaymentWindow(firstDay, day) {
+  const { from, to } = secondPaymentWindow(firstDay);
+  return Boolean(day) && day >= from && day <= to;
+}
+
+const localDay = (day) => {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year, month - 1, date);
+};
+
+// Aide du champ « Date du 2e règlement » ; l'année de la 1re borne seulement si elle diffère.
+export function secondPaymentHint(firstDay) {
+  const { from, to } = secondPaymentWindow(firstDay);
+  const start = from.slice(0, 4) === to.slice(0, 4) ? dayMonth(localDay(from)) : dayMonthYearLong(localDay(from));
+  return `Entre le ${start} et le ${dayMonthYearLong(localDay(to))}\u00a0: 1 à 2 mois après la première livraison de l’adhérent, le ${dayMonthYearLong(localDay(firstDay))}.`;
 }
 
 /* Règlement de la commande saisie : le 1er tombe à la première livraison

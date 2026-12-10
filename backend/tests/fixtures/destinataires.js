@@ -94,8 +94,13 @@ export const commandeEpicerie = {
   number: 'EPI-2027-001',
   status: 'ACCEPTED',
   paymentCount: 2,
+  paymentMethod: 'CHEQUE',
   notes: 'Pâtes : fusilli\net coquillettes',
   totalCents: 1800,
+  payments: [
+    { id: 'r1', amountCents: 900, status: 'EXPECTED', dueDate: new Date('2027-06-01T22:00:00.000Z') },
+    { id: 'r2', amountCents: 900, status: 'EXPECTED', dueDate: new Date('2027-07-14T22:00:00.000Z') },
+  ],
   user: adherente,
   season: {
     id: 'saison-de-test-0001',

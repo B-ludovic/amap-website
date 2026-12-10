@@ -391,6 +391,11 @@ export const ExtraContractOrderDecisionSchema = z.object({
   adminNotes: texteFacultatif(2000, 'Note interne'),
 });
 
+// La date du 2e règlement n'est requise que pour une commande en 2 fois : le contrôleur le vérifie.
+export const ExtraContractOrderAcceptSchema = ExtraContractOrderDecisionSchema.extend({
+  secondPaymentDate: z.iso.date({ error: (issue) => (issue.input ? 'Date du 2e règlement invalide' : 'Date du 2e règlement requise') }).optional(),
+});
+
 export const ExtraContractProductOrderSchema = z.object({
   productIds: z.array(identifiant('Produit invalide'), { error: 'Liste des produits requise' })
     .min(1, 'Liste des produits requise').max(500, 'Liste des produits : 500 maximum'),

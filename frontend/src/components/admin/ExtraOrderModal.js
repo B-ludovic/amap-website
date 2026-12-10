@@ -6,7 +6,13 @@ import { useModal } from '../../contexts/ModalContext';
 import AdminModal from './AdminModal';
 import { dayMonthYear, phone } from '../../lib/format';
 import { ORDER_STATUS, count, deliveryDay, euroCents } from '../../lib/extraContractSeasons';
-import { linesByDate } from '../../lib/extraContractOrder';
+import {
+  firstDeliveryDay,
+  inSecondPaymentWindow,
+  linesByDate,
+  secondPaymentHint,
+  secondPaymentWindow,
+} from '../../lib/extraContractOrder';
 
 const DECISIONS = {
   accept: {
@@ -25,16 +31,21 @@ const DECISIONS = {
 export default function ExtraOrderModal({ season, order, onClose }) {
   const { showConfirm, showError } = useModal();
   const [notes, setNotes] = useState(order.adminNotes ?? '');
+  const [secondDate, setSecondDate] = useState('');
   const [busy, setBusy] = useState(false);
 
   const pending = order.status === 'PENDING';
+  // En 2 fois, l'équipe fixe la date du 2e règlement en acceptant.
+  const firstDay = pending && order.paymentCount === 2 ? firstDeliveryDay(order) : '';
+  const paymentWindow = firstDay ? secondPaymentWindow(firstDay) : null;
+  const secondDateReady = !paymentWindow || inSecondPaymentWindow(firstDay, secondDate);
   const status = ORDER_STATUS[order.status] ?? { label: order.status, tone: '' };
   const { user } = order;
 
   const decide = (key) => showConfirm(DECISIONS[key].title, DECISIONS[key].message, async () => {
     setBusy(true);
     try {
-      const response = await DECISIONS[key].call(season.id, order.id, notes);
+      const response = await DECISIONS[key].call(season.id, order.id, notes, paymentWindow ? secondDate : undefined);
       onClose(true, response.message);
     } catch (error) {
       showError('Erreur', error.message);
@@ -47,7 +58,7 @@ export default function ExtraOrderModal({ season, order, onClose }) {
       title={`${user.firstName} ${user.lastName}${order.number ? ` · ${order.number}` : ''}`}
       width="720px"
       onClose={() => onClose(false)}
-      isDirty={pending && notes !== (order.adminNotes ?? '')}
+      isDirty={pending && (notes !== (order.adminNotes ?? '') || secondDate !== '')}
     >
       {order.pastDelivery && (
         <div className="form-alert admin-order-alert">
@@ -148,12 +159,30 @@ export default function ExtraOrderModal({ season, order, onClose }) {
             </p>
           </div>
 
+          {paymentWindow && (
+            <div className="admin-order-block">
+              <label htmlFor="admin-order-second-payment" className="admin-field-label">Date du 2e règlement *</label>
+              <input
+                id="admin-order-second-payment"
+                type="date"
+                className="admin-input admin-input-mono"
+                min={paymentWindow.from}
+                max={paymentWindow.to}
+                value={secondDate}
+                onChange={(event) => setSecondDate(event.target.value)}
+                aria-describedby="admin-order-second-payment-hint"
+                required
+              />
+              <p id="admin-order-second-payment-hint" className="admin-field-hint">{secondPaymentHint(firstDay)}</p>
+            </div>
+          )}
+
           <div className="admin-modal-actions">
             <button
               type="button"
               className="admin-btn-primary"
               onClick={() => decide('accept')}
-              disabled={busy || order.pastDelivery}
+              disabled={busy || order.pastDelivery || !secondDateReady}
             >
               Accepter
             </button>

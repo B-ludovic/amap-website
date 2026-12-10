@@ -8,9 +8,10 @@ import { acceptWithNumber, orderNumberPrefix } from '../services/extraContractNu
 import { seasonSummary, summaryCsv } from '../services/extraContractSummary.service.js';
 import { loadContractOrder, sendExtraContractPdf } from '../services/extraContractPdf.service.js';
 import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
-import { parisIsoDay, parisLongDate } from '../utils/parisDate.js';
+import { parisIsoDay, parisLongDate, parisMidnight } from '../utils/parisDate.js';
+import { secondPaymentWindow, splitInTwo } from '../utils/extraContractPayments.js';
 import { sendCsv, toCsv } from '../utils/csv.js';
-import { ExtraContractOrderDecisionSchema } from '../utils/validation.schemas.js';
+import { ExtraContractOrderAcceptSchema, ExtraContractOrderDecisionSchema } from '../utils/validation.schemas.js';
 
 // Les commandes d'un compte supprimé attendent la purge : l'équipe ne les voit plus.
 const COMPTE_VIVANT = { user: { deletedAt: null } };
@@ -20,6 +21,7 @@ const COMMANDE = {
   number: true,
   status: true,
   paymentCount: true,
+  paymentMethod: true,
   notes: true,
   adminNotes: true,
   totalCents: true,
@@ -47,11 +49,18 @@ const COMMANDE = {
     },
     orderBy: [{ date: { date: 'asc' } }, { product: { position: 'asc' } }],
   },
+  payments: {
+    select: { id: true, amountCents: true, status: true, dueDate: true, date: { select: { date: true } } },
+  },
 };
 
-const aplatir = ({ lines, userId: _userId, ...commande }) => ({
+// Règlements dans l'ordre du contrat : celui de la première livraison, puis celui à date propre.
+const aplatir = ({ lines, payments, userId: _userId, ...commande }) => ({
   ...commande,
   lines: lines.map(({ product, date, ...ligne }) => ({ ...ligne, date: date.date, family: product.family, label: product.label })),
+  payments: [...payments]
+    .sort((a, b) => Number(Boolean(b.date)) - Number(Boolean(a.date)))
+    .map(({ date, dueDate, ...reglement }) => ({ ...reglement, dueDate: date?.date ?? dueDate })),
 });
 
 const PAS_EN_ATTENTE = {
@@ -62,8 +71,8 @@ const PAS_EN_ATTENTE = {
 
 const pasEnAttente = (status) => new HttpConflictError(PAS_EN_ATTENTE[status] ?? 'Cette commande n\'attend plus de décision');
 
-const valider = (body) => {
-  const parsed = ExtraContractOrderDecisionSchema.safeParse(body ?? {});
+const valider = (schema, body) => {
+  const parsed = schema.safeParse(body ?? {});
   if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
   return parsed.data;
 };
@@ -74,6 +83,24 @@ function refusLivraisonPassee(dates) {
   const jours = dates.map(parisLongDate).join(', du ');
   const phrase = dates.length > 1 ? `Les livraisons du ${jours} sont passées` : `La livraison du ${jours} est passée`;
   return new HttpConflictError(`${phrase} : cette commande ne peut plus être acceptée. Refusez-la, l'adhérent pourra en renvoyer une.`);
+}
+
+/* 1er règlement à la première livraison commandée ; en 2 fois, le 2e à la date
+   choisie par l'équipe, 1 à 2 mois plus tard. */
+function reglements({ paymentCount, totalCents }, premiereLivraison, jourDuSecond) {
+  if (paymentCount !== 2) return [{ dateId: premiereLivraison.id, amountCents: totalCents }];
+  if (!jourDuSecond) throw new HttpBadRequestError('Date du 2e règlement requise');
+
+  const { from, to } = secondPaymentWindow(parisIsoDay(premiereLivraison.date));
+  if (jourDuSecond < from || jourDuSecond > to) {
+    throw new HttpBadRequestError(`Le 2e règlement tombe entre le ${parisLongDate(parisMidnight(from))} et le ${parisLongDate(parisMidnight(to))}, 1 à 2 mois après la première livraison.`);
+  }
+
+  const [premier, second] = splitInTwo(totalCents);
+  return [
+    { dateId: premiereLivraison.id, amountCents: premier },
+    { dueDate: parisMidnight(jourDuSecond), amountCents: second },
+  ];
 }
 
 const decision = (req, status, adminNotes) => ({
@@ -121,7 +148,7 @@ export const listSeasonOrders = asyncHandler(async (req, res) => {
 });
 
 export const acceptSeasonOrder = asyncHandler(async (req, res) => {
-  const { adminNotes } = valider(req.body);
+  const { adminNotes, secondPaymentDate } = valider(ExtraContractOrderAcceptSchema, req.body);
   const { id, userId } = await commandeDeLaSaison(req);
 
   // Une requête à la fois dans la transaction : l'adapter pg n'en accepte pas deux en parallèle.
@@ -129,17 +156,21 @@ export const acceptSeasonOrder = asyncHandler(async (req, res) => {
     // Même verrou que l'envoi d'une commande par l'adhérent.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`extra-contract-order-${userId}`}))`;
 
-    const actuelle = await tx.extraContractOrder.findUnique({ where: { id }, select: { status: true, seasonId: true } });
+    const actuelle = await tx.extraContractOrder.findUnique({
+      where: { id },
+      select: { status: true, seasonId: true, paymentCount: true, totalCents: true },
+    });
     if (!actuelle) throw new HttpNotFoundError('Commande introuvable');
     if (actuelle.status !== 'PENDING') throw pasEnAttente(actuelle.status);
 
     const livraisons = await tx.extraContractDate.findMany({
       where: { lines: { some: { orderId: id } } },
       orderBy: { date: 'asc' },
-      select: { date: true },
+      select: { id: true, date: true },
     });
     const passees = livraisonsPassees(livraisons.map((livraison) => livraison.date), new Date());
     if (passees.length) throw refusLivraisonPassee(passees);
+    const aCreer = reglements(actuelle, livraisons[0], secondPaymentDate);
 
     const { kind } = await tx.extraContractSeason.findUnique({ where: { id: actuelle.seasonId }, select: { kind: true } });
     const premiere = await tx.extraContractDate.findFirst({
@@ -157,6 +188,10 @@ export const acceptSeasonOrder = asyncHandler(async (req, res) => {
     if (!count) {
       const { status } = await tx.extraContractOrder.findUnique({ where: { id }, select: { status: true } });
       throw pasEnAttente(status);
+    }
+
+    for (const reglement of aCreer) {
+      await tx.extraContractPayment.create({ data: { orderId: id, ...reglement } });
     }
   });
 
@@ -177,7 +212,7 @@ export const acceptSeasonOrder = asyncHandler(async (req, res) => {
 });
 
 export const rejectSeasonOrder = asyncHandler(async (req, res) => {
-  const { adminNotes } = valider(req.body);
+  const { adminNotes } = valider(ExtraContractOrderDecisionSchema, req.body);
   const { id } = await commandeDeLaSaison(req);
 
   const { count } = await prisma.extraContractOrder.updateMany({

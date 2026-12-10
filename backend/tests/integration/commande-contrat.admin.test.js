@@ -1,7 +1,9 @@
 /* L'équipe accepte ou refuse une commande épicerie, de la route à la base :
-   numéro à l'année de la saison et jamais en double, livraison passée qui
-   bloque l'acceptation, retrait de l'adhérent qui ne croise jamais une
-   acceptation, compte supprimé invisible, chaque décision au journal. */
+   numéro à l'année de la saison et jamais en double, règlements créés à
+   l'acceptation (le 2e à la date choisie, 1 à 2 mois après la première
+   livraison), livraison passée qui bloque l'acceptation, retrait de l'adhérent
+   qui ne croise jamais une acceptation, compte supprimé invisible, chaque
+   décision au journal. */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -139,6 +141,7 @@ afterAll(async () => {
   if (serveur) await new Promise((resolve) => serveur.close(resolve));
 
   const users = { email: { startsWith: MARQUE } };
+  await prisma.extraContractPayment.deleteMany({ where: { order: { user: users } } });
   await prisma.extraContractOrderLine.deleteMany({ where: { order: { user: users } } });
   await prisma.extraContractOrder.deleteMany({ where: { user: users } });
   if (ferme) {
@@ -211,6 +214,23 @@ describe('Commandes d\'une saison vues par l\'équipe', () => {
     expect(seconde).toMatchObject({ solidarity: false, pastDelivery: false });
   });
 
+  it('donnent les règlements dans l\'ordre du contrat : celui de la première livraison, puis celui à date propre', async () => {
+    const sienne = await commande(await compte(), s.lointaine, undefined, {
+      status: 'ACCEPTED', number: `EPI-${ANNEE + 1}-003`, paymentCount: 2, totalCents: 1800,
+    });
+    // Insérés à l'envers : l'ordre ne dépend pas de celui de la base.
+    await prisma.extraContractPayment.create({ data: { orderId: sienne.id, dueDate: parisMinuit(ANNEE, 7, 20), amountCents: 800 } });
+    await prisma.extraContractPayment.create({ data: { orderId: sienne.id, dateId: s.lointaine.dates[1].id, amountCents: 1000 } });
+
+    const { corps } = await lister(s.lointaine);
+    const listee = corps.data.orders.find((ligne) => ligne.id === sienne.id);
+    expect(listee.paymentMethod).toBe('CHEQUE');
+    expect(listee.payments.map(({ amountCents, dueDate }) => ({ amountCents, dueDate: new Date(dueDate).getTime() }))).toEqual([
+      { amountCents: 1000, dueDate: s.lointaine.dates[1].date.getTime() },
+      { amountCents: 800, dueDate: parisMinuit(ANNEE, 7, 20).getTime() },
+    ]);
+  });
+
   it('répondent 404 à une saison inconnue', async () => {
     expect((await lister({ id: randomUUID() })).statut).toBe(404);
   });
@@ -247,6 +267,15 @@ describe('Acceptation', () => {
     });
     // Par date de livraison : juin avant septembre, quel que soit l'ordre de création.
     expect(envoyee.lines.map((l) => new Date(l.date).getTime())).toEqual([parisMinuit(ANNEE, 6, 6).getTime(), parisMinuit(ANNEE, 9, 5).getTime()]);
+
+    // En 1 fois : un seul règlement, du total, attendu à la première livraison commandée.
+    const juin = s.lointaine.dates[1];
+    expect(await prisma.extraContractPayment.findMany({
+      where: { orderId: sienne.id },
+      select: { dateId: true, dueDate: true, amountCents: true, status: true },
+    })).toEqual([{ dateId: juin.id, dueDate: null, amountCents: 1800, status: 'EXPECTED' }]);
+    expect(envoyee.paymentMethod).toBe('CHEQUE');
+    expect(envoyee.payments).toEqual([{ id: expect.any(String), amountCents: 1800, status: 'EXPECTED', dueDate: juin.date }]);
   });
 
   it('part du plus grand numéro de l\'année, pas du nombre de commandes', async () => {
@@ -339,6 +368,65 @@ describe('Acceptation', () => {
 
     expect(statut).toBe(400);
     expect((await prisma.extraContractOrder.findUnique({ where: { id: sienne.id } })).status).toBe('PENDING');
+  });
+
+  it('en 2 fois, crée le 1er règlement à la première livraison et le 2e à la date choisie, minuit à Paris', async () => {
+    // Total non rond : le 1er arrondi à l'euro, le 2e prend le reste.
+    const sienne = await commande(await compte(), s.lointaine, undefined, { paymentCount: 2, paymentMethod: 'TRANSFER', totalCents: 14730 });
+
+    const { statut } = await accepter(s.lointaine, sienne, { secondPaymentDate: `${ANNEE}-07-20` });
+    expect(statut).toBe(200);
+
+    const juin = s.lointaine.dates[1];
+    const reglements = await prisma.extraContractPayment.findMany({
+      where: { orderId: sienne.id },
+      select: { dateId: true, dueDate: true, amountCents: true, status: true },
+    });
+    expect(reglements).toHaveLength(2);
+    expect(reglements).toEqual(expect.arrayContaining([
+      { dateId: juin.id, dueDate: null, amountCents: 7400, status: 'EXPECTED' },
+      { dateId: null, dueDate: parisMinuit(ANNEE, 7, 20), amountCents: 7330, status: 'EXPECTED' },
+    ]));
+
+    const [envoyee] = courriels.sendExtraContractOrderAccepted.mock.calls[0];
+    expect(envoyee.paymentMethod).toBe('TRANSFER');
+    expect(envoyee.payments.map(({ amountCents, dueDate }) => ({ amountCents, dueDate })))
+      .toEqual([{ amountCents: 7400, dueDate: juin.date }, { amountCents: 7330, dueDate: parisMinuit(ANNEE, 7, 20) }]);
+  });
+
+  it('en 2 fois, accepte les deux bornes de la fenêtre, 1 et 2 mois après la première livraison', async () => {
+    for (const jour of ['07-06', '08-06']) {
+      const sienne = await commande(await compte(), s.lointaine, undefined, { paymentCount: 2 });
+      expect((await accepter(s.lointaine, sienne, { secondPaymentDate: `${ANNEE}-${jour}` })).statut).toBe(200);
+    }
+  });
+
+  it('en 2 fois, refuse sans date, une date mal formée ou hors de la fenêtre, et laisse la commande en attente sans règlement', async () => {
+    const sienne = await commande(await compte(), s.lointaine, undefined, { paymentCount: 2 });
+    const fenetre = `Le 2e règlement tombe entre le 6 juillet ${ANNEE} et le 6 août ${ANNEE}, 1 à 2 mois après la première livraison.`;
+
+    for (const [body, message] of [
+      [{}, 'Date du 2e règlement requise'],
+      [{ secondPaymentDate: '' }, 'Date du 2e règlement requise'],
+      [{ secondPaymentDate: `${ANNEE}-13-01` }, 'Date du 2e règlement invalide'],
+      [{ secondPaymentDate: `${ANNEE}-07-05` }, fenetre],
+      [{ secondPaymentDate: `${ANNEE}-08-07` }, fenetre],
+    ]) {
+      expect(await accepter(s.lointaine, sienne, body)).toMatchObject({ statut: 400, corps: { error: { message } } });
+    }
+
+    expect(await prisma.extraContractOrder.findUnique({ where: { id: sienne.id }, select: { status: true, number: true } }))
+      .toEqual({ status: 'PENDING', number: null });
+    expect(await prisma.extraContractPayment.count({ where: { orderId: sienne.id } })).toBe(0);
+    expect(courriels.sendExtraContractOrderAccepted).not.toHaveBeenCalled();
+  });
+
+  it('en 1 fois, ignore une date de 2e règlement envoyée quand même', async () => {
+    const sienne = await commande(await compte(), s.lointaine);
+
+    expect((await accepter(s.lointaine, sienne, { secondPaymentDate: `${ANNEE}-07-20` })).statut).toBe(200);
+    expect(await prisma.extraContractPayment.findMany({ where: { orderId: sienne.id }, select: { dueDate: true, amountCents: true } }))
+      .toEqual([{ dueDate: null, amountCents: 1800 }]);
   });
 });
 
