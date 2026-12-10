@@ -1,0 +1,58 @@
+import { defineConfig, devices } from '@playwright/test';
+import { adresseBaseDeTest } from './backend/tests/helpers/baseDeTest.js';
+
+const API = 'http://localhost:4001';
+const SITE = 'http://localhost:3001';
+
+export default defineConfig({
+  testDir: 'tests/e2e',
+  testMatch: '**/*.test.js',
+  // Une seule base pour tous les parcours.
+  workers: 1,
+  forbidOnly: Boolean(process.env.CI),
+  reporter: 'list',
+  use: {
+    baseURL: SITE,
+    locale: 'fr-FR',
+    timezoneId: 'Europe/Paris',
+    trace: 'retain-on-failure',
+  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  webServer: [
+    {
+      command: 'node tests/e2e/serveur-api.js',
+      url: `${API}/api/health`,
+      // Un serveur déjà ouvert sur ce port pourrait viser une autre base.
+      reuseExistingServer: false,
+      env: {
+        NODE_ENV: 'test',
+        PORT: '4001',
+        DATABASE_URL: adresseBaseDeTest(),
+        FRONTEND_URL: SITE,
+        PUBLIC_API_URL: `${API}/api`,
+        JWT_SECRET: 'jeton-de-bout-en-bout-sans-valeur-hors-de-cette-suite',
+        CONTACT_EMAIL: 'contact@auxptitspois.test',
+        BREVO_SMTP_USER: '',
+        BREVO_SMTP_KEY: '',
+        BREVO_API_KEY: '',
+        BREVO_WEBHOOK_SECRET: 'secret-de-webhook-sans-valeur-hors-de-cette-suite',
+        JOBS_SECRET: 'secret-des-jobs-sans-valeur-hors-de-cette-suite',
+      },
+    },
+    {
+      command: 'npm run build && npm run start -- --port 3001',
+      cwd: 'frontend',
+      url: SITE,
+      reuseExistingServer: false,
+      timeout: 300_000,
+      env: {
+        NEXT_DIST_DIR: '.next/e2e',
+        NEXT_PUBLIC_API_URL: `${API}/api`,
+        NEXT_PUBLIC_CONTACT_EMAIL: 'contact@auxptitspois.test',
+        // Site ouvert et sans mesure d'audience, quoi que dise .env.local.
+        INVITE_EMAILS: '',
+        NEXT_PUBLIC_GA_ID: '',
+      },
+    },
+  ],
+});

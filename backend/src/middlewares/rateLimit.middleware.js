@@ -23,7 +23,7 @@ export function limiteur(nom, options) {
 }
 
 /* Une seule instance, donc un seul compteur pour toute l'activité admin : monté
-   sur /api/admin dans server.js, et juste après adminOnly dans les autres
+   sur /api/admin dans app.js, et juste après adminOnly dans les autres
    routeurs, pour qu'un membre ne l'entame jamais. */
 export const adminLimiter = limiteur('admin', {
   windowMs: 15 * 60 * 1000, // 15 minutes

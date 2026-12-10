@@ -8,7 +8,7 @@ import { reponseFactice } from '../helpers/expressFactice.js';
 
 const { errorHandler } = await import('../../src/middlewares/error.middleware.js');
 
-// La même configuration que server.js.
+// La même configuration qu'app.js.
 const analyser = express.json({ limit: '100kb' });
 
 // `complete` sans socket : body-parser tient la requête pour lue et rend la main aussitôt.

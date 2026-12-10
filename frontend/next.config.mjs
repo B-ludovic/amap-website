@@ -14,6 +14,8 @@ const nextConfig = {
   // Sans cela, le lockfile racine (concurrently) fait prendre tout le dépôt pour le projet.
   turbopack: { root: import.meta.dirname },
   outputFileTracingRoot: import.meta.dirname,
+  // Les tests de bout en bout construisent dans .next/e2e : le build habituel reste intact.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   async headers() {
     return [{ source: '/:path*', headers: SECURITY_HEADERS }];
   },

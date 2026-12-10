@@ -1,13 +1,13 @@
 /* Les routes publiques qui coûtent plus qu'une lecture bornée ont un limiteur
    à elles, et /api/admin passe par adminLimiter. Un limiteur est monté avant son
-   routeur : monté après, il ne verrait passer aucune requête. server.js démarre
-   la base et le planificateur à l'import, d'où une lecture de son texte plutôt
-   qu'un appel. */
+   routeur : monté après, il ne verrait passer aucune requête. Les montages se
+   lisent dans le texte d'app.js : l'importer chargerait toutes les routes, et
+   avec elles le client de la base. */
 
 import { describe, it, expect } from 'vitest';
 import { readFile } from 'node:fs/promises';
 
-const source = await readFile(new URL('../../src/server.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../../src/app.js', import.meta.url), 'utf8');
 
 const montages = [...source.matchAll(/app\.(use|get|post)\('([^']+)',\s*(\w+)\)/g)]
   .map(([, methode, chemin, nom], rang) => ({ methode, chemin, nom, rang }));

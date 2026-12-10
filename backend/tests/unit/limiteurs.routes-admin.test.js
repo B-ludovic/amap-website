@@ -1,6 +1,6 @@
 /* Toute route gardée par adminOnly passe ensuite par adminLimiter, et aucune
    autre : placé après adminOnly, il ne compte que l'activité admin, un membre ne
-   l'entame jamais. /api/admin le reçoit à son montage dans server.js, ce que
+   l'entame jamais. /api/admin le reçoit à son montage dans app.js, ce que
    vérifie limiteurs.montage. */
 
 import { describe, it, expect } from 'vitest';
