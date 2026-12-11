@@ -1100,6 +1100,15 @@ const api = {
   extraContractSeasons: {
     getOrders: async (id) => fetchAPI(`/extra-contract-seasons/${id}/orders`, { requiresAuth: true }),
 
+    // Trésorerie : tous les règlements des contrats annexes.
+    getPayments: async () => fetchAPI('/extra-contract-seasons/payments', { requiresAuth: true }),
+
+    // Les chèques en main de la saison passent ensemble « remis à la ferme ».
+    remitCheques: async (id) => fetchAPI(`/extra-contract-seasons/${id}/payments/remit`, {
+      method: 'POST',
+      requiresAuth: true,
+    }),
+
     // secondPaymentDate « AAAA-MM-JJ » : seulement pour une commande en 2 fois.
     acceptOrder: async (id, orderId, adminNotes, secondPaymentDate) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/accept`, {
       method: 'POST',

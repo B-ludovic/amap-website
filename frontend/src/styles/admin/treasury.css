@@ -1,6 +1,6 @@
 /* Trésorerie — la vue d'ensemble des chèques et virements, dans la DA admin.
 
-   Quatre chiffres en tête, puis une seule carte-tableau où les mois se suivent,
+   Quatre ou cinq chiffres en tête, puis une seule carte-tableau où les mois se suivent,
    séparés par une bande de sable. Un seul en-tête de colonnes pour tous les
    mois : deux tableaux côte à côte se décalent toujours d'un pixel, et l'œil du
    trésorier passe son temps à recaler les colonnes au lieu de lire. */
@@ -10,6 +10,11 @@
   grid-template-columns: repeat(4, 1fr);
   gap: 14px;
   margin-bottom: 22px;
+}
+
+/* Cinquième tuile, les chèques épicerie attendus : hors filtre « Légumes ». */
+.admin-treasury-tiles.is-five {
+  grid-template-columns: repeat(5, 1fr);
 }
 
 .admin-treasury-tile {
@@ -60,6 +65,38 @@
 
 .admin-treasury-alert .admin-btn-link {
   margin-left: auto;
+}
+
+/* Remise des chèques épicerie en main : une bande par saison, une ferme chacune. */
+.admin-treasury-remits {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.admin-treasury-remit {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding: 14px 18px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--border-radius-md);
+  background-color: var(--surface-page);
+}
+
+.admin-treasury-remit-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.admin-treasury-remit-note {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 
 .admin-treasury-table {
@@ -134,7 +171,8 @@
 }
 
 @media (max-width: 1200px) {
-  .admin-treasury-tiles {
+  .admin-treasury-tiles,
+  .admin-treasury-tiles.is-five {
     grid-template-columns: repeat(2, 1fr);
   }
 
@@ -148,7 +186,8 @@
 }
 
 @media (max-width: 700px) {
-  .admin-treasury-tiles {
+  .admin-treasury-tiles,
+  .admin-treasury-tiles.is-five {
     grid-template-columns: 1fr;
   }
 }

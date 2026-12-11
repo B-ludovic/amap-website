@@ -5,6 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { PAYMENT_STATUS, paymentStatus, isTransfer } from '../../src/lib/payments.js';
+import { STATE_FILTERS, paymentLabel } from '../../src/lib/treasury.js';
 
 const lire = (chemin) => readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
 
@@ -72,9 +73,13 @@ describe('Trésorerie', () => {
   });
 
   it('filtre les virements et nomme chaque règlement', () => {
-    expect(page).toContain('{ value: \'EXPECTED\', label: \'Virements attendus\'');
-    expect(page).toContain('{ value: \'FAILED\', label: \'Rejetés ou manquants\'');
-    expect(page).toContain('{isTransfer(cheque) ? \'Virement\' : `Chèque${cheque.checkNumber ? ` n° ${cheque.checkNumber}` : \'\'}`}');
+    const filtre = (value) => STATE_FILTERS.find((f) => f.value === value);
+    expect(filtre('EXPECTED').label).toBe('Virements attendus');
+    expect(filtre('FAILED').label).toBe('Rejetés ou manquants');
+    expect(paymentLabel({ contract: 'LEGUMES', method: 'TRANSFER' })).toBe('Virement');
+    expect(paymentLabel({ contract: 'LEGUMES', method: 'CHEQUE', checkNumber: '1234567' })).toBe('Chèque n° 1234567');
+    expect(paymentLabel({ contract: 'LEGUMES', method: 'CHEQUE', checkNumber: null })).toBe('Chèque');
+    expect(page).toContain('{paymentLabel(row)}');
   });
 });
 
