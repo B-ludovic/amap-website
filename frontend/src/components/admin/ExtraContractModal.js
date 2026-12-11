@@ -109,7 +109,7 @@ export default function ExtraContractModal({ contract, onClose }) {
             </p>
           </div>
 
-          <div className="admin-form-row">
+          <div className="admin-form-row extra-contract-prefix-row">
             <div className="admin-form-field">
               <label htmlFor="contract-prefix" className="admin-field-label">Préfixe des numéros *</label>
               <input
