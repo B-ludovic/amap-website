@@ -339,11 +339,11 @@ const ADRESSES_RESERVEES = ['me', 'saisons'];
 export const ExtraContractSchema = z.object({
   label:        texteRequis(80, 'Nom requis', 'Nom'),
   productLabel: texteRequis(80, 'Type de produits requis', 'Type de produits'),
-  slug: z.string({ error: 'Adresse requise' }).trim().toLowerCase()
-    .min(1, 'Adresse requise')
-    .max(40, 'Adresse : 40 caractères maximum')
-    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Adresse : lettres sans accent, chiffres et tirets')
-    .refine((adresse) => !ADRESSES_RESERVEES.includes(adresse), 'Adresse réservée'),
+  slug: z.string({ error: 'Lien de la page requis' }).trim().toLowerCase()
+    .min(1, 'Lien de la page requis')
+    .max(40, 'Lien de la page : 40 caractères maximum')
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Lien de la page : lettres sans accent, chiffres et tirets')
+    .refine((adresse) => !ADRESSES_RESERVEES.includes(adresse), 'Lien de la page réservé'),
   numberPrefix: z.string({ error: 'Préfixe requis' }).trim().toUpperCase()
     .regex(/^[A-Z]{3}$/, 'Préfixe : 3 lettres sans accent'),
   producerId: identifiant('Ferme invalide').optional(),

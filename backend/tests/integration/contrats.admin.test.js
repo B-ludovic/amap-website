@@ -150,10 +150,10 @@ describe('Création d\'un contrat', () => {
   it('refuse une adresse mal formée ou réservée, un préfixe qui n\'a pas 3 lettres, une ferme inconnue', async () => {
     const refus = async (champs) => (await appel('POST', '/extra-contracts', { body: valide(champs) })).corps.error.message;
 
-    expect(await refus({ slug: 'Pommes bio' })).toBe('Adresse : lettres sans accent, chiffres et tirets');
-    expect(await refus({ slug: 'épicerie' })).toBe('Adresse : lettres sans accent, chiffres et tirets');
-    expect(await refus({ slug: 'me' })).toBe('Adresse réservée');
-    expect(await refus({ slug: 'saisons' })).toBe('Adresse réservée');
+    expect(await refus({ slug: 'Pommes bio' })).toBe('Lien de la page : lettres sans accent, chiffres et tirets');
+    expect(await refus({ slug: 'épicerie' })).toBe('Lien de la page : lettres sans accent, chiffres et tirets');
+    expect(await refus({ slug: 'me' })).toBe('Lien de la page réservé');
+    expect(await refus({ slug: 'saisons' })).toBe('Lien de la page réservé');
     expect(await refus({ numberPrefix: 'PO' })).toBe('Préfixe : 3 lettres sans accent');
     expect(await refus({ numberPrefix: 'P0M' })).toBe('Préfixe : 3 lettres sans accent');
     expect(await refus({ productLabel: '' })).toBe('Type de produits requis');
@@ -162,7 +162,7 @@ describe('Création d\'un contrat', () => {
 
   it('refuse l\'adresse ou le préfixe d\'un autre contrat', async () => {
     const adresse = await appel('POST', '/extra-contracts', { body: valide({ slug: 'epicerie' }) });
-    expect(adresse).toMatchObject({ statut: 409, corps: { error: { message: 'L\'adresse « epicerie » est déjà celle du « Contrat épicerie »' } } });
+    expect(adresse).toMatchObject({ statut: 409, corps: { error: { message: 'Le lien de la page « epicerie » est déjà celui du « Contrat épicerie »' } } });
 
     const prefixePris = await appel('POST', '/extra-contracts', { body: valide({ numberPrefix: 'epi' }) });
     expect(prefixePris).toMatchObject({ statut: 409, corps: { error: { message: 'Le préfixe EPI est déjà celui du « Contrat épicerie »' } } });

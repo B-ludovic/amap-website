@@ -110,7 +110,7 @@ export default function ExtraContractModal({ contract, onClose }) {
 
           {!contract && (
             <div className="admin-form-field">
-              <label htmlFor="contract-slug" className="admin-field-label">Adresse *</label>
+              <label htmlFor="contract-slug" className="admin-field-label">Lien de la page *</label>
               <input
                 id="contract-slug"
                 type="text"
@@ -121,7 +121,7 @@ export default function ExtraContractModal({ contract, onClose }) {
                 aria-describedby="contract-slug-hint"
               />
               <p id="contract-slug-hint" className="admin-field-hint">
-                Lettres sans accent, chiffres et tirets. Elle ne changera plus une fois le contrat créé.
+                Lettres sans accent, chiffres et tirets. Il ne changera plus une fois le contrat créé.
               </p>
             </div>
           )}

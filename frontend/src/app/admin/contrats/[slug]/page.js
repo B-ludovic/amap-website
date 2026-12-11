@@ -149,7 +149,7 @@ export default function AdminContractPage() {
           <div className="admin-fact-value admin-fact-value-mono">{contract.numberPrefix}</div>
         </div>
         <div>
-          <span className="admin-field-label">Adresse</span>
+          <span className="admin-field-label">Lien de la page</span>
           <div className="admin-fact-value admin-fact-value-mono">{contract.slug}</div>
         </div>
       </div>
