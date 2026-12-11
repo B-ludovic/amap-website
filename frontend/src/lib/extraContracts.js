@@ -1,6 +1,6 @@
 import { dayMonthYearLong } from './format';
 import { euroCents } from './extraContractSeasons';
-import { paymentTerms } from './extraContractOrder';
+import { memberPayments, paymentTerms } from './extraContractOrder';
 
 const AVAILABILITY = { SOON: 'Bientôt disponible' };
 
@@ -36,12 +36,13 @@ function itemView({ kind, label, status, contactRequired, myRequest, season, myO
   // Une commande vivante passe avant tout, comme sur la page du contrat.
   if (myOrder && LIVE.includes(myOrder.status)) {
     const accepted = myOrder.status === 'ACCEPTED';
+    const payments = accepted ? memberPayments(myOrder) : null;
     return {
       ...view,
       availability: accepted ? 'Contrat accepté' : 'Commande envoyée',
       action: myOrder.status,
       text: myOrder.season.label,
-      order: { summary: orderSummary(myOrder), lines: myOrder.lines },
+      order: { summary: orderSummary(myOrder), lines: myOrder.lines, ...(payments && { payments }) },
       ...(!accepted && ORDER_PAGES[kind] && { href: ORDER_PAGES[kind] }),
       ...(accepted && ORDER_PAGES[kind] && { contract: { id: myOrder.id, number: myOrder.number } }),
     };

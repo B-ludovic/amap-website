@@ -124,6 +124,39 @@ export function paymentTerms({ paymentCount, paymentMethod }, payee) {
   return `${paymentCount} ${word} ${transfer ? 'sur le compte de' : 'à l’ordre de'} « ${payee} »`;
 }
 
+/* Les règlements d'une commande acceptée, dits à l'adhérent : la phrase des
+   légumes de /compte, au jour près. */
+const MEMBER_PHRASE = {
+  CHEQUE: {
+    EXPECTED: (date) => `à remettre à votre première livraison, encaissement le ${date}`,
+    RECEIVED: (date) => `encaissement par la ferme le ${date}`,
+    REMITTED: (date) => `remis à la ferme, encaissement le ${date}`,
+    FAILED: () => 'rejeté par la banque — contactez-nous',
+    RETURNED: () => 'rendu',
+  },
+  TRANSFER: {
+    EXPECTED: (date) => `virement attendu le ${date}`,
+    RECEIVED: (date) => `virement du ${date}, reçu par la ferme`,
+    FAILED: () => 'virement manquant — contactez-nous',
+    RETURNED: () => 'annulé',
+  },
+};
+
+export function memberPayments(order) {
+  if (!order?.payments?.length) return null;
+  const transfer = order.paymentMethod === 'TRANSFER';
+  const phrases = MEMBER_PHRASE[transfer ? 'TRANSFER' : 'CHEQUE'];
+  return {
+    title: transfer ? 'Vos virements' : 'Vos chèques',
+    rows: order.payments.map((payment) => ({
+      id: payment.id,
+      amount: euro(payment.amountCents / 100),
+      phrase: (phrases[payment.status] ?? (() => payment.status))(dayMonthYearLong(payment.dueDate)),
+    })),
+    reference: transfer ? order.number : null,
+  };
+}
+
 export const quantitiesFromOrder = (order) => Object.fromEntries(
   order.lines.map((line) => [cellKey(line.productId, line.dateId), String(line.quantity)])
 );

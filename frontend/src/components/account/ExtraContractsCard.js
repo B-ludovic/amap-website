@@ -6,6 +6,7 @@ import api from '../../lib/api';
 import { extraContractsView } from '../../lib/extraContracts';
 import { CONTACT_EMAIL } from '../../constants/association';
 import ExtraOrderDetail from './ExtraOrderDetail';
+import ExtraPaymentsList from './ExtraPaymentsList';
 
 /* Contrats œufs et épicerie : l'adhérent commande quand une saison est ouverte,
    suit sa commande, ou dit s'il est intéressé. La liste vient de la page ;
@@ -65,6 +66,7 @@ export default function ExtraContractsCard({ contracts, onChange }) {
                     {item.action !== 'CONTACT' && item.text && ` · ${item.text}`}
                   </div>
                   {item.order && <p className="account-extra-order">{item.order.summary}</p>}
+                  {item.order?.payments && <ExtraPaymentsList payments={item.order.payments} />}
                   {item.rejected && <p className="account-extra-order">{item.rejected}</p>}
                   {item.action === 'CONTACT' && (
                     <p className="account-extra-contact">

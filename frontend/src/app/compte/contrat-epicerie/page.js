@@ -13,6 +13,7 @@ import {
   cellKey,
   cellsTotal,
   cleanQuantity,
+  memberPayments,
   orderLines,
   orderPageState,
   paymentPlan,
@@ -23,6 +24,8 @@ import {
 } from '../../../lib/extraContractOrder';
 import { dayMonthYearLong } from '../../../lib/format';
 import ExtraOrderDetail from '../../../components/account/ExtraOrderDetail';
+import ExtraPaymentsList from '../../../components/account/ExtraPaymentsList';
+import '../../../styles/public/compte.css';
 import '../../../styles/public/subscription-request.css';
 import '../../../styles/public/extra-contract-order.css';
 
@@ -166,6 +169,7 @@ export default function ContratEpiceriePage() {
           c’est votre contrat avec elle, réglé en {paymentTerms(order, order.season.chequePayee)}.
           Pour la modifier, <a href={mailto}>écrivez à l’AMAP</a>.
         </p>
+        <ExtraPaymentsList payments={memberPayments(order)} />
         <div className="extra-order-recap">
           <ExtraOrderDetail lines={order.lines} headingLevel={2} />
         </div>
