@@ -158,6 +158,10 @@ export default function MentionsLegalesPage() {
                 </a>
               </div>
             </div>
+            <p className="legal-text">
+              Les serveurs de Vercel et de Render sont à Francfort (Allemagne). Ces deux
+              sociétés sont établies aux États-Unis et peuvent y traiter les données du site.
+            </p>
           </section>
 
           {/* Cookies */}

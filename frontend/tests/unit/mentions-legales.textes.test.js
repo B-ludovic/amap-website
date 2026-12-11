@@ -32,6 +32,12 @@ describe('Mentions légales', () => {
     expect(page).toContain('<p className="legal-date">Dernière mise à jour : 12 décembre 2026</p>');
   });
 
+  it('disent où sont les serveurs des hébergeurs et que ces sociétés peuvent traiter les données aux États-Unis', () => {
+    expect(page).toContain(
+      'Les serveurs de Vercel et de Render sont à Francfort (Allemagne). Ces deux sociétés sont établies aux États-Unis et peuvent y traiter les données du site.'
+    );
+  });
+
   it('nomment Cloudflare parmi les services tiers', () => {
     expect(page).toContain('<dt className="def-label-strong">Cloudflare</dt>');
     expect(page).toContain('passent par les serveurs de Cloudflare, Inc.');
