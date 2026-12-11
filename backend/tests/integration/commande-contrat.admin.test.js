@@ -194,7 +194,9 @@ describe('Commandes d\'une saison vues par l\'équipe', () => {
 
     const { statut, corps } = await lister(s.entamee);
     expect(statut).toBe(200);
-    expect(corps.data.season).toMatchObject({ id: s.entamee.id, kind: 'GROCERY', status: 'CLOSED', chequePayee: 'Ferme du test' });
+    expect(corps.data.season).toMatchObject({
+      id: s.entamee.id, status: 'CLOSED', chequePayee: 'Ferme du test', contract: { slug: 'epicerie', label: 'Contrat épicerie' },
+    });
 
     const ids = corps.data.orders.map((ligne) => ligne.id);
     expect(ids).toEqual([passee.id, avenir.id]);
@@ -267,7 +269,7 @@ describe('Acceptation', () => {
       paymentCount: 1,
       notes: 'Pâtes : fusilli',
       user: { email: ana.email, firstName: 'Commande' },
-      season: { kind: 'GROCERY', label: s.lointaine.label, chequePayee: 'Ferme du test' },
+      season: { label: s.lointaine.label, chequePayee: 'Ferme du test', contract: { label: 'Contrat épicerie' } },
     });
     expect(envoyee.season.producer).toEqual({
       name: ferme.name, address: '3 chemin du Test', postalCode: '45300', city: 'Testville', email: ferme.email,

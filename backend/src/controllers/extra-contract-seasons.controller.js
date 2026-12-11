@@ -7,7 +7,6 @@ import {
   httpStatusCodes
 } from '../utils/httpErrors.js';
 import { logAudit } from '../services/audit.service.js';
-import { contractIdOfKind } from '../services/extraContract.service.js';
 import { parisMidnight, parisLongDate } from '../utils/parisDate.js';
 import {
   ExtraContractSeasonSchema,
@@ -49,6 +48,15 @@ async function saisonOu404(id, client = prisma) {
   if (!saison) throw new HttpNotFoundError('Saison introuvable');
   return saison;
 }
+
+// Le pont kind reste écrit tant que la colonne est obligatoire.
+async function contratExistant(contractId) {
+  const contrat = await prisma.extraContract.findUnique({ where: { id: contractId }, select: { id: true, label: true, legacyKind: true } });
+  if (!contrat) throw new HttpBadRequestError('Contrat introuvable');
+  return contrat;
+}
+
+const CONTRAT = { select: { id: true, slug: true, label: true } };
 
 async function fermeExistante(producerId) {
   const ferme = await prisma.producer.findUnique({ where: { id: producerId }, select: { id: true } });
@@ -95,6 +103,7 @@ export const listSeasons = asyncHandler(async (_req, res) => {
   const saisons = await prisma.extraContractSeason.findMany({
     orderBy: { createdAt: 'desc' },
     include: {
+      contract: CONTRAT,
       producer: { select: { id: true, name: true } },
       _count: { select: { dates: true, products: true, orders: COMMANDES_VIVANTES } },
     },
@@ -118,6 +127,7 @@ export const getSeason = asyncHandler(async (req, res) => {
   const saison = await prisma.extraContractSeason.findUnique({
     where: { id: req.params.id },
     include: {
+      contract: CONTRAT,
       producer: { select: { id: true, name: true } },
       dates: { orderBy: { date: 'asc' }, include: AVEC_LIGNES },
       products: { orderBy: [{ position: 'asc' }, { createdAt: 'asc' }], include: AVEC_LIGNES },
@@ -136,14 +146,15 @@ export const getSeason = asyncHandler(async (req, res) => {
 // CRÉATION (ADMIN) : toujours en brouillon.
 export const createSeason = asyncHandler(async (req, res) => {
   const data = valider(ExtraContractSeasonSchema, req.body);
+  const contrat = await contratExistant(data.contractId);
   await fermeExistante(data.producerId);
 
   const saison = await prisma.extraContractSeason.create({
-    data: { ...data, contractId: await contractIdOfKind(data.kind) },
+    data: { ...data, kind: contrat.legacyKind },
   });
 
   await logAudit(req, 'CREATE_EXTRA_CONTRACT_SEASON', 'IMPORTANT', cibleSaison(saison), {
-    kind: saison.kind,
+    contract: contrat.label,
     producerId: saison.producerId,
     maxPaymentCount: saison.maxPaymentCount,
     chequePayee: saison.chequePayee,
@@ -174,13 +185,13 @@ export const updateSeason = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Saison modifiée', data: saison });
 });
 
-// OUVERTURE ET FERMETURE (ADMIN) : une seule saison ouverte par sorte de contrat.
+// OUVERTURE ET FERMETURE (ADMIN) : une seule saison ouverte par contrat.
 export const updateSeasonStatus = asyncHandler(async (req, res) => {
   const { status } = valider(ExtraContractSeasonStatusSchema, req.body);
-  const { kind } = await saisonOu404(req.params.id);
+  const { contractId } = await saisonOu404(req.params.id);
 
   const issue = await prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`extra-contract-season-${kind}`}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`extra-contract-season-${contractId}`}))`;
     const avant = await saisonOu404(req.params.id, tx);
 
     if (avant.status === status) return { saison: avant };
@@ -191,7 +202,7 @@ export const updateSeasonStatus = asyncHandler(async (req, res) => {
 
     if (status === 'OPEN') {
       const ouverte = await tx.extraContractSeason.findFirst({
-        where: { kind, status: 'OPEN', id: { not: avant.id } },
+        where: { contractId, status: 'OPEN', id: { not: avant.id } },
         select: { label: true },
       });
       if (ouverte) {

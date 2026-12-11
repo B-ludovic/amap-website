@@ -6,7 +6,6 @@ import { useParams } from 'next/navigation';
 import api from '../../../../../../lib/api';
 import { useModal } from '../../../../../../contexts/ModalContext';
 import {
-  KIND_LABELS,
   count,
   deliveryDay,
   deliverySheets,
@@ -79,7 +78,7 @@ export default function AdminExtraSeasonSummaryPage() {
         <div>
           <h1 className="admin-title">Récapitulatif · {season.label}</h1>
           <p className="admin-title-lead">
-            {KIND_LABELS[season.kind] ?? season.kind} · {season.producer.name}. Ce que le producteur livre à chaque
+            {season.contract.label} · {season.producer.name}. Ce que le producteur livre à chaque
             date pour les commandes acceptées, au prix de chaque commande :{' '}
             {count(acceptedCount, 'commande acceptée', 'commandes acceptées')}
             {pendingCount > 0 && `, ${count(pendingCount, 'commande en attente non comptée', 'commandes en attente non comptées')}`}.

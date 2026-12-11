@@ -9,7 +9,6 @@ import { estSupprimee } from './emailSuppression.service.js';
 import { renderEmail, emailButton, emailToText } from './emailTheme.js';
 import { safeMessage } from '../utils/safeMessage.js';
 import { parisLongDate, parisMonthYear, parisYear } from '../utils/parisDate.js';
-import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 
 /* Pool : sans lui chaque message rouvrait une connexion TCP + TLS + auth.
    Délais de garde : le défaut de nodemailer est de dix minutes sur un socket
@@ -1291,7 +1290,7 @@ class EmailService {
      livraison ; les règlements, avec montant et échéance, tels que créés à
      l'acceptation (le 1er à la première livraison, le 2e à sa date propre). */
   async sendExtraContractOrderAccepted(order) {
-    const contrat = EXTRA_CONTRACTS[order.season.kind].label;
+    const contrat = order.season.contract.label;
     const euros = (cents) => euroAmount(cents / 100);
 
     const livraisons = [];
@@ -1347,7 +1346,7 @@ class EmailService {
 
   // Avis 30 jours avant une livraison ; ref : la ligne qui garde l'envoi.
   async sendExtraContractDeliveryNotice({ order, date, lignes, premier = null, second = null, ref }) {
-    const contrat = EXTRA_CONTRACTS[order.season.kind].label;
+    const contrat = order.season.contract.label;
     const jour = parisLongDate(date);
     const reglement = premier ? reglementALaLivraison({ order, premier, second }) : null;
 
@@ -1372,7 +1371,7 @@ class EmailService {
 
   // Avis 30 jours avant le 2e règlement, qui tombe hors livraison.
   async sendExtraContractPaymentNotice({ order, payment }) {
-    const contrat = EXTRA_CONTRACTS[order.season.kind].label;
+    const contrat = order.season.contract.label;
     const montant = euroAmount(payment.amountCents / 100);
     const jour = parisLongDate(payment.dueDate);
     const numero = escapeHtml(order.number);
@@ -1411,7 +1410,7 @@ class EmailService {
 
   // Sans motif : les notes de l'équipe restent internes.
   async sendExtraContractOrderRejected(order) {
-    const contrat = EXTRA_CONTRACTS[order.season.kind].label;
+    const contrat = order.season.contract.label;
 
     return this.#send({
       from: EMAIL_FROM,

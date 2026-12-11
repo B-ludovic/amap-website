@@ -2,8 +2,8 @@ import { prisma } from '../config/database.js';
 import emailService from '../services/email.service.js';
 import { safeMessage } from '../utils/safeMessage.js';
 
-/* Avis à l'adhérent épicerie, trente jours avant chaque livraison commandée et
-   avant son 2e règlement, qui tombe hors livraison. */
+/* Avis à l'adhérent d'un contrat, trente jours avant chaque livraison commandée
+   et avant son 2e règlement, qui tombe hors livraison. */
 
 const LEAD_DAYS = 30;
 
@@ -19,7 +19,6 @@ const annonceeParLAcceptation = (order, echeance) =>
 
 const COMMANDE_SUIVIE = {
   status: 'ACCEPTED',
-  season: { kind: 'GROCERY' },
   user: { deletedAt: null },
 };
 
@@ -29,7 +28,7 @@ const ENTETE = {
   paymentMethod: true,
   processedAt: true,
   user: { select: { email: true, firstName: true } },
-  season: { select: { kind: true, label: true, chequePayee: true } },
+  season: { select: { label: true, chequePayee: true, contract: { select: { label: true } } } },
 };
 
 const estUnDoublon = (error) => error?.code === 'P2002';

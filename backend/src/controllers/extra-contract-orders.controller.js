@@ -8,7 +8,6 @@ import { usersNeedingContact } from '../services/extraContract.service.js';
 import { acceptWithNumber, orderNumberPrefix } from '../services/extraContractNumber.service.js';
 import { seasonSummary, summaryCsv } from '../services/extraContractSummary.service.js';
 import { loadContractOrder, sendExtraContractPdf } from '../services/extraContractPdf.service.js';
-import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 import { parisIsoDay, parisLongDate, parisMidnight } from '../utils/parisDate.js';
 import { secondPaymentWindow, splitInTwo } from '../utils/extraContractPayments.js';
 import { sendCsv, toCsv } from '../utils/csv.js';
@@ -37,9 +36,9 @@ const COMMANDE = {
   season: {
     select: {
       id: true,
-      kind: true,
       label: true,
       chequePayee: true,
+      contract: { select: { label: true } },
       producer: { select: { name: true, address: true, postalCode: true, city: true, email: true } },
     },
   },
@@ -130,7 +129,7 @@ async function commandeDeLaSaison(req) {
 export const listSeasonOrders = asyncHandler(async (req, res) => {
   const saison = await prisma.extraContractSeason.findUnique({
     where: { id: req.params.id },
-    select: { id: true, kind: true, label: true, status: true, chequePayee: true },
+    select: { id: true, label: true, status: true, chequePayee: true, contract: { select: { slug: true, label: true } } },
   });
   if (!saison) throw new HttpNotFoundError('Saison introuvable');
 
@@ -177,13 +176,14 @@ export const acceptSeasonOrder = asyncHandler(async (req, res) => {
     if (passees.length) throw refusLivraisonPassee(passees);
     const aCreer = reglements(actuelle, livraisons[0], secondPaymentDate);
 
-    const { kind } = await tx.extraContractSeason.findUnique({ where: { id: actuelle.seasonId }, select: { kind: true } });
+    const { contractId } = await tx.extraContractSeason.findUnique({ where: { id: actuelle.seasonId }, select: { contractId: true } });
+    const { numberPrefix } = await tx.extraContract.findUnique({ where: { id: contractId }, select: { numberPrefix: true } });
     const premiere = await tx.extraContractDate.findFirst({
       where: { seasonId: actuelle.seasonId },
       orderBy: { date: 'asc' },
       select: { date: true },
     });
-    const number = await numberFor(orderNumberPrefix(kind, premiere.date));
+    const number = await numberFor(orderNumberPrefix(numberPrefix, premiere.date));
 
     // Conditionnelle : le retrait par l'adhérent ne prend pas le verrou.
     const { count } = await tx.extraContractOrder.updateMany({
@@ -329,7 +329,7 @@ export const updateSeasonOrderPayment = asyncHandler(async (req, res) => {
   });
 });
 
-/* TRÉSORERIE (ADMIN) : tous les règlements épicerie, l'échéance lue comme dans
+/* TRÉSORERIE (ADMIN) : tous les règlements des contrats, l'échéance lue comme dans
    la fiche. Un compte supprimé attend la purge : il n'y figure plus. */
 export const listExtraContractPayments = asyncHandler(async (req, res) => {
   const reglements = await prisma.extraContractPayment.findMany({
@@ -349,7 +349,7 @@ export const listExtraContractPayments = asyncHandler(async (req, res) => {
           number: true,
           paymentMethod: true,
           user: { select: { firstName: true, lastName: true } },
-          season: { select: { id: true, kind: true, label: true, chequePayee: true } },
+          season: { select: { id: true, label: true, chequePayee: true, contract: { select: { slug: true, label: true } } } },
         },
       },
     },
@@ -423,5 +423,5 @@ export const exportSeasonSummary = asyncHandler(async (req, res) => {
   const recap = await recapitulatif(req);
   const { header, rows } = summaryCsv(recap);
 
-  sendCsv(res, `recapitulatif_${EXTRA_CONTRACTS[recap.season.kind].fileName}_${parisIsoDay()}.csv`, toCsv(header, rows));
+  sendCsv(res, `recapitulatif_${recap.season.contract.slug}_${parisIsoDay()}.csv`, toCsv(header, rows));
 });

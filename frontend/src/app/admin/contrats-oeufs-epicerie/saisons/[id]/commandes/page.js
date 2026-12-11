@@ -8,7 +8,6 @@ import { useModal } from '../../../../../../contexts/ModalContext';
 import ExtraOrderModal from '../../../../../../components/admin/ExtraOrderModal';
 import { dayMonthYear, phone } from '../../../../../../lib/format';
 import {
-  KIND_LABELS,
   ORDER_FILTERS,
   ORDER_STATUS,
   euroCents,
@@ -84,7 +83,7 @@ export default function AdminExtraSeasonOrdersPage() {
         <div>
           <h1 className="admin-title">Commandes · {season.label}</h1>
           <p className="admin-title-lead">
-            {KIND_LABELS[season.kind] ?? season.kind}. Accepter donne son numéro à la commande et envoie le
+            {season.contract.label}. Accepter donne son numéro à la commande et envoie le
             contrat à l&apos;adhérent par email ; refuser le prévient sans motif, il peut en renvoyer une.
             Une commande dont une livraison est passée ne s&apos;accepte plus.
           </p>

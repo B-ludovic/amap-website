@@ -13,13 +13,14 @@ import {
   ExtraContractOrderSchema,
 } from '../utils/validation.schemas.js';
 import { parisIsoDay, parisLongDate, parisMidnight } from '../utils/parisDate.js';
-import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 import { CONTACT_EMAIL } from '../config/association.js';
 import { needsContact, usersNeedingContact } from '../services/extraContract.service.js';
 import { loadContractOrder, sendExtraContractPdf } from '../services/extraContractPdf.service.js';
 import { canPayInTwo } from '../utils/extraContractPayments.js';
 
 const MA_DEMANDE = { status: true, createdAt: true };
+
+const CONTRATS_DANS_L_ORDRE = [{ createdAt: 'asc' }, { label: 'asc' }];
 
 const MA_COMMANDE = {
   id: true,
@@ -83,7 +84,7 @@ export const getMyExtraContracts = asyncHandler(async (req, res) => {
   const now = new Date();
   const [contactRequired, contrats, demandes, saisons, commandes] = await Promise.all([
     needsContact(req.user.id, now),
-    prisma.extraContract.findMany({ orderBy: [{ createdAt: 'asc' }, { label: 'asc' }], select: { id: true, slug: true, label: true } }),
+    prisma.extraContract.findMany({ orderBy: CONTRATS_DANS_L_ORDRE, select: { id: true, slug: true, label: true } }),
     prisma.extraContractRequest.findMany({ where: { userId: req.user.id }, select: { contractId: true, ...MA_DEMANDE } }),
     prisma.extraContractSeason.findMany({ where: { status: 'OPEN' }, select: { id: true, contractId: true, label: true } }),
     prisma.extraContractOrder.findMany({ where: { userId: req.user.id }, orderBy: { createdAt: 'desc' }, select: MA_COMMANDE }),
@@ -311,15 +312,16 @@ const COMPTE_VIVANT = { user: { deletedAt: null } };
 export const getAllExtraContractRequests = asyncHandler(async (req, res) => {
   const parsed = ExtraContractFiltersSchema.safeParse(req.query);
   if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
-  const { kind, status } = parsed.data;
+  const { contract, status } = parsed.data;
 
-  const [lignes, enCours] = await Promise.all([
+  const [contrats, lignes, enCours] = await Promise.all([
+    prisma.extraContract.findMany({ orderBy: CONTRATS_DANS_L_ORDRE, select: { id: true, slug: true, label: true } }),
     prisma.extraContractRequest.findMany({
-      where: { ...COMPTE_VIVANT, ...(kind && { kind }), ...(status && { status }) },
+      where: { ...COMPTE_VIVANT, ...(contract && { contract: { slug: contract } }), ...(status && { status }) },
       orderBy: { createdAt: 'asc' },
       select: {
         id: true,
-        kind: true,
+        contract: { select: { slug: true } },
         status: true,
         adminNotes: true,
         processedAt: true,
@@ -329,7 +331,7 @@ export const getAllExtraContractRequests = asyncHandler(async (req, res) => {
       },
     }),
     prisma.extraContractRequest.groupBy({
-      by: ['kind'],
+      by: ['contractId'],
       where: { ...COMPTE_VIVANT, status: { in: ['PENDING', 'IN_PROGRESS'] } },
       _count: { _all: true },
     }),
@@ -338,10 +340,11 @@ export const getAllExtraContractRequests = asyncHandler(async (req, res) => {
   const solidaires = await usersNeedingContact([...new Set(lignes.map((ligne) => ligne.userId))], new Date());
 
   const requests = lignes.map(({ userId, user, ...ligne }) => ({ ...ligne, ...user, solidarity: solidaires.has(userId) }));
-  const contracts = Object.entries(EXTRA_CONTRACTS).map(([kind, { label }]) => ({
-    kind,
+  const contracts = contrats.map(({ id, slug, label }) => ({
+    id,
+    slug,
     label,
-    interested: enCours.find((groupe) => groupe.kind === kind)?._count._all ?? 0,
+    interested: enCours.find((groupe) => groupe.contractId === id)?._count._all ?? 0,
   }));
 
   res.json({ success: true, data: { contracts, requests } });

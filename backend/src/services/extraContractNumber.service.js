@@ -1,6 +1,5 @@
 import { prisma } from '../config/database.js';
 import { parisYear } from '../utils/parisDate.js';
-import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 
 /* Numéro d'une commande acceptée, sur le patron de subscriptionNumber.service.js :
    le plus grand numéro attribué plus un, jamais leur nombre (une purge le ferait
@@ -9,7 +8,7 @@ import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 const MAX_ATTEMPTS = 5;
 
 // L'année est celle de la saison, prise sur sa première livraison.
-export const orderNumberPrefix = (kind, firstDelivery) => `${EXTRA_CONTRACTS[kind].numberPrefix}-${parisYear(firstDelivery)}-`;
+export const orderNumberPrefix = (numberPrefix, firstDelivery) => `${numberPrefix}-${parisYear(firstDelivery)}-`;
 
 // Maximum arithmétique : l'ordre alphabétique mettrait EPI-2027-1000 avant EPI-2027-999.
 const nextNumber = async (tx, prefix) => {

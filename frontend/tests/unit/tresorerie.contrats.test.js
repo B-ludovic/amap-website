@@ -6,8 +6,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  CONTRACTS,
   STATE_FILTERS,
+  contractOptions,
   byMonth,
   filterRows,
   inContract,
@@ -19,8 +19,10 @@ import {
   treasuryRows,
 } from '../../src/lib/treasury.js';
 
-const epicerie = { id: 's1', kind: 'GROCERY', label: 'Épicerie 2027', chequePayee: 'Les Trois Parcelles' };
-const automne = { id: 's2', kind: 'GROCERY', label: 'Épicerie automne', chequePayee: 'Le Moulin' };
+const CONTRAT_EPICERIE = { slug: 'epicerie', label: 'Contrat épicerie' };
+const epicerie = { id: 's1', label: 'Épicerie 2027', chequePayee: 'Les Trois Parcelles', contract: CONTRAT_EPICERIE };
+const automne = { id: 's2', label: 'Épicerie automne', chequePayee: 'Le Moulin', contract: CONTRAT_EPICERIE };
+const oeufs = { id: 's3', label: 'Œufs 2027', chequePayee: 'La Ferme aux Poules', contract: { slug: 'oeufs', label: 'Contrat œufs' } };
 
 const legume = (id, champs) => ({
   id, subscriptionNumber: `2027-00${id}`, member: `Léa ${id}`, amount: 74, method: 'CHEQUE', status: 'RECEIVED',
@@ -39,9 +41,9 @@ describe('Une seule liste', () => {
       [annexe('1'), annexe('2', { dueDate: new Date(2027, 4, 20).toISOString(), amountCents: 7330 })],
     );
     expect(rows.map((row) => [row.id, row.contract, row.ref, row.amount])).toEqual([
-      ['2', 'GROCERY', 'EPI-2027-002', 73.3],
+      ['2', 'epicerie', 'EPI-2027-002', 73.3],
       ['b', 'LEGUMES', '2027-00b', 74],
-      ['1', 'GROCERY', 'EPI-2027-001', 74],
+      ['1', 'epicerie', 'EPI-2027-001', 74],
       ['a', 'LEGUMES', '2027-00a', 74],
     ]);
     expect(rows.find((row) => row.id === '1').href).toBe('/admin/contrats-oeufs-epicerie/saisons/s1/commandes');
@@ -76,10 +78,18 @@ describe('Filtres', () => {
   );
   const ids = (state, contract = 'ALL', search = '') => filterRows(inContract(rows, contract), state, search).map((row) => row.id);
 
-  it('proposent les contrats, « Tous » en tête', () => {
-    expect(CONTRACTS.map((c) => c.label)).toEqual(['Tous les contrats', 'Légumes', 'Épicerie']);
+  it('proposent les contrats présents, « Tous » en tête, chaque contrat annexe une fois', () => {
+    expect(contractOptions(rows)).toEqual([
+      { value: 'ALL', label: 'Tous les contrats' },
+      { value: 'LEGUMES', label: 'Légumes' },
+      { value: 'epicerie', label: 'Contrat épicerie' },
+    ]);
     expect(ids('ALL', 'LEGUMES')).toEqual(['a', 'b', 'c']);
-    expect(ids('ALL', 'GROCERY')).toEqual(['1', '2', '3', '4']);
+    expect(ids('ALL', 'epicerie')).toEqual(['1', '2', '3', '4']);
+
+    const avecOeufs = treasuryRows([], [annexe('5'), annexe('6', { season: oeufs })]);
+    expect(contractOptions(avecOeufs).map((c) => c.value)).toEqual(['ALL', 'LEGUMES', 'epicerie', 'oeufs']);
+    expect(inContract(avecOeufs, 'oeufs').map((row) => row.id)).toEqual(['6']);
   });
 
   it('séparent chèques attendus et virements attendus', () => {
@@ -93,7 +103,7 @@ describe('Filtres', () => {
 
   it('gardent « À traiter » aux chèques en main et aux rejets, des deux contrats', () => {
     expect(ids('TODO')).toEqual(['a', 'c', '3']);
-    expect(ids('RECEIVED', 'GROCERY')).toEqual(['3']);
+    expect(ids('RECEIVED', 'epicerie')).toEqual(['3']);
   });
 
   it('cherchent aussi le numéro EPI-', () => {
@@ -109,7 +119,7 @@ describe('Tuiles et mois', () => {
       CHEQUE: { RECEIVED: { count: 2, amount: 148 }, EXPECTED: { count: 1, amount: 74 } },
       TRANSFER: { EXPECTED: { count: 1, amount: 50 } },
     });
-    expect(totals(inContract(rows, 'GROCERY')).CHEQUE.RECEIVED).toEqual({ count: 1, amount: 74 });
+    expect(totals(inContract(rows, 'epicerie')).CHEQUE.RECEIVED).toEqual({ count: 1, amount: 74 });
     expect(totalOf(rows)).toBe(272);
   });
 

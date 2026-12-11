@@ -61,7 +61,7 @@ export function summaryCsv({ dates, products, totalCents }) {
 export async function seasonSummary(seasonId) {
   const season = await prisma.extraContractSeason.findUnique({
     where: { id: seasonId },
-    select: { id: true, kind: true, label: true, status: true, producer: { select: { name: true } } },
+    select: { id: true, label: true, status: true, contract: { select: { slug: true, label: true } }, producer: { select: { name: true } } },
   });
   if (!season) return null;
 

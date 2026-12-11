@@ -57,7 +57,7 @@ afterAll(async () => {
 });
 
 describe('Export RGPD des intérêts pour les contrats œufs et épicerie', () => {
-  it('donne la sorte, le statut et la date de chaque intérêt, sans la note de l\'admin', async () => {
+  it('donne le contrat, le statut et la date de chaque intérêt, sans la note de l\'admin', async () => {
     adherent = await prisma.user.create({
       data: {
         email: `${MARQUE}@example.invalid`,
@@ -92,8 +92,8 @@ describe('Export RGPD des intérêts pour les contrats œufs et épicerie', () =
 
     const { data } = JSON.parse(texte);
     expect(data.extraContractRequests).toEqual([
-      { kind: 'EGGS', status: 'IN_PROGRESS', createdAt: oeufs.createdAt.toISOString() },
-      { kind: 'GROCERY', status: 'PENDING', createdAt: epicerie.createdAt.toISOString() },
+      { contract: { label: 'Contrat œufs' }, status: 'IN_PROGRESS', createdAt: oeufs.createdAt.toISOString() },
+      { contract: { label: 'Contrat épicerie' }, status: 'PENDING', createdAt: epicerie.createdAt.toISOString() },
     ]);
   });
 });

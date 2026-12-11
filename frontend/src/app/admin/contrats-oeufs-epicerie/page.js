@@ -8,7 +8,7 @@ import { useModal } from '../../../contexts/ModalContext';
 import AdminModal from '../../../components/admin/AdminModal';
 import ExtraSeasonModal from '../../../components/admin/ExtraSeasonModal';
 import { dayMonthYear, phone, plural } from '../../../lib/format';
-import { KIND_LABELS, SEASON_STATUS, count } from '../../../lib/extraContractSeasons';
+import { SEASON_STATUS, count } from '../../../lib/extraContractSeasons';
 import '../../../styles/admin/extra-contracts.css';
 
 const STATUS = {
@@ -26,7 +26,7 @@ const FILTERS = [
 
 const personnes = (n) => `${n} ${plural(n, 'personne intéressée', 'personnes intéressées')}`;
 
-function SeasonsPanel() {
+function SeasonsPanel({ contracts }) {
   const router = useRouter();
   const [seasons, setSeasons] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -76,7 +76,7 @@ function SeasonsPanel() {
               <li key={season.id} className="admin-table-row admin-season-row">
                 <div className="admin-season-name">
                   <span className="admin-cell-strong">{season.label}</span>
-                  <span className="admin-cell-muted">{KIND_LABELS[season.kind] ?? season.kind} · {season.producer.name}</span>
+                  <span className="admin-cell-muted">{season.contract.label} · {season.producer.name}</span>
                 </div>
                 <span><span className={`admin-badge ${status.tone}`}>{status.label}</span></span>
                 <span className="admin-cell-muted">
@@ -92,7 +92,7 @@ function SeasonsPanel() {
         </ul>
       )}
 
-      {creating && <ExtraSeasonModal season={null} onClose={closeModal} />}
+      {creating && <ExtraSeasonModal season={null} contracts={contracts} onClose={closeModal} />}
     </section>
   );
 }
@@ -146,7 +146,7 @@ export default function AdminExtraContractsPage() {
     }
   };
 
-  const labelOf = (kind) => contracts.find((contract) => contract.kind === kind)?.label ?? kind;
+  const labelOf = (slug) => contracts.find((contract) => contract.slug === slug)?.label ?? slug;
 
   return (
     <div className="admin-extra">
@@ -160,7 +160,7 @@ export default function AdminExtraContractsPage() {
         </div>
       </div>
 
-      <SeasonsPanel />
+      <SeasonsPanel contracts={contracts} />
 
       <div className="admin-pills">
         {FILTERS.map((item) => (
@@ -182,10 +182,10 @@ export default function AdminExtraContractsPage() {
         <p className="admin-empty">Chargement…</p>
       ) : (
         contracts.map((contract) => {
-          const rows = requests.filter((request) => request.kind === contract.kind);
+          const rows = requests.filter((request) => request.contract.slug === contract.slug);
 
           return (
-            <section key={contract.kind} className="admin-panel admin-extra-panel">
+            <section key={contract.slug} className="admin-panel admin-extra-panel">
               <div className="admin-panel-head">
                 <h2 className="admin-panel-title">{contract.label}</h2>
                 <span className="admin-extra-count">{personnes(contract.interested)}</span>
@@ -237,7 +237,7 @@ export default function AdminExtraContractsPage() {
 
       {selected && (
         <AdminModal
-          title={`${labelOf(selected.kind)} · ${selected.firstName} ${selected.lastName}`}
+          title={`${labelOf(selected.contract.slug)} · ${selected.firstName} ${selected.lastName}`}
           onClose={() => setSelected(null)}
           isDirty={notes !== (selected.adminNotes ?? '')}
         >

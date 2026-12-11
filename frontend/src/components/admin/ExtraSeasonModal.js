@@ -3,12 +3,11 @@
 import { useEffect, useState } from 'react';
 import api from '../../lib/api';
 import AdminModal from './AdminModal';
-import { KIND_LABELS } from '../../lib/extraContractSeasons';
 
-// Création sans saison ; modification d'une saison existante, dont la sorte ne change plus.
-export default function ExtraSeasonModal({ season, onClose }) {
+// Création sans saison ; modification d'une saison existante, dont le contrat ne change plus.
+export default function ExtraSeasonModal({ season, contracts = [], onClose }) {
   const [form, setForm] = useState({
-    kind: season?.kind ?? 'GROCERY',
+    contractId: contracts[0]?.id ?? '',
     label: season?.label ?? '',
     producerId: season?.producerId ?? '',
     maxPaymentCount: season?.maxPaymentCount ?? 1,
@@ -40,12 +39,12 @@ export default function ExtraSeasonModal({ season, onClose }) {
     event.preventDefault();
     setError('');
     setBusy(true);
-    const { kind, ...fields } = form;
+    const { contractId, ...fields } = form;
     const data = { ...fields, maxPaymentCount: Number(form.maxPaymentCount) };
     try {
       const response = season
         ? await api.extraContractSeasons.update(season.id, data)
-        : await api.extraContractSeasons.create({ kind, ...data });
+        : await api.extraContractSeasons.create({ contractId, ...data });
       onClose(true, response.message, response.data);
     } catch (err) {
       setError(err.message);
@@ -63,10 +62,10 @@ export default function ExtraSeasonModal({ season, onClose }) {
         <div className="admin-form">
           {!season && (
             <div className="admin-form-field">
-              <label htmlFor="season-kind" className="admin-field-label">Contrat *</label>
-              <select id="season-kind" className="admin-select-full" value={form.kind} onChange={setField('kind')}>
-                {Object.entries(KIND_LABELS).map(([kind, label]) => (
-                  <option key={kind} value={kind}>{label}</option>
+              <label htmlFor="season-contract" className="admin-field-label">Contrat *</label>
+              <select id="season-contract" className="admin-select-full" value={form.contractId} onChange={setField('contractId')}>
+                {contracts.map((contract) => (
+                  <option key={contract.id} value={contract.id}>{contract.label}</option>
                 ))}
               </select>
             </div>

@@ -143,13 +143,13 @@ describe('Liste de la trésorerie', () => {
         receivedAt: premier.receivedAt.toISOString(), remittedAt: null,
         method: 'TRANSFER', atDelivery: true, dueDate: LIVRAISON.toISOString(),
         orderId: cmd.id, orderNumber: cmd.number, member: `${adherent.firstName} ${adherent.lastName}`,
-        season: { id: s.une.id, kind: 'GROCERY', label: s.une.label, chequePayee: 'Ferme du test' },
+        season: { id: s.une.id, label: s.une.label, chequePayee: 'Ferme du test', contract: { slug: 'epicerie', label: 'Contrat épicerie' } },
       },
       {
         id: second.id, amountCents: 500, status: 'EXPECTED', checkNumber: null, receivedAt: null, remittedAt: null,
         method: 'TRANSFER', atDelivery: false, dueDate: SECOND.toISOString(),
         orderId: cmd.id, orderNumber: cmd.number, member: `${adherent.firstName} ${adherent.lastName}`,
-        season: { id: s.une.id, kind: 'GROCERY', label: s.une.label, chequePayee: 'Ferme du test' },
+        season: { id: s.une.id, label: s.une.label, chequePayee: 'Ferme du test', contract: { slug: 'epicerie', label: 'Contrat épicerie' } },
       },
     ]);
   });

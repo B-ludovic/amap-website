@@ -123,7 +123,9 @@ describe('Récapitulatif d\'une saison pour le producteur', () => {
     expect(res.status).toBe(200);
     const { data } = await res.json();
 
-    expect(data.season).toMatchObject({ id: s.saison.id, kind: 'GROCERY', label: s.saison.label, producer: { name: ferme.name } });
+    expect(data.season).toMatchObject({
+      id: s.saison.id, label: s.saison.label, contract: { slug: 'epicerie', label: 'Contrat épicerie' }, producer: { name: ferme.name },
+    });
     expect(data).toMatchObject({ acceptedCount: 2, pendingCount: 1, totalCents: 3825 });
     expect(data.dates.map((date) => [date.id, date.totalCents])).toEqual([[s.juin.id, 1025], [s.sept.id, 2800], [s.octobre.id, 0]]);
     expect(data.products).toEqual([

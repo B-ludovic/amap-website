@@ -11,7 +11,6 @@ import ExtraSeasonDateModal from '../../../../../components/admin/ExtraSeasonDat
 import ExtraSeasonProductModal from '../../../../../components/admin/ExtraSeasonProductModal';
 import { dayMonthYearLong } from '../../../../../lib/format';
 import {
-  KIND_LABELS,
   SEASON_STATUS,
   count,
   deliveryDay,
@@ -124,7 +123,7 @@ export default function AdminExtraSeasonPage() {
         <div>
           <h1 className="admin-title">{season.label}</h1>
           <p className="admin-title-lead">
-            {KIND_LABELS[season.kind] ?? season.kind} · {season.producer.name} · règlements à l&apos;ordre
+            {season.contract.label} · {season.producer.name} · règlements à l&apos;ordre
             de « {season.chequePayee} », {paymentTerms(season)}. Un nouveau prix vaut pour les
             commandes envoyées ensuite ; une date ou un produit déjà commandé ne se retire plus.
           </p>

@@ -1,4 +1,4 @@
-/* Les avis épicerie à J-30, du job à la base : un avis par livraison commandée
+/* Les avis à J-30 des contrats, du job à la base : un avis par livraison commandée
    d'une commande acceptée, puis un pour le 2e règlement ; rien pour ce qui tombait
    à moins de 30 jours de l'acceptation ; la ligne ou le drapeau posé avant
    l'envoi empêche le doublon et retombe si l'envoi échoue. */
@@ -140,19 +140,27 @@ describe('L\'avis de livraison', () => {
     expect((await lignesAvis(cmd)).map((ligne) => ligne.dateId)).toEqual([sais.dates[1].id]);
   });
 
-  it('ignore une livraison passée, une commande non acceptée, un compte supprimé et le contrat œufs', async () => {
+  it('ignore une livraison passée, une commande non acceptée et un compte supprimé', async () => {
     const passee = await commande(await saison([-1]));
     const nonAcceptees = [];
     for (const status of ['PENDING', 'REJECTED', 'WITHDRAWN']) nonAcceptees.push(await commande(await saison([10]), { status }));
     const supprime = await commande(await saison([10]), { user: await compte({ deletedAt: dansJours(-1) }) });
+
+    await checkExtraContractReminders(MAINTENANT);
+
+    for (const cmd of [passee, ...nonAcceptees, supprime]) {
+      expect(avisDe(cmd)).toEqual([]);
+      expect(await lignesAvis(cmd)).toEqual([]);
+    }
+  });
+
+  it('annonce aussi la livraison d\'un autre contrat que l\'épicerie', async () => {
     const oeufs = await commande(await saison([10], 'EGGS'));
 
     await checkExtraContractReminders(MAINTENANT);
 
-    for (const cmd of [passee, ...nonAcceptees, supprime, oeufs]) {
-      expect(avisDe(cmd)).toEqual([]);
-      expect(await lignesAvis(cmd)).toEqual([]);
-    }
+    expect(avisDe(oeufs)).toHaveLength(1);
+    expect(await lignesAvis(oeufs)).toHaveLength(1);
   });
 
   it('efface sa ligne quand l\'envoi échoue, et retente au passage suivant', async () => {

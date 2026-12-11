@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { PAYMENT_TYPES, PAYMENT_METHODS } from './subscriptionPricing.js';
 import { normalizePhone } from './normalize.js';
-import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 import { CGU_VERSION } from '../config/cgu.js';
 
 /* Un champ numérique laissé vide dans un formulaire arrive en « » : sans ce
@@ -317,12 +316,10 @@ export const RejectProducerAccessSchema = z.object({
   adminNotes: texteFacultatif(2000, 'Notes'),
 });
 
-export const ExtraContractKindSchema = z.enum(Object.keys(EXTRA_CONTRACTS), { message: 'Contrat inconnu' });
-
 const ExtraContractStatus = z.enum(['PENDING', 'IN_PROGRESS', 'ARCHIVED'], { message: 'Statut invalide' });
 
 export const ExtraContractFiltersSchema = z.object({
-  kind: ExtraContractKindSchema.optional(),
+  contract: z.string().trim().min(1).max(60).optional(),
   status: ExtraContractStatus.optional(),
 });
 
@@ -342,15 +339,15 @@ const entier = (requis, min, max, libelle) => z
   .max(max, `${libelle} : ${max} maximum`);
 
 export const ExtraContractSeasonSchema = z.object({
-  kind:            ExtraContractKindSchema,
+  contractId:      identifiant('Choisissez le contrat'),
   label:           texteRequis(120, 'Libellé requis', 'Libellé'),
   producerId:      identifiant('Choisissez la ferme'),
   maxPaymentCount: entier('Nombre de règlements requis', 1, 2, 'Nombre de règlements'),
   chequePayee:     texteRequis(120, 'Bénéficiaire des règlements requis', 'Bénéficiaire des règlements'),
 });
 
-// La sorte ne change plus après la création.
-export const UpdateExtraContractSeasonSchema = ExtraContractSeasonSchema.omit({ kind: true }).partial();
+// Le contrat ne change plus après la création.
+export const UpdateExtraContractSeasonSchema = ExtraContractSeasonSchema.omit({ contractId: true }).partial();
 
 export const ExtraContractSeasonStatusSchema = z.object({
   status: z.enum(['OPEN', 'CLOSED'], { message: 'Statut invalide' }),
