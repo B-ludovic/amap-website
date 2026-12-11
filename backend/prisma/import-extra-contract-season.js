@@ -70,7 +70,7 @@ async function main() {
   try {
     const contrat = await prisma.extraContract.findUnique({
       where: { slug: values.contrat },
-      select: { id: true, label: true, legacyKind: true, producer: { select: { id: true, name: true } } },
+      select: { id: true, label: true, producer: { select: { id: true, name: true } } },
     });
     if (!contrat) throw new Error(`Aucun contrat d'adresse « ${values.contrat} »`);
     if (!contrat.producer) throw new Error(`Le contrat « ${contrat.label} » n'a pas de ferme : donnez-lui en une dans l'admin`);
@@ -87,7 +87,6 @@ async function main() {
     const creee = await prisma.extraContractSeason.create({
       data: {
         ...saison,
-        kind: contrat.legacyKind,
         producerId: contrat.producer.id,
         dates: { create: dates.map((jour) => ({ date: parisMidnight(jour) })) },
         products: { create: products },
