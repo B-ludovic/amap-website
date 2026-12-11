@@ -9,6 +9,9 @@ build/
 # Prisma
 /src/generated/prisma
 
+# Chrome de Puppeteer, téléchargé par la Build Command (voir .puppeteerrc.cjs)
+.cache/
+
 # Fichiers de configuration locaux
 backend/test-contract.pdf
 backend/scripts/

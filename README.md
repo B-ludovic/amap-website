@@ -126,6 +126,14 @@ npm run install:all
 # Équivaut à npm install à la racine, dans frontend/ puis dans backend/
 ```
 
+Puppeteer range son Chrome dans `backend/.cache/puppeteer` (voir
+`backend/.puppeteerrc.cjs`), pas dans le cache du dossier personnel. Une copie
+du projet déjà installée avant ce réglage le télécharge une fois :
+
+```bash
+cd backend && npx puppeteer browsers install chrome
+```
+
 3. **Configuration Backend**
 ```bash
 cd backend
@@ -302,6 +310,10 @@ PUPPETEER_DISABLE_SANDBOX= # « true » seulement si Chromium refuse de démarre
 > les logs (`[Contrat] Chromium n'a pas pu démarrer avec son bac à sable`). Poser
 > alors `PUPPETEER_DISABLE_SANDBOX=true` pour lui éviter une tentative perdue
 > avant chaque contrat.
+>
+> Ce message paraît pour tout échec de démarrage : lire sa cause. `Could not find
+> Chrome` ne vient pas du bac à sable mais d'un Chrome absent du serveur, que la
+> Build Command doit télécharger (voir plus bas).
 
 **Sur Vercel (frontend) :**
 ```
@@ -452,8 +464,16 @@ serveur, sans plus. C'est la **Build Command** de Render qui doit s'en charger,
 et elle doit contenir les deux gestes, dans cet ordre :
 
 ```
-npm install && npx prisma generate && npx prisma migrate deploy
+npm install && npx puppeteer browsers install chrome && npx prisma generate && npx prisma migrate deploy
 ```
+
+`npx puppeteer browsers install chrome` télécharge le Chrome des contrats PDF
+dans `backend/.cache/puppeteer`, à l'intérieur du projet : Render n'emporte pas
+le cache du dossier personnel (`/opt/render/.cache`) du build jusqu'au serveur,
+et un Chrome rangé là rend chaque PDF en erreur 500 (`Could not find Chrome`).
+La commande est explicite : puppeteer ne télécharge Chrome qu'au moment où son
+paquet s'installe, ce qu'un `npm install` sur des dépendances déjà en place
+ne refait pas.
 
 `prisma generate` régénère le client à partir du schéma ; `prisma migrate deploy`
 applique au schéma de la base les migrations qui n'y sont pas encore. Sans le
