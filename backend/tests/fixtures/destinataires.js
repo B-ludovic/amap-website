@@ -104,7 +104,6 @@ export const commandeEpicerie = {
   user: adherente,
   season: {
     id: 'saison-de-test-0001',
-    kind: 'GROCERY',
     label: 'Épicerie 2027',
     chequePayee: 'Ferme du test',
     contract: { label: 'Contrat épicerie' },
