@@ -10,6 +10,7 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../../src/config/database.js';
 import { errorHandler } from '../../src/middlewares/error.middleware.js';
 import extraContractsRoutes from '../../src/routes/extra-contracts.routes.js';
+import { contratDe } from '../helpers/contrats.js';
 
 const MARQUE = `interet-admin-${randomUUID()}`;
 const JOUR = 24 * 60 * 60 * 1000;
@@ -40,7 +41,7 @@ const compte = async (champs = {}) => {
   return { ...user, cookie: `authToken=${jeton}` };
 };
 
-const interet = (user, kind, champs = {}) => prisma.extraContractRequest.create({ data: { userId: user.id, kind, ...champs } });
+const interet = async (user, kind, champs = {}) => prisma.extraContractRequest.create({ data: { userId: user.id, kind, contractId: await contratDe(kind), ...champs } });
 
 async function appel(methode, chemin, { cookie, body } = {}) {
   const res = await fetch(`${base}${chemin}`, {
@@ -51,7 +52,7 @@ async function appel(methode, chemin, { cookie, body } = {}) {
   return { statut: res.status, corps: await res.json() };
 }
 
-const enCours = (corps) => Object.fromEntries(corps.data.contracts.map((c) => [c.kind, c.interested]));
+const enCours = (corps) => Object.fromEntries(corps.data.contracts.map((c) => [c.slug, c.interested]));
 const miens = (corps) => corps.data.requests.filter((r) => r.email.startsWith(MARQUE));
 
 beforeAll(async () => {
@@ -115,18 +116,18 @@ describe('Liste des intérêts', () => {
     const { statut, corps } = await appel('GET', '/extra-contracts', admin);
 
     expect(statut).toBe(200);
-    expect(corps.data.contracts.map(({ kind, label }) => ({ kind, label }))).toEqual([
-      { kind: 'EGGS', label: 'Contrat œufs' },
-      { kind: 'GROCERY', label: 'Contrat épicerie' },
+    expect(corps.data.contracts.map(({ slug, label }) => ({ slug, label }))).toEqual([
+      { slug: 'epicerie', label: 'Contrat épicerie' },
+      { slug: 'oeufs', label: 'Contrat œufs' },
     ]);
-    expect(enCours(corps)).toEqual({ EGGS: avant.EGGS + 2, GROCERY: avant.GROCERY + 1 });
+    expect(enCours(corps)).toEqual({ oeufs: avant.oeufs + 2, epicerie: avant.epicerie + 1 });
 
     const lignes = miens(corps);
     expect(lignes.map((l) => l.email)).not.toContain(parti.email);
     expect(lignes).toHaveLength(4);
     expect(lignes.find((l) => l.id === p.oeufsCamille.id)).toEqual({
       id: p.oeufsCamille.id,
-      kind: 'EGGS',
+      contract: { slug: 'oeufs' },
       status: 'PENDING',
       adminNotes: null,
       processedAt: null,
@@ -141,14 +142,17 @@ describe('Liste des intérêts', () => {
   });
 
   it('filtre par contrat et par statut', async () => {
-    const { corps } = await appel('GET', '/extra-contracts?kind=EGGS&status=PENDING', admin);
+    const { corps } = await appel('GET', '/extra-contracts?contract=oeufs&status=PENDING', admin);
 
-    expect(miens(corps).map((l) => [l.kind, l.status])).toEqual([['EGGS', 'PENDING'], ['EGGS', 'PENDING']]);
+    expect(miens(corps).map((l) => [l.contract.slug, l.status])).toEqual([['oeufs', 'PENDING'], ['oeufs', 'PENDING']]);
   });
 
-  it('refuse un filtre inconnu', async () => {
+  it('refuse un statut inconnu, et ne trouve rien pour un contrat inconnu', async () => {
     expect((await appel('GET', '/extra-contracts?status=APPROVED', admin)).statut).toBe(400);
-    expect((await appel('GET', '/extra-contracts?kind=MIEL', admin)).statut).toBe(400);
+
+    const { statut, corps } = await appel('GET', '/extra-contracts?contract=miel', admin);
+    expect(statut).toBe(200);
+    expect(corps.data.requests).toEqual([]);
   });
 });
 

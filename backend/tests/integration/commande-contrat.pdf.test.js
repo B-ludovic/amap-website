@@ -10,6 +10,7 @@ import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../../src/config/database.js';
 
+import { contratDe } from '../helpers/contrats.js';
 const rendus = vi.hoisted(() => []);
 vi.mock('../../src/services/contract.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -118,10 +119,10 @@ beforeAll(async () => {
     },
   });
   saison = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', label: `Épicerie ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { kind: 'GROCERY', contractId: await contratDe('GROCERY'), label: `Épicerie ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   autreSaison = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', label: `Autre ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 1, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { kind: 'GROCERY', contractId: await contratDe('GROCERY'), label: `Autre ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 1, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   dates = [
     await prisma.extraContractDate.create({ data: { seasonId: saison.id, date: new Date('2091-06-05T22:00:00Z') } }),
@@ -166,6 +167,28 @@ describe('Contrat PDF d\'une commande épicerie', () => {
     expect(texte).toContain('Les chèques sont libellés à l\'ordre « Ferme du test »');
     expect(texte).toContain('13,50');
     expect(texte).toContain('12/05/2091');
+  });
+
+  it('se télécharge aussi pour un autre contrat, sur le texte de l\'épicerie et avec son type de produits', async () => {
+    const lou = await compte();
+    const oeufs = await prisma.extraContractSeason.create({
+      data: { kind: 'EGGS', contractId: await contratDe('EGGS'), label: `Œufs ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    });
+    const date = await prisma.extraContractDate.create({ data: { seasonId: oeufs.id, date: new Date('2091-06-05T22:00:00Z') } });
+    const boite = await prisma.extraContractProduct.create({ data: { seasonId: oeufs.id, label: 'Six œufs', unitPriceCents: 300 } });
+    const sienne = await prisma.extraContractOrder.create({
+      data: {
+        userId: lou.id, seasonId: oeufs.id, paymentCount: 1, totalCents: 300, status: 'ACCEPTED', number: `${MARQUE}-oeufs`,
+        lines: { create: [{ productId: boite.id, dateId: date.id, quantity: 1, unitPriceCents: 300 }] },
+      },
+    });
+
+    const reponse = await parAdherent(sienne, lou);
+
+    expect(reponse.statut).toBe(200);
+    const texte = reponse.html.replace(/\s+/g, ' ');
+    expect(texte).toContain('CONTRAT D\'ENGAGEMENT ŒUFS 2091');
+    expect(texte).toContain('La distribution des œufs se déroulera');
   });
 
   it('coche la case du nombre de chèques lu en base, aucune pour un virement', async () => {

@@ -37,8 +37,8 @@ describe('Limiteurs dédiés des routes publiques', () => {
     ['get', '/api/auth/confirm/jeton', 'authRoutes', 'publicLimiter'],
     ['post', '/api/producer-access-requests', 'producerAccessRequestsRoutes', 'producerAccessLimiter'],
     ['post', '/api/producer-inquiries', 'producerInquiriesRoutes', 'publicLimiter'],
-    ['post', '/api/extra-contracts/EGGS/interest', 'extraContractsRoutes', 'publicLimiter'],
-    ['delete', '/api/extra-contracts/GROCERY/interest', 'extraContractsRoutes', 'publicLimiter'],
+    ['post', '/api/extra-contracts/oeufs/interest', 'extraContractsRoutes', 'publicLimiter'],
+    ['delete', '/api/extra-contracts/epicerie/interest', 'extraContractsRoutes', 'publicLimiter'],
     ['get', '/api/extra-contracts/me/orders/42/contract', 'extraContractsRoutes', 'pdfLimiter'],
     ['get', '/api/extra-contract-seasons/42/orders/43/contract', 'extraContractSeasonsRoutes', 'pdfLimiter'],
   ])('%s %s passe par %s puis %s', (verbe, url, routeur, limiteur) => {

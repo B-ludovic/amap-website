@@ -5,11 +5,16 @@ import { MONTHS, dayMonth } from './format';
 import { isTransfer, paymentStatus } from './payments';
 import { paymentState } from './extraContractOrder';
 
-export const CONTRACTS = [
-  { value: 'ALL', label: 'Tous les contrats' },
-  { value: 'LEGUMES', label: 'Légumes' },
-  { value: 'GROCERY', label: 'Épicerie' },
-];
+// « Tous », les légumes, puis chaque contrat annexe présent dans les règlements.
+export function contractOptions(rows) {
+  const annexes = new Map();
+  for (const row of rows) {
+    if (row.contract !== 'LEGUMES' && !annexes.has(row.contract)) {
+      annexes.set(row.contract, { value: row.contract, label: row.contractLabel });
+    }
+  }
+  return [{ value: 'ALL', label: 'Tous les contrats' }, { value: 'LEGUMES', label: 'Légumes' }, ...annexes.values()];
+}
 
 const vegetableRow = (cheque) => ({
   ...cheque,
@@ -20,10 +25,11 @@ const vegetableRow = (cheque) => ({
 
 const extraRow = (payment) => ({
   id: payment.id,
-  contract: payment.season.kind,
+  contract: payment.season.contract.slug,
+  contractLabel: payment.season.contract.label,
   member: payment.member,
   ref: payment.orderNumber,
-  href: `/admin/contrats-oeufs-epicerie/saisons/${payment.season.id}/commandes`,
+  href: `/admin/contrats/saisons/${payment.season.id}/commandes`,
   season: payment.season,
   amount: payment.amountCents / 100,
   method: payment.method,

@@ -6,7 +6,7 @@ import api from '../../../lib/api';
 import { useModal } from '../../../contexts/ModalContext';
 import { euro, plural } from '../../../lib/format';
 import {
-  CONTRACTS,
+  contractOptions,
   STATE_FILTERS,
   byMonth,
   filterRows,
@@ -50,6 +50,7 @@ export default function AdminTreasuryPage() {
 
   useEffect(() => { charger(); }, [charger]);
 
+  const contrats = useMemo(() => contractOptions(rows), [rows]);
   const duContrat = useMemo(() => inContract(rows, contract), [rows, contract]);
   const visibles = useMemo(() => filterRows(duContrat, filter, search), [duContrat, filter, search]);
   const mois = useMemo(() => byMonth(visibles), [visibles]);
@@ -192,7 +193,7 @@ export default function AdminTreasuryPage() {
           value={contract}
           onChange={(event) => setContract(event.target.value)}
         >
-          {CONTRACTS.map((option) => (
+          {contrats.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>

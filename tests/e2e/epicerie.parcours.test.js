@@ -35,9 +35,11 @@ test.beforeAll(async () => {
     data: { name: `Ferme ${MARQUE}`, email: `${MARQUE}-ferme@example.invalid`, address: '3 chemin du Parcours', postalCode: '45300', city: 'Testville' },
   });
   livraisons = [dansJours(20), dansJours(60)];
+  const contrat = await prisma.extraContract.findUniqueOrThrow({ where: { legacyKind: 'GROCERY' }, select: { id: true } });
   saison = await prisma.extraContractSeason.create({
     data: {
       kind: 'GROCERY',
+      contractId: contrat.id,
       label: 'Épicerie du parcours',
       producerId: ferme.id,
       maxPaymentCount: 2,
@@ -88,7 +90,7 @@ async function commander(adherent, { moyen, fois }) {
 }
 
 async function accepter(equipe, nom, dateDuDeuxieme) {
-  await equipe.goto(`/admin/contrats-oeufs-epicerie/saisons/${saison.id}/commandes`);
+  await equipe.goto(`/admin/contrats/saisons/${saison.id}/commandes`);
   await equipe.getByRole('button', { name: `Traiter — Adèle ${nom}` }).click();
   const fiche = equipe.getByRole('dialog', { name: `Adèle ${nom}` });
   if (dateDuDeuxieme) await fiche.getByLabel('Date du 2e règlement').fill(dateDuDeuxieme);

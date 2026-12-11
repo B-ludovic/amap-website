@@ -14,7 +14,7 @@ const VIEW_TITLES = {
   '/admin/utilisateurs': 'Utilisateurs',
   '/admin/demandes-abonnements': 'Demandes d\'abonnements',
   '/admin/abonnements': 'Abonnements',
-  '/admin/contrats-oeufs-epicerie': 'Contrats œufs et épicerie',
+  '/admin/contrats': 'Contrats',
   '/admin/tresorerie': 'Trésorerie',
   '/admin/tarifs': 'Tarifs',
   '/admin/demandes-producteurs': 'Candidatures de fermes',

@@ -8,7 +8,6 @@ import { useModal } from '../../../../../../contexts/ModalContext';
 import ExtraOrderModal from '../../../../../../components/admin/ExtraOrderModal';
 import { dayMonthYear, phone } from '../../../../../../lib/format';
 import {
-  KIND_LABELS,
   ORDER_FILTERS,
   ORDER_STATUS,
   euroCents,
@@ -50,7 +49,7 @@ export default function AdminExtraSeasonOrdersPage() {
   };
 
   const back = (
-    <Link href={`/admin/contrats-oeufs-epicerie/saisons/${id}`} className="admin-btn-link admin-season-back">
+    <Link href={`/admin/contrats/saisons/${id}`} className="admin-btn-link admin-season-back">
       ‹ {data?.season.label ?? 'Saison'}
     </Link>
   );
@@ -84,13 +83,13 @@ export default function AdminExtraSeasonOrdersPage() {
         <div>
           <h1 className="admin-title">Commandes · {season.label}</h1>
           <p className="admin-title-lead">
-            {KIND_LABELS[season.kind] ?? season.kind}. Accepter donne son numéro à la commande et envoie le
+            {season.contract.label}. Accepter donne son numéro à la commande et envoie le
             contrat à l&apos;adhérent par email ; refuser le prévient sans motif, il peut en renvoyer une.
             Une commande dont une livraison est passée ne s&apos;accepte plus.
           </p>
         </div>
         <div className="admin-season-actions">
-          <Link href={`/admin/contrats-oeufs-epicerie/saisons/${id}/recapitulatif`} className="admin-btn-link">
+          <Link href={`/admin/contrats/saisons/${id}/recapitulatif`} className="admin-btn-link">
             Récapitulatif producteur
           </Link>
         </div>

@@ -12,6 +12,7 @@ import { prisma } from '../../src/config/database.js';
 import { errorHandler } from '../../src/middlewares/error.middleware.js';
 import authRoutes from '../../src/routes/auth.routes.js';
 
+import { contratDe } from '../helpers/contrats.js';
 const MARQUE = `export-commande-${randomUUID()}`;
 const MDP = 'Export-Commande-2026!';
 const NOTE_INTERNE = `note-interne-${MARQUE}`;
@@ -84,6 +85,7 @@ describe('Export RGPD des commandes des contrats œufs et épicerie', () => {
     saison = await prisma.extraContractSeason.create({
       data: {
         kind: 'GROCERY',
+        contractId: await contratDe('GROCERY'),
         label: 'Épicerie 2027',
         producerId: ferme.id,
         maxPaymentCount: 2,
@@ -170,7 +172,7 @@ describe('Export RGPD des commandes des contrats œufs et épicerie', () => {
         totalCents: 520,
         createdAt: retiree.createdAt.toISOString(),
         processedAt: null,
-        season: { kind: 'GROCERY', label: 'Épicerie 2027' },
+        season: { label: 'Épicerie 2027', contract: { label: 'Contrat épicerie' } },
         payments: [],
         lines: [{ date: juinIso, family: 'Farines', label: 'Produit A', quantity: 1, unitPriceCents: 520 }],
       },
@@ -183,7 +185,7 @@ describe('Export RGPD des commandes des contrats œufs et épicerie', () => {
         totalCents: 1940,
         createdAt: acceptee.createdAt.toISOString(),
         processedAt: '2026-12-04T09:00:00.000Z',
-        season: { kind: 'GROCERY', label: 'Épicerie 2027' },
+        season: { label: 'Épicerie 2027', contract: { label: 'Contrat épicerie' } },
         payments: [
           {
             date: juinIso,

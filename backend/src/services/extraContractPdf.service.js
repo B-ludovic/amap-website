@@ -10,10 +10,8 @@ import { HttpConflictError, HttpNotFoundError } from '../utils/httpErrors.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// Les contrats dont la cliente a fourni le texte ; les œufs attendent le leur.
-const GABARITS = { GROCERY: 'extra-contract-grocery.html' };
-
-export const hasContractPdf = (kind) => Boolean(GABARITS[kind]);
+// Le texte du contrat épicerie de la cliente, pour chaque contrat.
+const GABARIT = path.join(__dirname, '../../templates/extra-contract.html');
 
 export const COMMANDE_PDF = {
   id: true,
@@ -27,7 +25,7 @@ export const COMMANDE_PDF = {
   user: { select: { firstName: true, lastName: true, email: true, phone: true, address: true } },
   season: {
     select: {
-      kind: true,
+      contract: { select: { productLabel: true } },
       chequePayee: true,
       maxPaymentCount: true,
       producer: { select: { name: true, address: true, postalCode: true, city: true, email: true, phone: true } },
@@ -91,8 +89,12 @@ export function prepareExtraContractData(order) {
     .reduce((somme, ligne) => somme + ligne.quantity * ligne.unitPriceCents, 0);
 
   const ville = user.address?.match(/\d{5}\s+(.+)$/)?.[1].trim() ?? '';
+  // L'apostrophe droite du clavier devient celle du texte de la cliente.
+  const produits = season.contract.productLabel.replaceAll("'", '’');
 
   return {
+    productLabel: produits,
+    productTitle: produits.toLocaleUpperCase('fr-FR'),
     contractYear: parisYear(dates[0].date),
     firstDate: parisNumericDate(dates[0].date),
     lastDate: parisNumericDate(dates.at(-1).date),
@@ -142,8 +144,7 @@ export function prepareExtraContractData(order) {
 }
 
 export function renderExtraContractHtml(order) {
-  const chemin = path.join(__dirname, '../../templates', GABARITS[order.season.kind]);
-  const gabarit = handlebars.compile(fs.readFileSync(chemin, 'utf8'));
+  const gabarit = handlebars.compile(fs.readFileSync(GABARIT, 'utf8'));
   return gabarit({ ...prepareExtraContractData(order), logoBase64: logoDataUri() });
 }
 
@@ -157,7 +158,6 @@ export async function sendExtraContractPdf(res, order) {
   if (order.status !== 'ACCEPTED') {
     throw new HttpConflictError('Le contrat se télécharge une fois la commande acceptée par l\'équipe.');
   }
-  if (!hasContractPdf(order.season.kind)) throw new HttpNotFoundError('Ce contrat n\'a pas encore de version PDF.');
 
   const pdf = await generateExtraContract(order);
 

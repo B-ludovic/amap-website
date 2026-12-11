@@ -12,33 +12,33 @@ import ExtraPaymentsList from './ExtraPaymentsList';
    suit sa commande, ou dit s'il est intéressé. La liste vient de la page ;
    onChange la relit après chaque geste. */
 export default function ExtraContractsCard({ contracts, onChange }) {
-  const [busyKind, setBusyKind] = useState(null);
+  const [busySlug, setBusySlug] = useState(null);
   const [feedback, setFeedback] = useState('');
 
   const view = extraContractsView(contracts, CONTACT_EMAIL);
 
   const act = async (item, request, success) => {
-    setBusyKind(item.kind);
+    setBusySlug(item.slug);
     setFeedback('');
     try {
-      await request(item.kind);
+      await request(item.slug);
       setFeedback(success);
     } catch (error) {
       setFeedback(error.message);
     }
     await onChange();
-    setBusyKind(null);
+    setBusySlug(null);
   };
 
   const download = async (item) => {
-    setBusyKind(item.kind);
+    setBusySlug(item.slug);
     setFeedback('');
     try {
       await api.extraContracts.downloadContract(item.contract);
     } catch (error) {
       setFeedback(error.message);
     }
-    setBusyKind(null);
+    setBusySlug(null);
   };
 
   return (
@@ -58,7 +58,7 @@ export default function ExtraContractsCard({ contracts, onChange }) {
         ) : (
           <ul className="account-extra-list">
             {view.items.map((item) => (
-              <li key={item.kind} className="account-extra">
+              <li key={item.slug} className="account-extra">
                 <div>
                   <div className="account-extra-name">{item.label}</div>
                   <div className="account-extra-meta">
@@ -94,9 +94,9 @@ export default function ExtraContractsCard({ contracts, onChange }) {
                     type="button"
                     className="btn btn-secondary account-extra-btn"
                     onClick={() => download(item)}
-                    disabled={busyKind !== null}
+                    disabled={busySlug !== null}
                   >
-                    {busyKind === item.kind ? 'Préparation du PDF…' : 'Télécharger mon contrat'}
+                    {busySlug === item.slug ? 'Préparation du PDF…' : 'Télécharger mon contrat'}
                     <span className="sr-only"> — {item.label}</span>
                   </button>
                 )}
@@ -106,9 +106,9 @@ export default function ExtraContractsCard({ contracts, onChange }) {
                     type="button"
                     className="btn btn-primary account-extra-btn"
                     onClick={() => act(item, api.extraContracts.expressInterest, `${item.label} : intérêt enregistré.`)}
-                    disabled={busyKind !== null}
+                    disabled={busySlug !== null}
                   >
-                    {busyKind === item.kind ? 'Envoi…' : 'Je suis intéressé·e'}
+                    {busySlug === item.slug ? 'Envoi…' : 'Je suis intéressé·e'}
                     <span className="sr-only"> — {item.label}</span>
                   </button>
                 )}
@@ -118,9 +118,9 @@ export default function ExtraContractsCard({ contracts, onChange }) {
                     type="button"
                     className="btn btn-secondary account-extra-btn"
                     onClick={() => act(item, api.extraContracts.withdrawInterest, `${item.label} : intérêt retiré.`)}
-                    disabled={busyKind !== null}
+                    disabled={busySlug !== null}
                   >
-                    {busyKind === item.kind ? 'Envoi…' : 'Retirer mon intérêt'}
+                    {busySlug === item.slug ? 'Envoi…' : 'Retirer mon intérêt'}
                     <span className="sr-only"> — {item.label}</span>
                   </button>
                 )}

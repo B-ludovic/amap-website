@@ -8,19 +8,19 @@ import {
   httpStatusCodes
 } from '../utils/httpErrors.js';
 import {
-  ExtraContractKindSchema,
   ExtraContractFiltersSchema,
   ExtraContractStatusSchema,
   ExtraContractOrderSchema,
 } from '../utils/validation.schemas.js';
 import { parisIsoDay, parisLongDate, parisMidnight } from '../utils/parisDate.js';
-import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 import { CONTACT_EMAIL } from '../config/association.js';
 import { needsContact, usersNeedingContact } from '../services/extraContract.service.js';
 import { loadContractOrder, sendExtraContractPdf } from '../services/extraContractPdf.service.js';
 import { canPayInTwo } from '../utils/extraContractPayments.js';
 
-const MA_DEMANDE = { kind: true, status: true, createdAt: true };
+const MA_DEMANDE = { status: true, createdAt: true };
+
+const CONTRATS_DANS_L_ORDRE = [{ createdAt: 'asc' }, { label: 'asc' }];
 
 const MA_COMMANDE = {
   id: true,
@@ -32,7 +32,7 @@ const MA_COMMANDE = {
   totalCents: true,
   createdAt: true,
   processedAt: true,
-  season: { select: { id: true, kind: true, label: true, chequePayee: true } },
+  season: { select: { id: true, contractId: true, label: true, chequePayee: true } },
   lines: {
     select: {
       productId: true,
@@ -58,16 +58,20 @@ const aplatir = ({ lines, payments = [], ...commande }) => ({
     .map(({ date, dueDate, ...reglement }) => ({ ...reglement, dueDate: date?.date ?? dueDate })),
 });
 
-const sorteDemandee = (req) => {
-  const parsed = ExtraContractKindSchema.safeParse(req.params.kind);
-  if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
-  return parsed.data;
-};
+// Un contrat éteint n'existe pas pour l'adhérent.
+async function contratDemande(req) {
+  const contrat = await prisma.extraContract.findUnique({
+    where: { slug: req.params.slug },
+    select: { id: true, legacyKind: true, isVisible: true },
+  });
+  if (!contrat?.isVisible) throw new HttpNotFoundError('Contrat introuvable');
+  return contrat;
+}
 
 /* La commande qui compte : celle de la saison ouverte, sauf retirée ; sans saison
    ouverte, la dernière acceptée dont une livraison reste à venir, aujourd'hui compris. */
-function commandeQuiCompte(commandes, kind, saison, debutDuJour) {
-  const duContrat = commandes.filter((commande) => commande.season.kind === kind);
+function commandeQuiCompte(commandes, contractId, saison, debutDuJour) {
+  const duContrat = commandes.filter((commande) => commande.season.contractId === contractId);
   if (saison) {
     const derniere = duContrat.find((commande) => commande.season.id === saison.id);
     return derniere && derniere.status !== 'WITHDRAWN' ? derniere : null;
@@ -79,22 +83,24 @@ function commandeQuiCompte(commandes, kind, saison, debutDuJour) {
 // Chaque contrat, son état, la demande et la commande de l'adhérent : le navigateur n'a rien à décider.
 export const getMyExtraContracts = asyncHandler(async (req, res) => {
   const now = new Date();
-  const [contactRequired, demandes, saisons, commandes] = await Promise.all([
+  const [contactRequired, contrats, demandes, saisons, commandes] = await Promise.all([
     needsContact(req.user.id, now),
-    prisma.extraContractRequest.findMany({ where: { userId: req.user.id }, select: MA_DEMANDE }),
-    prisma.extraContractSeason.findMany({ where: { status: 'OPEN' }, select: { id: true, kind: true, label: true } }),
+    prisma.extraContract.findMany({ orderBy: CONTRATS_DANS_L_ORDRE, select: { id: true, slug: true, label: true, isVisible: true } }),
+    prisma.extraContractRequest.findMany({ where: { userId: req.user.id }, select: { contractId: true, ...MA_DEMANDE } }),
+    prisma.extraContractSeason.findMany({ where: { status: 'OPEN' }, select: { id: true, contractId: true, label: true } }),
     prisma.extraContractOrder.findMany({ where: { userId: req.user.id }, orderBy: { createdAt: 'desc' }, select: MA_COMMANDE }),
   ]);
   const debutDuJour = parisMidnight(parisIsoDay(now));
 
-  const data = Object.entries(EXTRA_CONTRACTS).map(([kind, { label, status }]) => {
-    const demande = demandes.find((d) => d.kind === kind);
-    const saison = saisons.find((s) => s.kind === kind);
-    const commande = commandeQuiCompte(commandes, kind, saison, debutDuJour);
+  // Un contrat éteint reste sous les yeux de qui y a une commande qui compte.
+  const data = contrats.flatMap(({ id, slug, label, isVisible }) => {
+    const demande = demandes.find((d) => d.contractId === id);
+    const saison = saisons.find((s) => s.contractId === id);
+    const commande = commandeQuiCompte(commandes, id, saison, debutDuJour);
+    if (!isVisible && !commande) return [];
     return {
-      kind,
+      slug,
       label,
-      status,
       contactRequired,
       myRequest: demande ? { status: demande.status, createdAt: demande.createdAt } : null,
       season: saison ? { id: saison.id, label: saison.label } : null,
@@ -117,23 +123,26 @@ async function verifierEngagement(req, refusEmail) {
 }
 
 export const expressInterest = asyncHandler(async (req, res) => {
-  const kind = sorteDemandee(req);
+  const contrat = await contratDemande(req);
   const userId = req.user.id;
 
   await verifierEngagement(req, 'Confirmez votre adresse email avant de vous déclarer intéressé·e.');
 
   try {
-    const demande = await prisma.extraContractRequest.create({ data: { userId, kind }, select: MA_DEMANDE });
+    const demande = await prisma.extraContractRequest.create({
+      data: { userId, kind: contrat.legacyKind, contractId: contrat.id },
+      select: MA_DEMANDE,
+    });
     res.status(httpStatusCodes.CREATED).json({ success: true, data: demande, message: 'Intérêt enregistré.' });
   } catch (error) {
     if (error.code !== 'P2002') throw error;
     // Un intérêt archivé se redéclare : retour en attente à la date du jour, note de l'équipe gardée.
     const { count } = await prisma.extraContractRequest.updateMany({
-      where: { userId, kind, status: 'ARCHIVED' },
+      where: { userId, contractId: contrat.id, status: 'ARCHIVED' },
       data: { status: 'PENDING', processedAt: null, processedBy: null, createdAt: new Date() },
     });
     const demande = await prisma.extraContractRequest.findUnique({
-      where: { userId_kind: { userId, kind } },
+      where: { userId_contractId: { userId, contractId: contrat.id } },
       select: MA_DEMANDE,
     });
     res.json({ success: true, data: demande, message: count ? 'Intérêt enregistré.' : 'Intérêt déjà enregistré.' });
@@ -141,9 +150,9 @@ export const expressInterest = asyncHandler(async (req, res) => {
 });
 
 export const withdrawInterest = asyncHandler(async (req, res) => {
-  const kind = sorteDemandee(req);
+  const contrat = await contratDemande(req);
 
-  await prisma.extraContractRequest.deleteMany({ where: { userId: req.user.id, kind } });
+  await prisma.extraContractRequest.deleteMany({ where: { userId: req.user.id, contractId: contrat.id } });
 
   res.json({ success: true, message: 'Intérêt retiré.' });
 });
@@ -157,13 +166,12 @@ const INT_MAX = 2147483647;
 
 // La saison ouverte : seulement les livraisons à venir, commandables jusqu'à la veille.
 export const getOpenSeason = asyncHandler(async (req, res) => {
-  const kind = sorteDemandee(req);
+  const contrat = await contratDemande(req);
 
   const saison = await prisma.extraContractSeason.findFirst({
-    where: { kind, status: 'OPEN' },
+    where: { contractId: contrat.id, status: 'OPEN' },
     select: {
       id: true,
-      kind: true,
       label: true,
       maxPaymentCount: true,
       chequePayee: true,
@@ -180,7 +188,7 @@ export const getOpenSeason = asyncHandler(async (req, res) => {
 });
 
 export const createExtraContractOrder = asyncHandler(async (req, res) => {
-  const kind = sorteDemandee(req);
+  const contrat = await contratDemande(req);
   await verifierEngagement(req, 'Confirmez votre adresse email avant de commander.');
 
   const parsed = ExtraContractOrderSchema.safeParse(req.body ?? {});
@@ -199,7 +207,7 @@ export const createExtraContractOrder = asyncHandler(async (req, res) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`extra-contract-order-${userId}`}))`;
 
     const saison = await tx.extraContractSeason.findFirst({
-      where: { kind, status: 'OPEN' },
+      where: { contractId: contrat.id, status: 'OPEN' },
       include: { dates: true, products: true },
     });
     if (!saison || saison.id !== seasonId) {
@@ -307,15 +315,28 @@ const COMPTE_VIVANT = { user: { deletedAt: null } };
 export const getAllExtraContractRequests = asyncHandler(async (req, res) => {
   const parsed = ExtraContractFiltersSchema.safeParse(req.query);
   if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
-  const { kind, status } = parsed.data;
+  const { contract, status } = parsed.data;
 
-  const [lignes, enCours] = await Promise.all([
+  const [contrats, lignes, enCours] = await Promise.all([
+    prisma.extraContract.findMany({
+      orderBy: CONTRATS_DANS_L_ORDRE,
+      select: {
+        id: true,
+        slug: true,
+        label: true,
+        productLabel: true,
+        numberPrefix: true,
+        isVisible: true,
+        producer: { select: { id: true, name: true } },
+        _count: { select: { seasons: true } },
+      },
+    }),
     prisma.extraContractRequest.findMany({
-      where: { ...COMPTE_VIVANT, ...(kind && { kind }), ...(status && { status }) },
+      where: { ...COMPTE_VIVANT, ...(contract && { contract: { slug: contract } }), ...(status && { status }) },
       orderBy: { createdAt: 'asc' },
       select: {
         id: true,
-        kind: true,
+        contract: { select: { slug: true } },
         status: true,
         adminNotes: true,
         processedAt: true,
@@ -325,7 +346,7 @@ export const getAllExtraContractRequests = asyncHandler(async (req, res) => {
       },
     }),
     prisma.extraContractRequest.groupBy({
-      by: ['kind'],
+      by: ['contractId'],
       where: { ...COMPTE_VIVANT, status: { in: ['PENDING', 'IN_PROGRESS'] } },
       _count: { _all: true },
     }),
@@ -334,10 +355,10 @@ export const getAllExtraContractRequests = asyncHandler(async (req, res) => {
   const solidaires = await usersNeedingContact([...new Set(lignes.map((ligne) => ligne.userId))], new Date());
 
   const requests = lignes.map(({ userId, user, ...ligne }) => ({ ...ligne, ...user, solidarity: solidaires.has(userId) }));
-  const contracts = Object.entries(EXTRA_CONTRACTS).map(([kind, { label }]) => ({
-    kind,
-    label,
-    interested: enCours.find((groupe) => groupe.kind === kind)?._count._all ?? 0,
+  const contracts = contrats.map(({ _count, ...contrat }) => ({
+    ...contrat,
+    seasonsCount: _count.seasons,
+    interested: enCours.find((groupe) => groupe.contractId === contrat.id)?._count._all ?? 0,
   }));
 
   res.json({ success: true, data: { contracts, requests } });

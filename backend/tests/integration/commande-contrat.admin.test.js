@@ -12,6 +12,7 @@ import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../../src/config/database.js';
 
+import { contratDe } from '../helpers/contrats.js';
 const courriels = vi.hoisted(() => ({
   sendExtraContractOrderAccepted: vi.fn(async () => ({ success: true })),
   sendExtraContractOrderRejected: vi.fn(async () => ({ success: true })),
@@ -70,7 +71,7 @@ const journal = (action) => prisma.auditLog.findMany({ where: { adminId: admin.i
 
 const saison = async (label, jours) => {
   const creee = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', label: `${label} ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { kind: 'GROCERY', contractId: await contratDe('GROCERY'), label: `${label} ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   const dates = [];
   for (const jour of jours) {
@@ -193,7 +194,9 @@ describe('Commandes d\'une saison vues par l\'équipe', () => {
 
     const { statut, corps } = await lister(s.entamee);
     expect(statut).toBe(200);
-    expect(corps.data.season).toMatchObject({ id: s.entamee.id, kind: 'GROCERY', status: 'CLOSED', chequePayee: 'Ferme du test' });
+    expect(corps.data.season).toMatchObject({
+      id: s.entamee.id, status: 'CLOSED', chequePayee: 'Ferme du test', contract: { slug: 'epicerie', label: 'Contrat épicerie' },
+    });
 
     const ids = corps.data.orders.map((ligne) => ligne.id);
     expect(ids).toEqual([passee.id, avenir.id]);
@@ -266,7 +269,7 @@ describe('Acceptation', () => {
       paymentCount: 1,
       notes: 'Pâtes : fusilli',
       user: { email: ana.email, firstName: 'Commande' },
-      season: { kind: 'GROCERY', label: s.lointaine.label, chequePayee: 'Ferme du test' },
+      season: { label: s.lointaine.label, chequePayee: 'Ferme du test', contract: { label: 'Contrat épicerie' } },
     });
     expect(envoyee.season.producer).toEqual({
       name: ferme.name, address: '3 chemin du Test', postalCode: '45300', city: 'Testville', email: ferme.email,

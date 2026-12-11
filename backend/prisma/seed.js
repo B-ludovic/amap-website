@@ -36,6 +36,8 @@ async function main() {
   await prisma.product.deleteMany();
   // Les comptes avant les fiches : User.producerId est en Restrict.
   await prisma.user.deleteMany();
+  // Les contrats viennent des migrations : on les garde, détachés de leur ferme.
+  await prisma.extraContract.updateMany({ data: { producerId: null } });
   await prisma.producer.deleteMany();
   await prisma.pickupLocation.deleteMany();
 

@@ -33,7 +33,8 @@ const commande = (champs = {}) => ({
   processedAt: new Date('2027-05-12T10:00:00Z'),
   user: { firstName: 'Camille', lastName: 'Martin', email: 'camille@example.fr', phone: '06 00 00 00 00', address: '1 rue des Lilas 92140 Clamart' },
   season: {
-    kind: 'GROCERY',
+    // Saisi au clavier, comme en base : apostrophe droite.
+    contract: { productLabel: 'produits d\'épicerie' },
     chequePayee: 'Les trois parcelles',
     maxPaymentCount: 2,
     producer: { name: 'Ferme du test', address: '3 chemin du Test', postalCode: '45300', city: 'Testville', email: 'ferme@example.fr', phone: null },
@@ -176,5 +177,27 @@ describe('Contrat épicerie — texte de la cliente', () => {
     const html = renderExtraContractHtml(commande());
     expect(html).toMatch(/<td colspan="2">Sablés au sarrasin<\/td>/);
     expect(html).toMatch(/<td>1 kg<\/td>\s*<td>Sachet de 1 kg<\/td>/);
+  });
+});
+
+describe('Un autre contrat, sur le même texte', () => {
+  const oeufs = (productLabel) => commande({
+    number: 'OEU-2027-001',
+    season: { ...commande().season, contract: { productLabel } },
+  });
+
+  it('écrit son type de produits dans le titre et au point 3, et rien de l\'épicerie', () => {
+    const texte = texteDe(renderExtraContractHtml(oeufs('œufs')));
+
+    expect(texte).toContain('CONTRAT D\'ENGAGEMENT ŒUFS 2027');
+    expect(texte).toContain('Fréquence et lieu de distribution La distribution des œufs se déroulera le mercredi soir quatre fois dans l’année');
+    expect(texte).not.toMatch(/picerie/i);
+  });
+
+  it('garde l\'apostrophe typographique du texte, en titre comme au point 3', () => {
+    const texte = texteDe(renderExtraContractHtml(oeufs('produits de l\'abeille')));
+
+    expect(texte).toContain('CONTRAT D\'ENGAGEMENT PRODUITS DE L’ABEILLE 2027');
+    expect(texte).toContain('La distribution des produits de l’abeille se déroulera');
   });
 });

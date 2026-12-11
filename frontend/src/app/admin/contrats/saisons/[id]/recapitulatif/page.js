@@ -6,7 +6,6 @@ import { useParams } from 'next/navigation';
 import api from '../../../../../../lib/api';
 import { useModal } from '../../../../../../contexts/ModalContext';
 import {
-  KIND_LABELS,
   count,
   deliveryDay,
   deliverySheets,
@@ -48,7 +47,7 @@ export default function AdminExtraSeasonSummaryPage() {
   };
 
   const back = (
-    <Link href={`/admin/contrats-oeufs-epicerie/saisons/${id}`} className="admin-btn-link admin-season-back">
+    <Link href={`/admin/contrats/saisons/${id}`} className="admin-btn-link admin-season-back">
       ‹ {summary?.season.label ?? 'Saison'}
     </Link>
   );
@@ -79,7 +78,7 @@ export default function AdminExtraSeasonSummaryPage() {
         <div>
           <h1 className="admin-title">Récapitulatif · {season.label}</h1>
           <p className="admin-title-lead">
-            {KIND_LABELS[season.kind] ?? season.kind} · {season.producer.name}. Ce que le producteur livre à chaque
+            {season.contract.label} · {season.producer.name}. Ce que le producteur livre à chaque
             date pour les commandes acceptées, au prix de chaque commande :{' '}
             {count(acceptedCount, 'commande acceptée', 'commandes acceptées')}
             {pendingCount > 0 && `, ${count(pendingCount, 'commande en attente non comptée', 'commandes en attente non comptées')}`}.
@@ -87,7 +86,7 @@ export default function AdminExtraSeasonSummaryPage() {
         </div>
         <div className="admin-season-actions">
           <span className="admin-extra-count">Total {euroCents(totalCents)}</span>
-          <Link href={`/admin/contrats-oeufs-epicerie/saisons/${id}/commandes`} className="admin-btn-link">
+          <Link href={`/admin/contrats/saisons/${id}/commandes`} className="admin-btn-link">
             Commandes
           </Link>
           <button type="button" className="admin-btn-primary" onClick={download} disabled={downloading}>

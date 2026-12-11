@@ -1050,24 +1050,24 @@ const api = {
       });
     },
 
-    expressInterest: async (kind) => {
-      return fetchAPI(`/extra-contracts/${kind}/interest`, {
+    expressInterest: async (slug) => {
+      return fetchAPI(`/extra-contracts/${slug}/interest`, {
         method: 'POST',
         requiresAuth: true,
       });
     },
 
-    withdrawInterest: async (kind) => {
-      return fetchAPI(`/extra-contracts/${kind}/interest`, {
+    withdrawInterest: async (slug) => {
+      return fetchAPI(`/extra-contracts/${slug}/interest`, {
         method: 'DELETE',
         requiresAuth: true,
       });
     },
 
-    getOpenSeason: async (kind) => fetchAPI(`/extra-contracts/${kind}/season`, { requiresAuth: true }),
+    getOpenSeason: async (slug) => fetchAPI(`/extra-contracts/${slug}/season`, { requiresAuth: true }),
 
     // expectedTotalCents : le total affiché ; s'il ne correspond plus aux prix, le serveur répond SEASON_CHANGED.
-    createOrder: async (kind, order) => fetchAPI(`/extra-contracts/${kind}/orders`, {
+    createOrder: async (slug, order) => fetchAPI(`/extra-contracts/${slug}/orders`, {
       method: 'POST',
       body: order,
       requiresAuth: true,
@@ -1086,6 +1086,26 @@ const api = {
         requiresAuth: true,
       });
     },
+
+    // Contrats, côté équipe, par leur adresse.
+    getContract: async (slug) => fetchAPI(`/extra-contracts/${slug}`, { requiresAuth: true }),
+
+    createContract: async (data) => fetchAPI('/extra-contracts', {
+      method: 'POST',
+      body: data,
+      requiresAuth: true,
+    }),
+
+    updateContract: async (slug, data) => fetchAPI(`/extra-contracts/${slug}`, {
+      method: 'PUT',
+      body: data,
+      requiresAuth: true,
+    }),
+
+    deleteContract: async (slug) => fetchAPI(`/extra-contracts/${slug}`, {
+      method: 'DELETE',
+      requiresAuth: true,
+    }),
 
     updateStatus: async (id, { status, adminNotes }) => {
       return fetchAPI(`/extra-contracts/${id}/status`, {

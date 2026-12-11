@@ -104,9 +104,9 @@ export const commandeEpicerie = {
   user: adherente,
   season: {
     id: 'saison-de-test-0001',
-    kind: 'GROCERY',
     label: 'Épicerie 2027',
     chequePayee: 'Ferme du test',
+    contract: { label: 'Contrat épicerie' },
     producer: { name: 'Les Champs du Test', address: '3 chemin du Test', postalCode: '45300', city: 'Testville', email: 'champs@example.invalid' },
   },
   lines: [

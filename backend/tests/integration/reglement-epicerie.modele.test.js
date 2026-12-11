@@ -8,6 +8,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../src/config/database.js';
 
+import { contratDe } from '../helpers/contrats.js';
 const MARQUE = `reglement-epicerie-${randomUUID()}`;
 
 let adherent;
@@ -31,6 +32,7 @@ beforeAll(async () => {
   saison = await prisma.extraContractSeason.create({
     data: {
       kind: 'GROCERY',
+      contractId: await contratDe('GROCERY'),
       label: `Épicerie ${MARQUE}`,
       producerId: ferme.id,
       chequePayee: 'Ferme',

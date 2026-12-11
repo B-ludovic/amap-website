@@ -1,6 +1,6 @@
 /* Les routes adhérent des contrats œufs et épicerie, par le vrai routeur,
    contre la base de test : lecture, intérêt idempotent, redéclaration d'un
-   intérêt archivé, retrait, et les refus (sorte inconnue, adresse non
+   intérêt archivé, retrait, et les refus (contrat inconnu, adresse non
    confirmée, contact requis). */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
@@ -12,6 +12,7 @@ import { prisma } from '../../src/config/database.js';
 import { errorHandler } from '../../src/middlewares/error.middleware.js';
 import extraContractsRoutes from '../../src/routes/extra-contracts.routes.js';
 
+import { contratDe } from '../helpers/contrats.js';
 const MARQUE = `interet-routes-${randomUUID()}`;
 const JOUR = 24 * 60 * 60 * 1000;
 
@@ -78,15 +79,15 @@ describe('Lecture des contrats œufs et épicerie', () => {
     expect((await appel('GET', '/extra-contracts/me')).statut).toBe(401);
   });
 
-  it('donne les deux contrats, bientôt disponibles, sans intérêt enregistré', async () => {
+  it('donne les contrats de la table, sans intérêt enregistré', async () => {
     const camille = await adherent();
 
     const { statut, corps } = await appel('GET', '/extra-contracts/me', camille);
 
     expect(statut).toBe(200);
     expect(corps.data).toEqual([
-      { kind: 'EGGS', label: 'Contrat œufs', status: 'SOON', contactRequired: false, myRequest: null, season: null, myOrder: null },
-      { kind: 'GROCERY', label: 'Contrat épicerie', status: 'SOON', contactRequired: false, myRequest: null, season: null, myOrder: null },
+      { slug: 'epicerie', label: 'Contrat épicerie', contactRequired: false, myRequest: null, season: null, myOrder: null },
+      { slug: 'oeufs', label: 'Contrat œufs', contactRequired: false, myRequest: null, season: null, myOrder: null },
     ]);
   });
 });
@@ -95,32 +96,58 @@ describe('Intérêt et retrait', () => {
   it('enregistre l\'intérêt une fois, le montre, puis le retire', async () => {
     const leo = await adherent();
 
-    const premier = await appel('POST', '/extra-contracts/EGGS/interest', leo);
+    const premier = await appel('POST', '/extra-contracts/oeufs/interest', leo);
     expect(premier.statut).toBe(201);
-    expect(premier.corps.data).toMatchObject({ kind: 'EGGS', status: 'PENDING' });
+    expect(premier.corps.data).toMatchObject({ status: 'PENDING' });
 
-    const second = await appel('POST', '/extra-contracts/EGGS/interest', leo);
+    const second = await appel('POST', '/extra-contracts/oeufs/interest', leo);
     expect(second.statut).toBe(200);
     expect(second.corps.data).toEqual(premier.corps.data);
     expect(await lignes(leo)).toBe(1);
 
     const { corps } = await appel('GET', '/extra-contracts/me', leo);
-    expect(corps.data.map((c) => [c.kind, c.myRequest])).toEqual([
-      ['EGGS', { status: 'PENDING', createdAt: premier.corps.data.createdAt }],
-      ['GROCERY', null],
+    expect(corps.data.map((c) => [c.slug, c.myRequest])).toEqual([
+      ['epicerie', null],
+      ['oeufs', { status: 'PENDING', createdAt: premier.corps.data.createdAt }],
     ]);
 
-    expect((await appel('DELETE', '/extra-contracts/EGGS/interest', leo)).statut).toBe(200);
+    expect((await appel('DELETE', '/extra-contracts/oeufs/interest', leo)).statut).toBe(200);
     expect(await lignes(leo)).toBe(0);
-    expect((await appel('DELETE', '/extra-contracts/EGGS/interest', leo)).statut).toBe(200);
+    expect((await appel('DELETE', '/extra-contracts/oeufs/interest', leo)).statut).toBe(200);
+  });
+
+  it('rattache l\'intérêt au contrat de son adresse', async () => {
+    const nora = await adherent();
+
+    expect((await appel('POST', '/extra-contracts/epicerie/interest', nora)).statut).toBe(201);
+
+    const ligne = await prisma.extraContractRequest.findFirst({
+      where: { userId: nora.id },
+      select: { contract: { select: { legacyKind: true } } },
+    });
+    expect(ligne.contract).toEqual({ legacyKind: 'GROCERY' });
+  });
+
+  it('retire l\'intérêt du seul contrat de l\'adresse', async () => {
+    const remi = await adherent();
+    await appel('POST', '/extra-contracts/oeufs/interest', remi);
+    await appel('POST', '/extra-contracts/epicerie/interest', remi);
+
+    expect((await appel('DELETE', '/extra-contracts/oeufs/interest', remi)).statut).toBe(200);
+
+    const restants = await prisma.extraContractRequest.findMany({
+      where: { userId: remi.id },
+      select: { contract: { select: { slug: true } } },
+    });
+    expect(restants).toEqual([{ contract: { slug: 'epicerie' } }]);
   });
 
   it('deux envois simultanés ne font qu\'une ligne', async () => {
     const ines = await adherent();
 
     const reponses = await Promise.all([
-      appel('POST', '/extra-contracts/GROCERY/interest', ines),
-      appel('POST', '/extra-contracts/GROCERY/interest', ines),
+      appel('POST', '/extra-contracts/epicerie/interest', ines),
+      appel('POST', '/extra-contracts/epicerie/interest', ines),
     ]);
 
     expect(reponses.map((r) => r.statut).sort()).toEqual([200, 201]);
@@ -134,6 +161,7 @@ describe('Intérêt et retrait', () => {
       data: {
         userId: lou.id,
         kind: 'EGGS',
+        contractId: await contratDe('EGGS'),
         status: 'ARCHIVED',
         adminNotes: 'Ne répond pas',
         processedAt: avant,
@@ -142,13 +170,13 @@ describe('Intérêt et retrait', () => {
       },
     });
 
-    const { statut, corps } = await appel('POST', '/extra-contracts/EGGS/interest', lou);
+    const { statut, corps } = await appel('POST', '/extra-contracts/oeufs/interest', lou);
 
     expect(statut).toBe(200);
     const ligne = await prisma.extraContractRequest.findUnique({ where: { id: archive.id } });
     expect(ligne).toMatchObject({ status: 'PENDING', adminNotes: 'Ne répond pas', processedAt: null, processedBy: null });
     expect(Date.now() - ligne.createdAt.getTime()).toBeLessThan(60_000);
-    expect(corps.data).toEqual({ kind: 'EGGS', status: 'PENDING', createdAt: ligne.createdAt.toISOString() });
+    expect(corps.data).toEqual({ status: 'PENDING', createdAt: ligne.createdAt.toISOString() });
     expect(await lignes(lou)).toBe(1);
   });
 
@@ -156,30 +184,31 @@ describe('Intérêt et retrait', () => {
     const eli = await adherent();
     const avant = new Date(Date.now() - 10 * JOUR);
     const contacte = await prisma.extraContractRequest.create({
-      data: { userId: eli.id, kind: 'GROCERY', status: 'IN_PROGRESS', processedAt: avant, createdAt: avant },
+      data: { userId: eli.id, kind: 'GROCERY', contractId: await contratDe('GROCERY'), status: 'IN_PROGRESS', processedAt: avant, createdAt: avant },
     });
 
-    const { statut } = await appel('POST', '/extra-contracts/GROCERY/interest', eli);
+    const { statut } = await appel('POST', '/extra-contracts/epicerie/interest', eli);
 
     expect(statut).toBe(200);
     const ligne = await prisma.extraContractRequest.findUnique({ where: { id: contacte.id } });
     expect(ligne).toMatchObject({ status: 'IN_PROGRESS', processedAt: avant, createdAt: avant });
   });
 
-  it('refuse une sorte de contrat inconnue', async () => {
+  it('ne trouve pas un contrat inconnu, ni l\'ancienne sorte', async () => {
     const noe = await adherent();
 
-    const { statut, corps } = await appel('POST', '/extra-contracts/eggs/interest', noe);
+    const { statut, corps } = await appel('POST', '/extra-contracts/vin/interest', noe);
+    expect(statut).toBe(404);
+    expect(corps.error.message).toBe('Contrat introuvable');
 
-    expect(statut).toBe(400);
-    expect(corps.error.message).toBe('Contrat inconnu');
+    expect((await appel('POST', '/extra-contracts/EGGS/interest', noe)).statut).toBe(404);
     expect(await lignes(noe)).toBe(0);
   });
 
   it('refuse une adresse email non confirmée', async () => {
     const sacha = await adherent({ emailVerified: false });
 
-    const { statut, corps } = await appel('POST', '/extra-contracts/EGGS/interest', sacha);
+    const { statut, corps } = await appel('POST', '/extra-contracts/oeufs/interest', sacha);
 
     expect(statut).toBe(403);
     expect(corps.error.code).toBeUndefined();
@@ -211,7 +240,7 @@ describe('Contact requis pour un contrat légumes au tarif solidaire', () => {
     const lecture = await appel('GET', '/extra-contracts/me', maya);
     expect(lecture.corps.data.map((c) => c.contactRequired)).toEqual([true, true]);
 
-    const { statut, corps } = await appel('POST', '/extra-contracts/GROCERY/interest', maya);
+    const { statut, corps } = await appel('POST', '/extra-contracts/epicerie/interest', maya);
     expect(statut).toBe(403);
     expect(corps.error.code).toBe('CONTACT_REQUIRED');
     expect(corps.error.message).toContain('écrivez-nous');

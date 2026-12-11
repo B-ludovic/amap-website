@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { prisma } from '../../src/config/database.js';
 import { runRetentionJob } from '../../src/jobs/dataRetention.job.js';
 
+import { contratDe } from '../helpers/contrats.js';
 const MARQUE = `retention-commande-${randomUUID()}`;
 const JOUR = 24 * 60 * 60 * 1000;
 
@@ -49,6 +50,7 @@ beforeAll(async () => {
   saison = await prisma.extraContractSeason.create({
     data: {
       kind: 'GROCERY',
+      contractId: await contratDe('GROCERY'),
       label: `Épicerie ${MARQUE}`,
       producerId: ferme.id,
       chequePayee: 'Ferme',

@@ -20,7 +20,7 @@ const commande = (paymentMethod, payments, champs = {}) => ({
   paymentCount: payments.length,
   totalCents: 14730,
   createdAt: '2026-12-08T10:00:00.000Z',
-  season: { id: 's1', kind: 'GROCERY', label: 'Contrat épicerie 2027', chequePayee: 'Ferme du test' },
+  season: { id: 's1', label: 'Contrat épicerie 2027', chequePayee: 'Ferme du test' },
   lines: [],
   payments: payments.map(([status, dueDate, amountCents], rang) => ({ id: `r${rang + 1}`, status, dueDate, amountCents })),
   ...champs,
@@ -86,7 +86,7 @@ describe('Les règlements dits à l\'adhérent', () => {
 
 describe('La carte de /compte', () => {
   const vue = (myOrder) => extraContractsView([
-    { kind: 'GROCERY', label: 'Contrat épicerie', status: 'SOON', contactRequired: false, myRequest: null, myOrder },
+    { slug: 'epicerie', label: 'Contrat épicerie', contactRequired: false, myRequest: null, myOrder },
   ], 'contact@auxptitspois.test').items[0];
 
   it('porte les règlements d\'une commande acceptée', () => {

@@ -8,13 +8,13 @@ import { euroCents } from '../../src/lib/extraContractSeasons.js';
 
 const EMAIL = 'contact@auxptitspois.test';
 
-const contrat = (kind, label, champs = {}) => ({
-  kind, label, status: 'SOON', contactRequired: false, myRequest: null, ...champs,
+const contrat = (slug, label, champs = {}) => ({
+  slug, label, contactRequired: false, myRequest: null, ...champs,
 });
 
 const deux = (champs = {}, champsOeufs = {}) => [
-  contrat('EGGS', 'Contrat œufs', { ...champs, ...champsOeufs }),
-  contrat('GROCERY', 'Contrat épicerie', champs),
+  contrat('oeufs', 'Contrat œufs', { ...champs, ...champsOeufs }),
+  contrat('epicerie', 'Contrat épicerie', champs),
 ];
 
 describe('Carte des contrats œufs et épicerie', () => {
@@ -23,8 +23,8 @@ describe('Carte des contrats œufs et épicerie', () => {
 
     expect(vue.failed).toBe(false);
     expect(vue.items).toEqual([
-      { kind: 'EGGS', label: 'Contrat œufs', availability: 'Bientôt disponible', action: 'INTEREST', text: null },
-      { kind: 'GROCERY', label: 'Contrat épicerie', availability: 'Bientôt disponible', action: 'INTEREST', text: null },
+      { slug: 'oeufs', label: 'Contrat œufs', availability: 'Bientôt disponible', action: 'INTEREST', text: null },
+      { slug: 'epicerie', label: 'Contrat épicerie', availability: 'Bientôt disponible', action: 'INTEREST', text: null },
     ]);
     expect(vue.support).toEqual({
       text: SUPPORT_NOTE,
@@ -96,7 +96,7 @@ describe('Carte des contrats œufs et épicerie', () => {
       paymentMethod: 'CHEQUE',
       totalCents: 1805,
       createdAt: '2026-12-08T10:00:00.000Z',
-      season: { id: 's1', kind: 'GROCERY', label: 'Contrat épicerie 2027', chequePayee: 'Ferme du test' },
+      season: { id: 's1', label: 'Contrat épicerie 2027', chequePayee: 'Ferme du test' },
       lines: [{ productId: 'p1', dateId: 'd1', quantity: 1, unitPriceCents: 1805, date: '2027-06-02T22:00:00.000Z', family: 'Miels', label: 'Miel' }],
       ...champs,
     });
@@ -104,12 +104,12 @@ describe('Carte des contrats œufs et épicerie', () => {
     it('en attente : son résumé, le lien vers la page et le détail, devant le contact requis', () => {
       const enAttente = commande('PENDING');
       const vue = extraContractsView(
-        [contrat('GROCERY', 'Contrat épicerie', { season: ouverte, contactRequired: true, myOrder: enAttente })],
+        [contrat('epicerie', 'Contrat épicerie', { season: ouverte, contactRequired: true, myOrder: enAttente })],
         EMAIL,
       );
 
       expect(vue.items[0]).toEqual({
-        kind: 'GROCERY',
+        slug: 'epicerie',
         label: 'Contrat épicerie',
         availability: 'Commande envoyée',
         action: 'PENDING',
@@ -122,14 +122,14 @@ describe('Carte des contrats œufs et épicerie', () => {
     it('acceptée, saison fermée : numéro, total, chèques et contrat PDF ; un contrat sans page n\'a ni lien ni PDF', () => {
       const acceptee = commande('ACCEPTED');
       const vue = extraContractsView([
-        contrat('EGGS', 'Contrat œufs', { myOrder: commande('PENDING', { season: { id: 's2', kind: 'EGGS', label: 'Œufs 2027' } }) }),
-        contrat('GROCERY', 'Contrat épicerie', { myOrder: acceptee }),
+        contrat('oeufs', 'Contrat œufs', { myOrder: commande('PENDING', { season: { id: 's2', label: 'Œufs 2027' } }) }),
+        contrat('epicerie', 'Contrat épicerie', { myOrder: acceptee }),
       ], EMAIL);
 
       expect(vue.items[0]).toMatchObject({ action: 'PENDING', text: 'Œufs 2027' });
       expect(vue.items[0]).not.toHaveProperty('href');
       expect(vue.items[1]).toEqual({
-        kind: 'GROCERY',
+        slug: 'epicerie',
         label: 'Contrat épicerie',
         availability: 'Contrat accepté',
         action: 'ACCEPTED',
@@ -141,15 +141,15 @@ describe('Carte des contrats œufs et épicerie', () => {
         contract: { id: 'c1', number: 'EPI-2027-001' },
       });
 
-      const oeufsAcceptee = commande('ACCEPTED', { season: { id: 's2', kind: 'EGGS', label: 'Œufs 2027', chequePayee: 'Ferme' } });
-      const [oeufs] = extraContractsView([contrat('EGGS', 'Contrat œufs', { myOrder: oeufsAcceptee })], EMAIL).items;
+      const oeufsAcceptee = commande('ACCEPTED', { season: { id: 's2', label: 'Œufs 2027', chequePayee: 'Ferme' } });
+      const [oeufs] = extraContractsView([contrat('oeufs', 'Contrat œufs', { myOrder: oeufsAcceptee })], EMAIL).items;
       expect(oeufs).toMatchObject({ action: 'ACCEPTED' });
       expect(oeufs).not.toHaveProperty('contract');
     });
 
     it('acceptée en virement : le résumé nomme le compte de la ferme, pas l\'ordre d\'un chèque', () => {
       const [epicerie] = extraContractsView(
-        [contrat('GROCERY', 'Contrat épicerie', { myOrder: commande('ACCEPTED', { paymentMethod: 'TRANSFER', paymentCount: 1 }) })],
+        [contrat('epicerie', 'Contrat épicerie', { myOrder: commande('ACCEPTED', { paymentMethod: 'TRANSFER', paymentCount: 1 }) })],
         EMAIL,
       ).items;
 
@@ -158,7 +158,7 @@ describe('Carte des contrats œufs et épicerie', () => {
 
     it('refusée, saison ouverte : annoncée au-dessus du formulaire ; le contact requis l\'emporte, sans annonce', () => {
       const refusee = commande('REJECTED');
-      const vue = extraContractsView([contrat('GROCERY', 'Contrat épicerie', { season: ouverte, myOrder: refusee })], EMAIL);
+      const vue = extraContractsView([contrat('epicerie', 'Contrat épicerie', { season: ouverte, myOrder: refusee })], EMAIL);
       expect(vue.items[0]).toMatchObject({
         action: 'ORDER',
         href: '/compte/contrat-epicerie',
@@ -166,7 +166,7 @@ describe('Carte des contrats œufs et épicerie', () => {
       });
 
       const contact = extraContractsView(
-        [contrat('GROCERY', 'Contrat épicerie', { season: ouverte, contactRequired: true, myOrder: refusee })],
+        [contrat('epicerie', 'Contrat épicerie', { season: ouverte, contactRequired: true, myOrder: refusee })],
         EMAIL,
       );
       expect(contact.items[0].action).toBe('CONTACT');

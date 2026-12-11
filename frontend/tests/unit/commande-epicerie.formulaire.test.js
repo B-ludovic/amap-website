@@ -107,20 +107,20 @@ describe('Dates affichées', () => {
 });
 
 describe('Entrée depuis /compte', () => {
-  const contrat = (kind, label, champs = {}) => ({
-    kind, label, status: 'SOON', contactRequired: false, myRequest: null, season: null, ...champs,
+  const contrat = (slug, label, champs = {}) => ({
+    slug, label, contactRequired: false, myRequest: null, season: null, ...champs,
   });
   const ouverte = { id: 's1', label: 'Contrat épicerie 2027' };
 
   it('une saison épicerie ouverte remplace l\'intérêt par le formulaire ; les œufs n\'en ont pas encore', () => {
     const vue = extraContractsView([
-      contrat('EGGS', 'Contrat œufs', { season: { id: 's2', label: 'Œufs 2027' } }),
-      contrat('GROCERY', 'Contrat épicerie', { season: ouverte, myRequest: { status: 'PENDING', createdAt: '2026-12-01' } }),
+      contrat('oeufs', 'Contrat œufs', { season: { id: 's2', label: 'Œufs 2027' } }),
+      contrat('epicerie', 'Contrat épicerie', { season: ouverte, myRequest: { status: 'PENDING', createdAt: '2026-12-01' } }),
     ], 'contact@auxptitspois.test');
 
     expect(vue.items[0].action).toBe('INTEREST');
     expect(vue.items[1]).toEqual({
-      kind: 'GROCERY',
+      slug: 'epicerie',
       label: 'Contrat épicerie',
       availability: 'Commandes ouvertes',
       action: 'ORDER',
@@ -130,7 +130,7 @@ describe('Entrée depuis /compte', () => {
   });
 
   it('le contact requis l\'emporte sur une saison ouverte', () => {
-    const vue = extraContractsView([contrat('GROCERY', 'Contrat épicerie', { season: ouverte, contactRequired: true })], 'x@y.test');
+    const vue = extraContractsView([contrat('epicerie', 'Contrat épicerie', { season: ouverte, contactRequired: true })], 'x@y.test');
     expect(vue.items[0].action).toBe('CONTACT');
   });
 });

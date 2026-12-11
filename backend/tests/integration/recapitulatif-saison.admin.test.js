@@ -12,6 +12,7 @@ import { errorHandler } from '../../src/middlewares/error.middleware.js';
 import seasonsRoutes from '../../src/routes/extra-contract-seasons.routes.js';
 import { parisIsoDay } from '../../src/utils/parisDate.js';
 
+import { contratDe } from '../helpers/contrats.js';
 const MARQUE = `recapitulatif-${randomUUID()}`;
 
 let serveur;
@@ -70,7 +71,7 @@ beforeAll(async () => {
   admin = await compte('ADMIN');
   ferme = await prisma.producer.create({ data: { name: `Ferme ${MARQUE}`, email: `${MARQUE}-ferme@example.invalid` } });
   s.saison = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', label: `Épicerie ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { kind: 'GROCERY', contractId: await contratDe('GROCERY'), label: `Épicerie ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   // Créées dans le désordre : le récapitulatif les range par date.
   s.sept = await prisma.extraContractDate.create({ data: { seasonId: s.saison.id, date: new Date('2091-08-31T22:00:00.000Z') } });
@@ -122,7 +123,9 @@ describe('Récapitulatif d\'une saison pour le producteur', () => {
     expect(res.status).toBe(200);
     const { data } = await res.json();
 
-    expect(data.season).toMatchObject({ id: s.saison.id, kind: 'GROCERY', label: s.saison.label, producer: { name: ferme.name } });
+    expect(data.season).toMatchObject({
+      id: s.saison.id, label: s.saison.label, contract: { slug: 'epicerie', label: 'Contrat épicerie' }, producer: { name: ferme.name },
+    });
     expect(data).toMatchObject({ acceptedCount: 2, pendingCount: 1, totalCents: 3825 });
     expect(data.dates.map((date) => [date.id, date.totalCents])).toEqual([[s.juin.id, 1025], [s.sept.id, 2800], [s.octobre.id, 0]]);
     expect(data.products).toEqual([

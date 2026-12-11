@@ -113,7 +113,7 @@ const FAMILIES = [
       },
       {
         title: 'Œufs et épicerie',
-        path: '/admin/contrats-oeufs-epicerie',
+        path: '/admin/contrats',
         purpose: 'Les saisons des contrats œufs et épicerie, les commandes des adhérents, leurs règlements et ce que la ferme livre à chaque date ; hors saison, les adhérents intéressés.',
         abilities: [
           'Créer une saison : la ferme, le bénéficiaire des règlements et leur nombre maximum, 1 ou 2, puis ses dates de livraison et ses produits, rangés par famille, avec leur prix.',

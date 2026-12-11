@@ -11,6 +11,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../../src/config/database.js';
 
+import { contratDe } from '../helpers/contrats.js';
 vi.mock('../../src/services/email.service.js', () => ({
   default: { sendAccountDeleted: vi.fn(async () => ({ success: true })) },
 }));
@@ -111,6 +112,7 @@ beforeAll(async () => {
   saison = await prisma.extraContractSeason.create({
     data: {
       kind: 'GROCERY',
+      contractId: await contratDe('GROCERY'),
       label: `Épicerie ${MARQUE}`,
       producerId: ferme.id,
       chequePayee: 'Ferme',

@@ -1,7 +1,5 @@
 import { DAYS_LONG, dayMonthYearLong, euro, plural, toDate } from './format';
 
-export const KIND_LABELS = { EGGS: 'Contrat œufs', GROCERY: 'Contrat épicerie' };
-
 export const SEASON_STATUS = {
   DRAFT: { label: 'Brouillon', tone: '' },
   OPEN: { label: 'Ouverte', tone: 'admin-badge-green' },

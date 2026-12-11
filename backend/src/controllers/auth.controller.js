@@ -647,7 +647,7 @@ const exportMe = asyncHandler(async (req, res) => {
                 }
             },
             extraContractRequests: {
-                select: { kind: true, status: true, createdAt: true },
+                select: { contract: { select: { label: true } }, status: true, createdAt: true },
                 orderBy: { createdAt: 'asc' },
             },
             extraContractOrders: {
@@ -660,7 +660,7 @@ const exportMe = asyncHandler(async (req, res) => {
                     totalCents: true,
                     createdAt: true,
                     processedAt: true,
-                    season: { select: { kind: true, label: true } },
+                    season: { select: { label: true, contract: { select: { label: true } } } },
                     payments: {
                         select: {
                             amountCents: true,
