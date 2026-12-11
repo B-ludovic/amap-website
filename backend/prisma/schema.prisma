@@ -170,9 +170,7 @@ enum RequestStatus {
 model ExtraContractRequest {
   id          String            @id @default(uuid())
   userId      String
-  // Ancienne sorte : ni lue ni écrite, colonne supprimée une fois ce code en ligne.
-  kind        ExtraContractKind? @ignore
-  contractId  String?
+  contractId  String
   status      RequestStatus     @default(PENDING)
   message     String?           @db.Text
   adminNotes  String?           @db.Text
@@ -181,18 +179,13 @@ model ExtraContractRequest {
 
   // Restrict : la purge RGPD retire ces lignes elle-même, avant le compte.
   user        User              @relation(fields: [userId], references: [id], onDelete: Restrict)
-  contract    ExtraContract?    @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  contract    ExtraContract     @relation(fields: [contractId], references: [id], onDelete: Restrict)
 
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
   @@unique([userId, contractId])
   @@index([contractId, status])
-}
-
-enum ExtraContractKind {
-  EGGS
-  GROCERY
 }
 
 /* Un contrat en plus du contrat légumes, avec sa ferme : épicerie, œufs, pommes…
@@ -210,8 +203,6 @@ model ExtraContract {
   producerId   String?
   // Montré dans l'espace adhérent ; éteint à la création, il retire aussi un contrat sans rien effacer.
   isVisible    Boolean            @default(false)
-  // Pont vers l'ancienne sorte : ni lu ni écrit, colonne supprimée une fois ce code en ligne.
-  legacyKind   ExtraContractKind? @unique @ignore
 
   producer Producer?              @relation(fields: [producerId], references: [id], onDelete: Restrict)
   seasons  ExtraContractSeason[]
@@ -226,9 +217,7 @@ model ExtraContract {
 // Une saison par contrat et par année, saisie par l'équipe.
 model ExtraContractSeason {
   id              String                    @id @default(uuid())
-  // Ancienne sorte : ni lue ni écrite, colonne supprimée une fois ce code en ligne.
-  kind            ExtraContractKind? @ignore
-  contractId      String?
+  contractId      String
   label           String
   producerId      String
   // Règlements en 1 ou 2 fois ; la date du 2e se fixe à l'acceptation de chaque commande.
@@ -237,7 +226,7 @@ model ExtraContractSeason {
   status          ExtraContractSeasonStatus @default(DRAFT)
 
   producer Producer               @relation(fields: [producerId], references: [id], onDelete: Restrict)
-  contract ExtraContract?         @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  contract ExtraContract          @relation(fields: [contractId], references: [id], onDelete: Restrict)
   dates    ExtraContractDate[]
   products ExtraContractProduct[]
   orders   ExtraContractOrder[]
