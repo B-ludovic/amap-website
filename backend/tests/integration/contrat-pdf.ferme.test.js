@@ -33,8 +33,7 @@ beforeAll(async () => {
   });
   const saison = await prisma.extraContractSeason.create({
     data: {
-      kind: 'GROCERY',
-      contractId: await contratDe('GROCERY'),
+      contractId: await contratDe('epicerie'),
       label: `Saison ${MARQUE}`,
       producerId: ferme.id,
       chequePayee: NOM,

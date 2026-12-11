@@ -62,7 +62,7 @@ const aplatir = ({ lines, payments = [], ...commande }) => ({
 async function contratDemande(req) {
   const contrat = await prisma.extraContract.findUnique({
     where: { slug: req.params.slug },
-    select: { id: true, legacyKind: true, isVisible: true },
+    select: { id: true, isVisible: true },
   });
   if (!contrat?.isVisible) throw new HttpNotFoundError('Contrat introuvable');
   return contrat;
@@ -130,7 +130,7 @@ export const expressInterest = asyncHandler(async (req, res) => {
 
   try {
     const demande = await prisma.extraContractRequest.create({
-      data: { userId, kind: contrat.legacyKind, contractId: contrat.id },
+      data: { userId, contractId: contrat.id },
       select: MA_DEMANDE,
     });
     res.status(httpStatusCodes.CREATED).json({ success: true, data: demande, message: 'Intérêt enregistré.' });

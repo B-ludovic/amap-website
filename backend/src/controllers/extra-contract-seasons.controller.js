@@ -52,7 +52,7 @@ async function saisonOu404(id, client = prisma) {
 async function contratExistant(contractId) {
   const contrat = await prisma.extraContract.findUnique({
     where: { id: contractId },
-    select: { id: true, label: true, legacyKind: true, producerId: true },
+    select: { id: true, label: true, producerId: true },
   });
   if (!contrat) throw new HttpBadRequestError('Contrat introuvable');
   if (!contrat.producerId) throw new HttpBadRequestError('Donnez d\'abord une ferme au contrat');
@@ -146,9 +146,9 @@ export const createSeason = asyncHandler(async (req, res) => {
   const data = valider(ExtraContractSeasonSchema, req.body);
   const contrat = await contratExistant(data.contractId);
 
-  // La saison garde une copie de la ferme du contrat, et l'ancienne sorte s'il en a une.
+  // La saison garde une copie de la ferme du contrat.
   const saison = await prisma.extraContractSeason.create({
-    data: { ...data, kind: contrat.legacyKind, producerId: contrat.producerId },
+    data: { ...data, producerId: contrat.producerId },
   });
 
   await logAudit(req, 'CREATE_EXTRA_CONTRACT_SEASON', 'IMPORTANT', cibleSaison(saison), {

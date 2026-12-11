@@ -111,8 +111,7 @@ beforeAll(async () => {
   ferme = await prisma.producer.create({ data: { name: `Ferme ${MARQUE}`, email: `${MARQUE}-ferme@example.invalid` } });
   saison = await prisma.extraContractSeason.create({
     data: {
-      kind: 'GROCERY',
-      contractId: await contratDe('GROCERY'),
+      contractId: await contratDe('epicerie'),
       label: `Épicerie ${MARQUE}`,
       producerId: ferme.id,
       chequePayee: 'Ferme',

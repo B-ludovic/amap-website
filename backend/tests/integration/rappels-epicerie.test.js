@@ -46,9 +46,9 @@ const compte = async (champs = {}) => {
   });
 };
 
-const saison = async (jours, kind = 'GROCERY') => {
+const saison = async (jours, slug = 'epicerie') => {
   const creee = await prisma.extraContractSeason.create({
-    data: { kind, contractId: await contratDe(kind), label: `Épicerie ${MARQUE}-${rang}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { contractId: await contratDe(slug), label: `Épicerie ${MARQUE}-${rang}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   const dates = [];
   for (const jour of jours) {
@@ -155,7 +155,7 @@ describe('L\'avis de livraison', () => {
   });
 
   it('annonce aussi la livraison d\'un autre contrat que l\'épicerie', async () => {
-    const oeufs = await commande(await saison([10], 'EGGS'));
+    const oeufs = await commande(await saison([10], 'oeufs'));
 
     await checkExtraContractReminders(MAINTENANT);
 

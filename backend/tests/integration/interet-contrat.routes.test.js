@@ -123,9 +123,11 @@ describe('Intérêt et retrait', () => {
 
     const ligne = await prisma.extraContractRequest.findFirst({
       where: { userId: nora.id },
-      select: { contract: { select: { legacyKind: true } } },
+      select: { id: true, contract: { select: { slug: true } } },
     });
-    expect(ligne.contract).toEqual({ legacyKind: 'GROCERY' });
+    expect(ligne.contract).toEqual({ slug: 'epicerie' });
+    const [{ kind }] = await prisma.$queryRaw`SELECT kind FROM "ExtraContractRequest" WHERE id = ${ligne.id}`;
+    expect(kind).toBeNull();
   });
 
   it('retire l\'intérêt du seul contrat de l\'adresse', async () => {
@@ -160,8 +162,7 @@ describe('Intérêt et retrait', () => {
     const archive = await prisma.extraContractRequest.create({
       data: {
         userId: lou.id,
-        kind: 'EGGS',
-        contractId: await contratDe('EGGS'),
+        contractId: await contratDe('oeufs'),
         status: 'ARCHIVED',
         adminNotes: 'Ne répond pas',
         processedAt: avant,
@@ -184,7 +185,7 @@ describe('Intérêt et retrait', () => {
     const eli = await adherent();
     const avant = new Date(Date.now() - 10 * JOUR);
     const contacte = await prisma.extraContractRequest.create({
-      data: { userId: eli.id, kind: 'GROCERY', contractId: await contratDe('GROCERY'), status: 'IN_PROGRESS', processedAt: avant, createdAt: avant },
+      data: { userId: eli.id, contractId: await contratDe('epicerie'), status: 'IN_PROGRESS', processedAt: avant, createdAt: avant },
     });
 
     const { statut } = await appel('POST', '/extra-contracts/epicerie/interest', eli);

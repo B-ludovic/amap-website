@@ -58,10 +58,10 @@ const KIND_LABELS = {
   PRODUCER_ACCESS_APPROVED:         'Accès producteur accordé',
   PRODUCER_ACCESS_REJECTED:         'Accès producteur refusé',
   CONTACT_MESSAGE:                  'Message de contact',
-  EXTRA_CONTRACT_ORDER_ACCEPTED:    'Commande acceptée (œufs, épicerie)',
-  EXTRA_CONTRACT_ORDER_REJECTED:    'Commande refusée (œufs, épicerie)',
-  EXTRA_CONTRACT_DELIVERY_NOTICE:   'Avis de livraison (œufs, épicerie)',
-  EXTRA_CONTRACT_PAYMENT_NOTICE:    'Avis de règlement (œufs, épicerie)',
+  EXTRA_CONTRACT_ORDER_ACCEPTED:    'Commande acceptée (autres contrats)',
+  EXTRA_CONTRACT_ORDER_REJECTED:    'Commande refusée (autres contrats)',
+  EXTRA_CONTRACT_DELIVERY_NOTICE:   'Avis de livraison (autres contrats)',
+  EXTRA_CONTRACT_PAYMENT_NOTICE:    'Avis de règlement (autres contrats)',
 };
 
 /* Le vocabulaire du relais, traduit. « Rejet définitif » plutôt que

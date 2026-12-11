@@ -80,7 +80,7 @@ beforeAll(async () => {
   });
   base = `http://127.0.0.1:${serveur.address().port}/api`;
 
-  const ouvertes = await prisma.extraContractSeason.count({ where: { kind: 'GROCERY', status: 'OPEN' } });
+  const ouvertes = await prisma.extraContractSeason.count({ where: { status: 'OPEN' } });
   if (ouvertes) throw new Error('amap_test porte déjà une saison épicerie ouverte : videz-la avant ce test');
 
   point = await prisma.pickupLocation.create({
@@ -100,8 +100,7 @@ beforeAll(async () => {
   const maintenant = Date.now();
   s.saison = await prisma.extraContractSeason.create({
     data: {
-      kind: 'GROCERY',
-      contractId: await contratDe('GROCERY'),
+      contractId: await contratDe('epicerie'),
       label: `Épicerie ${MARQUE}`,
       producerId: ferme.id,
       maxPaymentCount: 2,
@@ -120,7 +119,7 @@ beforeAll(async () => {
   s.confiture = await produit('Confiture de test', 'Confitures', 450, 0);
 
   s.autre = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', contractId: await contratDe('GROCERY'), label: `Brouillon ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test' },
+    data: { contractId: await contratDe('epicerie'), label: `Brouillon ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test' },
   });
   s.autreDate = await prisma.extraContractDate.create({ data: { seasonId: s.autre.id, date: new Date(maintenant + 60 * JOUR) } });
   s.autreProduit = await prisma.extraContractProduct.create({
@@ -396,7 +395,7 @@ describe('Mes commandes et leur retrait', () => {
       [seconde.corps.data.id, 'PENDING'],
       [premiere.corps.data.id, 'WITHDRAWN'],
     ]);
-    expect(corps.data[0].season).toMatchObject({ id: s.saison.id, contractId: await contratDe('GROCERY') });
+    expect(corps.data[0].season).toMatchObject({ id: s.saison.id, contractId: await contratDe('epicerie') });
   });
 
   it('retire une seule fois, refuse une commande acceptée ou refusée, ignore celle d\'un autre', async () => {
@@ -461,7 +460,7 @@ describe('La commande qui compte, lue avec les contrats de l\'adhérent', () => 
     const aujourdHui = parisMidnight(parisIsoDay());
     const saisonFermee = async (nom, jours) => {
       const saison = await prisma.extraContractSeason.create({
-        data: { kind: 'EGGS', contractId: await contratDe('EGGS'), label: `${nom} ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test', status: 'CLOSED' },
+        data: { contractId: await contratDe('oeufs'), label: `${nom} ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test', status: 'CLOSED' },
       });
       const dates = await Promise.all(jours.map((jour) => prisma.extraContractDate.create({ data: { seasonId: saison.id, date: jour } })));
       const produit = await prisma.extraContractProduct.create({ data: { seasonId: saison.id, label: `Œufs ${nom}`, unitPriceCents: 300 } });

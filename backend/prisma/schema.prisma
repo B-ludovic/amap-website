@@ -163,14 +163,15 @@ enum RequestStatus {
   ARCHIVED      // Archivé
 }
 
-/* Contrats œufs et épicerie, tenus à part de Subscription, que tout le site lit
+/* Autres contrats, tenus à part de Subscription, que tout le site lit
    comme le contrat légumes. Sans conditions connues, une ligne vaut intérêt :
    PENDING = reçu, IN_PROGRESS = l'équipe a pris contact, ARCHIVED = l'équipe ne
    compte plus la personne (raison dans la note) ; l'adhérent peut se redéclarer. */
 model ExtraContractRequest {
   id          String            @id @default(uuid())
   userId      String
-  kind        ExtraContractKind?
+  // Ancienne sorte : ni lue ni écrite, colonne supprimée une fois ce code en ligne.
+  kind        ExtraContractKind? @ignore
   contractId  String?
   status      RequestStatus     @default(PENDING)
   message     String?           @db.Text
@@ -185,9 +186,7 @@ model ExtraContractRequest {
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
-  @@unique([userId, kind])
   @@unique([userId, contractId])
-  @@index([kind, status])
   @@index([contractId, status])
 }
 
@@ -211,8 +210,8 @@ model ExtraContract {
   producerId   String?
   // Montré dans l'espace adhérent ; éteint à la création, il retire aussi un contrat sans rien effacer.
   isVisible    Boolean            @default(false)
-  // Pont vers l'ancienne sorte, retiré avec elle.
-  legacyKind   ExtraContractKind? @unique
+  // Pont vers l'ancienne sorte : ni lu ni écrit, colonne supprimée une fois ce code en ligne.
+  legacyKind   ExtraContractKind? @unique @ignore
 
   producer Producer?              @relation(fields: [producerId], references: [id], onDelete: Restrict)
   seasons  ExtraContractSeason[]
@@ -224,10 +223,11 @@ model ExtraContract {
   @@index([producerId])
 }
 
-// Une saison par sorte de contrat et par année, saisie par l'équipe.
+// Une saison par contrat et par année, saisie par l'équipe.
 model ExtraContractSeason {
   id              String                    @id @default(uuid())
-  kind            ExtraContractKind?
+  // Ancienne sorte : ni lue ni écrite, colonne supprimée une fois ce code en ligne.
+  kind            ExtraContractKind? @ignore
   contractId      String?
   label           String
   producerId      String
@@ -245,7 +245,6 @@ model ExtraContractSeason {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([kind, status])
   @@index([contractId, status])
   @@index([producerId])
 }
