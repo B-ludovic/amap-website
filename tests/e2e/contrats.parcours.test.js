@@ -69,7 +69,7 @@ test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ;
   await equipe.getByRole('button', { name: 'Nouveau contrat' }).click();
   const creation = equipe.getByRole('dialog', { name: 'Nouveau contrat' });
   await creation.getByLabel('Nom *', { exact: true }).fill(NOM);
-  await expect(creation.getByLabel('Lien de la page *', { exact: true })).toHaveValue(ADRESSE);
+  await expect(creation.getByText(`Page des adhérents : auxptitspois.fr/compte/contrats/${ADRESSE}.`)).toBeVisible();
   await creation.getByLabel('Type de produits *', { exact: true }).fill('pommes');
   await creation.getByLabel('Préfixe des numéros *', { exact: true }).fill(PREFIXE.toLowerCase());
   await creation.getByLabel('Ferme', { exact: true }).selectOption({ label: ferme.name });

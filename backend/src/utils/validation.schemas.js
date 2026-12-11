@@ -335,15 +335,17 @@ export const ExtraContractStatusSchema = z.object({
 
 // `me` mènerait aux routes /me de l'adhérent, `saisons` aux pages de saison de l'équipe.
 const ADRESSES_RESERVEES = ['me', 'saisons'];
+const NOM_SANS_PAGE = 'Ajoutez une lettre ou un chiffre au nom : la page des adhérents en a besoin';
 
 export const ExtraContractSchema = z.object({
   label:        texteRequis(80, 'Nom requis', 'Nom'),
   productLabel: texteRequis(80, 'Type de produits requis', 'Type de produits'),
-  slug: z.string({ error: 'Lien de la page requis' }).trim().toLowerCase()
-    .min(1, 'Lien de la page requis')
-    .max(40, 'Lien de la page : 40 caractères maximum')
-    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Lien de la page : lettres sans accent, chiffres et tirets')
-    .refine((adresse) => !ADRESSES_RESERVEES.includes(adresse), 'Lien de la page réservé'),
+  // L'écran le tire du nom : un refus que le nom peut causer renvoie au nom.
+  slug: z.string({ error: NOM_SANS_PAGE }).trim().toLowerCase()
+    .min(1, NOM_SANS_PAGE)
+    .max(40, 'Page des adhérents : 40 caractères maximum')
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Page des adhérents : lettres sans accent, chiffres et tirets')
+    .refine((adresse) => !ADRESSES_RESERVEES.includes(adresse), 'Ce nom donne une page réservée par le site : changez-le'),
   numberPrefix: z.string({ error: 'Préfixe requis' }).trim().toUpperCase()
     .regex(/^[A-Z]{3}$/, 'Préfixe : 3 lettres sans accent'),
   producerId: identifiant('Ferme invalide').optional(),

@@ -1,7 +1,7 @@
 /* Écran « Contrats » : l'adresse proposée depuis le nom, et le badge de visibilité. */
 
 import { describe, it, expect } from 'vitest';
-import { proposeSlug, visibility } from '../../src/lib/extraContractAdmin.js';
+import { contractPage, proposeSlug, visibility } from '../../src/lib/extraContractAdmin.js';
 
 describe('Adresse proposée depuis le nom', () => {
   it('retire le mot contrat, les accents et les espaces', () => {
@@ -15,6 +15,12 @@ describe('Adresse proposée depuis le nom', () => {
     expect(proposeSlug('Miel de la ferme')).toBe('miel-de-la-ferme');
     expect(proposeSlug('Contrat pains et viennoiseries du fournil de la vallée')).toBe('pains-et-viennoiseries-du-fournil-de-la');
     expect(proposeSlug('Contrat ')).toBe('');
+  });
+});
+
+describe('Page des adhérents', () => {
+  it('se lit sans protocole, sous le domaine du site', () => {
+    expect(contractPage('pommes')).toBe('auxptitspois.fr/compte/contrats/pommes');
   });
 });
 

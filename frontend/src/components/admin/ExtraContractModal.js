@@ -3,21 +3,19 @@
 import { useEffect, useState } from 'react';
 import api from '../../lib/api';
 import AdminModal from './AdminModal';
-import { LOCK_HINTS, proposeSlug } from '../../lib/extraContractAdmin';
+import { LOCK_HINTS, contractPage, proposeSlug } from '../../lib/extraContractAdmin';
 
-/* Création sans contrat : l'adresse se propose depuis le nom tant que l'équipe
-   ne l'a pas retouchée. Modification : l'adresse ne change plus, et ce que les
-   commandes ont figé reste visible, grisé, avec sa raison. */
+/* Création sans contrat : la page des adhérents se tire du nom et ne change plus
+   ensuite. Modification : ce que les commandes ont figé reste visible, grisé,
+   avec sa raison. */
 export default function ExtraContractModal({ contract, onClose }) {
   const locks = contract?.locks ?? {};
   const [form, setForm] = useState({
     label: contract?.label ?? '',
     productLabel: contract?.productLabel ?? '',
-    slug: contract?.slug ?? '',
     numberPrefix: contract?.numberPrefix ?? '',
     producerId: contract?.producerId ?? '',
   });
-  const [slugTouched, setSlugTouched] = useState(false);
   const [producers, setProducers] = useState([]);
   const [isDirty, setIsDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,20 +35,20 @@ export default function ExtraContractModal({ contract, onClose }) {
 
   const setField = (key) => (event) => {
     const value = event.target.value;
-    setForm((previous) => ({
-      ...previous,
-      [key]: value,
-      ...(key === 'label' && !contract && !slugTouched && { slug: proposeSlug(value) }),
-    }));
-    if (key === 'slug') setSlugTouched(true);
+    setForm((previous) => ({ ...previous, [key]: value }));
     setIsDirty(true);
   };
+
+  const slug = contract ? null : proposeSlug(form.label);
+  let pageHint = 'Il donne aussi la page du contrat dans l’espace adhérent, qui ne changera plus ensuite.';
+  if (slug) pageHint = `Page des adhérents : ${contractPage(slug)}. Elle ne changera plus, même si le nom change.`;
+  else if (form.label.trim()) pageHint = 'Ajoutez une lettre ou un chiffre au nom : la page des adhérents en a besoin.';
 
   const submit = async (event) => {
     event.preventDefault();
     setError('');
     setBusy(true);
-    const { slug, producerId, ...fields } = form;
+    const { producerId, ...fields } = form;
     const data = { ...fields, ...(producerId && { producerId }) };
     try {
       const response = contract
@@ -81,11 +79,14 @@ export default function ExtraContractModal({ contract, onClose }) {
               maxLength={80}
               value={form.label}
               onChange={setField('label')}
-              aria-describedby="contract-label-hint"
+              aria-describedby={contract ? 'contract-label-hint' : 'contract-label-hint contract-page-hint'}
             />
             <p id="contract-label-hint" className="admin-field-hint">
               Le nom montré aux adhérents et dans les courriels.
             </p>
+            {!contract && (
+              <p id="contract-page-hint" className="admin-field-hint">{pageHint}</p>
+            )}
           </div>
 
           <div className="admin-form-field">
@@ -107,24 +108,6 @@ export default function ExtraContractModal({ contract, onClose }) {
                 : 'Au pluriel : le contrat imprimé écrit « La distribution des … se déroulera ».'}
             </p>
           </div>
-
-          {!contract && (
-            <div className="admin-form-field">
-              <label htmlFor="contract-slug" className="admin-field-label">Lien de la page *</label>
-              <input
-                id="contract-slug"
-                type="text"
-                className="admin-input"
-                maxLength={40}
-                value={form.slug}
-                onChange={setField('slug')}
-                aria-describedby="contract-slug-hint"
-              />
-              <p id="contract-slug-hint" className="admin-field-hint">
-                Lettres sans accent, chiffres et tirets. Il ne changera plus une fois le contrat créé.
-              </p>
-            </div>
-          )}
 
           <div className="admin-form-row">
             <div className="admin-form-field">

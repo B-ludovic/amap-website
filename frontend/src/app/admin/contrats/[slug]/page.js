@@ -8,7 +8,7 @@ import { useModal } from '../../../../contexts/ModalContext';
 import ExtraContractModal from '../../../../components/admin/ExtraContractModal';
 import ExtraContractSeasons from '../../../../components/admin/ExtraContractSeasons';
 import ExtraContractInterests from '../../../../components/admin/ExtraContractInterests';
-import { visibility } from '../../../../lib/extraContractAdmin';
+import { contractPage, visibility } from '../../../../lib/extraContractAdmin';
 import '../../../../styles/admin/extra-contracts.css';
 
 export default function AdminContractPage() {
@@ -149,8 +149,8 @@ export default function AdminContractPage() {
           <div className="admin-fact-value admin-fact-value-mono">{contract.numberPrefix}</div>
         </div>
         <div>
-          <span className="admin-field-label">Lien de la page</span>
-          <div className="admin-fact-value admin-fact-value-mono">{contract.slug}</div>
+          <span className="admin-field-label">Page des adhérents</span>
+          <div className="admin-fact-value admin-fact-value-mono">{contractPage(contract.slug)}</div>
         </div>
       </div>
 
