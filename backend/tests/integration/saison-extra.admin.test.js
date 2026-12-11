@@ -118,6 +118,8 @@ describe('API admin des saisons œufs et épicerie', () => {
     const { statut, json } = await appel('POST', '/extra-contract-seasons', saisonValide(`Épicerie ${MARQUE}`));
     expect(statut).toBe(201);
     expect(json.data).toMatchObject({ status: 'DRAFT', kind: 'GROCERY', maxPaymentCount: 2 });
+    const contrat = await prisma.extraContract.findUnique({ where: { legacyKind: 'GROCERY' }, select: { id: true } });
+    expect(json.data.contractId).toBe(contrat.id);
     s.saison = json.data;
 
     const [ligne] = await journal('CREATE_EXTRA_CONTRACT_SEASON');

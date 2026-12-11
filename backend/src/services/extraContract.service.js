@@ -1,5 +1,11 @@
 import { prisma } from '../config/database.js';
 
+export async function contractIdOfKind(kind, client = prisma) {
+  const contrat = await client.extraContract.findUnique({ where: { legacyKind: kind }, select: { id: true } });
+  if (!contrat) throw new Error(`Aucun contrat pour la sorte ${kind}`);
+  return contrat.id;
+}
+
 /* Le tarif solidaire, attribué à l'approbation du contrat légumes, est le seul
    signal en base d'un accompagnement par le Secours Catholique. */
 const contratSolidaire = (now) => ({

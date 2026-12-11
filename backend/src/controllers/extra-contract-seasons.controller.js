@@ -7,6 +7,7 @@ import {
   httpStatusCodes
 } from '../utils/httpErrors.js';
 import { logAudit } from '../services/audit.service.js';
+import { contractIdOfKind } from '../services/extraContract.service.js';
 import { parisMidnight, parisLongDate } from '../utils/parisDate.js';
 import {
   ExtraContractSeasonSchema,
@@ -137,7 +138,9 @@ export const createSeason = asyncHandler(async (req, res) => {
   const data = valider(ExtraContractSeasonSchema, req.body);
   await fermeExistante(data.producerId);
 
-  const saison = await prisma.extraContractSeason.create({ data });
+  const saison = await prisma.extraContractSeason.create({
+    data: { ...data, contractId: await contractIdOfKind(data.kind) },
+  });
 
   await logAudit(req, 'CREATE_EXTRA_CONTRACT_SEASON', 'IMPORTANT', cibleSaison(saison), {
     kind: saison.kind,

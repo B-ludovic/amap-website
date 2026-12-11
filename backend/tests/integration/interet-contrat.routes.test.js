@@ -115,6 +115,18 @@ describe('Intérêt et retrait', () => {
     expect((await appel('DELETE', '/extra-contracts/EGGS/interest', leo)).statut).toBe(200);
   });
 
+  it('rattache l\'intérêt au contrat de sa sorte', async () => {
+    const nora = await adherent();
+
+    expect((await appel('POST', '/extra-contracts/GROCERY/interest', nora)).statut).toBe(201);
+
+    const ligne = await prisma.extraContractRequest.findFirst({
+      where: { userId: nora.id },
+      select: { contract: { select: { legacyKind: true } } },
+    });
+    expect(ligne.contract).toEqual({ legacyKind: 'GROCERY' });
+  });
+
   it('deux envois simultanés ne font qu\'une ligne', async () => {
     const ines = await adherent();
 

@@ -16,7 +16,7 @@ import {
 import { parisIsoDay, parisLongDate, parisMidnight } from '../utils/parisDate.js';
 import { EXTRA_CONTRACTS } from '../config/extraContracts.js';
 import { CONTACT_EMAIL } from '../config/association.js';
-import { needsContact, usersNeedingContact } from '../services/extraContract.service.js';
+import { contractIdOfKind, needsContact, usersNeedingContact } from '../services/extraContract.service.js';
 import { loadContractOrder, sendExtraContractPdf } from '../services/extraContractPdf.service.js';
 import { canPayInTwo } from '../utils/extraContractPayments.js';
 
@@ -123,7 +123,10 @@ export const expressInterest = asyncHandler(async (req, res) => {
   await verifierEngagement(req, 'Confirmez votre adresse email avant de vous déclarer intéressé·e.');
 
   try {
-    const demande = await prisma.extraContractRequest.create({ data: { userId, kind }, select: MA_DEMANDE });
+    const demande = await prisma.extraContractRequest.create({
+      data: { userId, kind, contractId: await contractIdOfKind(kind) },
+      select: MA_DEMANDE,
+    });
     res.status(httpStatusCodes.CREATED).json({ success: true, data: demande, message: 'Intérêt enregistré.' });
   } catch (error) {
     if (error.code !== 'P2002') throw error;

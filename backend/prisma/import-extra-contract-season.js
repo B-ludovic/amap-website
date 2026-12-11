@@ -87,9 +87,13 @@ async function main() {
     const doublon = await prisma.extraContractSeason.findFirst({ where: { kind: saison.kind, label: saison.label }, select: { id: true } });
     if (doublon) throw new Error(`La saison « ${saison.label} » existe déjà (${doublon.id})`);
 
+    const contrat = await prisma.extraContract.findUnique({ where: { legacyKind: saison.kind }, select: { id: true } });
+    if (!contrat) throw new Error(`Aucun contrat pour la sorte ${saison.kind} : la base a-t-elle toutes ses migrations ?`);
+
     const creee = await prisma.extraContractSeason.create({
       data: {
         ...saison,
+        contractId: contrat.id,
         producerId: ferme.id,
         dates: { create: dates.map((jour) => ({ date: parisMidnight(jour) })) },
         products: { create: products },
