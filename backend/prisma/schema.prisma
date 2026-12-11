@@ -85,6 +85,21 @@ model CguAcceptance {
   @@unique([userId, version])
 }
 
+/* Preuve d'un compte purgé qui a eu un contrat, figée par la purge : identité,
+   CGU acceptées, contrats et règlements. Rien dans le site ne la lit. */
+model AccountArchive {
+  id         String   @id @default(uuid())
+  firstName  String
+  lastName   String
+  email      String
+  deletedAt  DateTime
+  archivedAt DateTime @default(now())
+  eraseAfter DateTime
+  content    Json
+
+  @@index([eraseAfter])
+}
+
 /* VOLUNTEER n'ouvre aucune porte que MEMBER n'ait déjà : aucun contrôle d'accès
    ne les distingue, seuls l'écran des utilisateurs et l'espace adhérent portent
    la mention. Le commentaire annonçait un « accès permanences » qui n'a jamais
