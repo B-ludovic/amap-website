@@ -364,6 +364,14 @@ export default function MentionsLegalesPage() {
                 <dd className="split-value">90 jours</dd>
               </div>
               <div className="split-row">
+                <dt className="split-label">
+                  Preuve des contrats d&apos;un compte supprimé (nom, courriel, CGU acceptées,
+                  contrats et règlements), comptée depuis la suppression ou la fin du dernier
+                  contrat si elle est plus tardive
+                </dt>
+                <dd className="split-value">5 ans</dd>
+              </div>
+              <div className="split-row">
                 <dt className="split-label">Inscription jamais confirmée</dt>
                 <dd className="split-value">30 jours</dd>
               </div>
@@ -408,8 +416,8 @@ export default function MentionsLegalesPage() {
               </div>
             </dl>
             <p className="legal-text legal-text-loose">
-              Les données liées à un abonnement en cours sont conservées le temps de la
-              relation contractuelle, puis suivent le délai applicable au compte.
+              Les données liées à un contrat en cours sont conservées le temps de la
+              relation contractuelle, puis suivent les délais ci-dessus.
             </p>
 
             <p className="legal-text legal-text-spaced">

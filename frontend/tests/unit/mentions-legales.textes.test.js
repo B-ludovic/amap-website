@@ -43,6 +43,22 @@ describe('Mentions légales', () => {
     expect(page).toContain('passent par les serveurs de Cloudflare, Inc.');
   });
 
+  it('gardent cinq ans la preuve des contrats d\'un compte supprimé', () => {
+    const texte = page.replace(/&apos;/g, '\'');
+    expect(texte).toContain(
+      'Preuve des contrats d\'un compte supprimé (nom, courriel, CGU acceptées, contrats et règlements), '
+      + 'comptée depuis la suppression ou la fin du dernier contrat si elle est plus tardive </dt> '
+      + '<dd className="split-value">5 ans</dd>'
+    );
+    expect(texte).toContain('<dt className="split-label">Compte supprimé</dt> <dd className="split-value">90 jours</dd>');
+  });
+
+  it('font suivre aux données d\'un contrat en cours les délais de la liste', () => {
+    expect(page).toContain(
+      'Les données liées à un contrat en cours sont conservées le temps de la relation contractuelle, puis suivent les délais ci-dessus.'
+    );
+  });
+
   it('ne promettent un an qu\'aux messages de contact lus', () => {
     expect(page).toContain('Message envoyé via le formulaire de contact, une fois lu');
   });

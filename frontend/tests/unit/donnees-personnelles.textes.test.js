@@ -15,7 +15,8 @@ describe('Textes sur les données personnelles', () => {
   it('la suppression du compte n\'annonce pas la résiliation du contrat', () => {
     const texte = lire('compte/page.js').replace(/\s+/g, ' ');
 
-    expect(texte).toContain('Action irréversible. Toutes vos données seront supprimées.');
+    expect(texte).toContain('Action irréversible. Vos données seront supprimées, sauf la preuve de vos contrats, gardée cinq ans.');
+    expect(texte).not.toContain('Toutes vos données seront supprimées');
     expect(texte).not.toMatch(/résilié et toutes vos/);
   });
 
