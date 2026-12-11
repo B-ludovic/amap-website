@@ -53,7 +53,7 @@ router.get('/me', authMiddleware, getMe);
 
 router.patch('/me', authMiddleware, updateMe);
 
-// Redemande le mot de passe : limiteur de la connexion, monté dans server.js.
+// Redemande le mot de passe : limiteur de la connexion, monté dans app.js.
 router.post('/me/email', authMiddleware, requestEmailChange);
 
 // Acceptation des CGU en vigueur

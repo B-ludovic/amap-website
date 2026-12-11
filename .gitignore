@@ -13,3 +13,7 @@ backend/scripts/
 
 /mocks
 APP contrat légumes 2026_v2.pdf
+
+# Playwright : traces et rapports des parcours
+/test-results/
+/playwright-report/
