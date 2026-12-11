@@ -35,7 +35,7 @@
   /* ---------- TEXTE ---------- */
   --text-primary: #1F2421;      /* noir verdi */
   --text-secondary: #4A5148;
-  --text-light: #8A8B80;
+  --text-light: #6A6B61;        /* AA 4,5:1 jusque sur le fond des étiquettes */
   --white: #ffffff;
 
   /* ---------- FILETS ET BORDURES ---------- */

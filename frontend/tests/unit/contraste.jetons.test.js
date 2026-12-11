@@ -56,6 +56,16 @@ describe('Le terracotta porte du texte lisible', () => {
   });
 });
 
+describe('Le texte secondaire clair reste lisible et distinct', () => {
+  it.each([...FONDS_CLAIRS, 'badge-off-bg'])('sur --%s', (fond) => {
+    expect(contraste(jeton('text-light'), jeton(fond))).toBeGreaterThanOrEqual(AA);
+  });
+
+  it('ne se confond pas avec --text-secondary', () => {
+    expect(ecart(jeton('text-light'), jeton('text-secondary'))).toBeGreaterThanOrEqual(0.05);
+  });
+});
+
 describe('Le rouge d\'erreur reste lisible et distinct', () => {
   it.each(['surface-page', 'surface-sand', 'error-bg', 'error-bg-soft'])('sur --%s', (fond) => {
     expect(contraste(jeton('error-text'), jeton(fond))).toBeGreaterThanOrEqual(AA);
