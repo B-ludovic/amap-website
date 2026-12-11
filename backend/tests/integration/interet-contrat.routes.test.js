@@ -123,11 +123,9 @@ describe('Intérêt et retrait', () => {
 
     const ligne = await prisma.extraContractRequest.findFirst({
       where: { userId: nora.id },
-      select: { id: true, contract: { select: { slug: true } } },
+      select: { contract: { select: { slug: true } } },
     });
     expect(ligne.contract).toEqual({ slug: 'epicerie' });
-    const [{ kind }] = await prisma.$queryRaw`SELECT kind FROM "ExtraContractRequest" WHERE id = ${ligne.id}`;
-    expect(kind).toBeNull();
   });
 
   it('retire l\'intérêt du seul contrat de l\'adresse', async () => {

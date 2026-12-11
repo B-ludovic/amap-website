@@ -198,7 +198,7 @@ describe('Fiche et modification', () => {
     expect((await appel('PUT', `/extra-contracts/${cree.data.slug}`, { body: { slug: 'autre-adresse' } })).statut).toBe(400);
   });
 
-  it('donne à une saison la ferme du contrat, sans sorte, et la lui recopie quand la ferme change sans commande', async () => {
+  it('donne à une saison la ferme du contrat, et la lui recopie quand la ferme change sans commande', async () => {
     const { corps: cree } = await creer();
 
     const saison = await appel('POST', '/extra-contract-seasons', {
@@ -206,7 +206,6 @@ describe('Fiche et modification', () => {
     });
     expect(saison.statut).toBe(201);
     expect(saison.corps.data).toMatchObject({ contractId: cree.data.id, producerId: ferme.id });
-    expect(saison.corps.data).not.toHaveProperty('kind');
 
     const changement = await appel('PUT', `/extra-contracts/${cree.data.slug}`, { body: { producerId: autreFerme.id } });
     expect(changement.corps.data.producer).toEqual({ id: autreFerme.id, name: autreFerme.name });
@@ -310,7 +309,6 @@ describe('Un contrat éteint, côté adhérent', () => {
     expect((await appel('POST', `/extra-contracts/${cree.data.slug}/interest`, { cookie: lea.cookie })).statut).toBe(201);
     const interet = await prisma.extraContractRequest.findFirst({ where: { userId: lea.id } });
     expect(interet).toMatchObject({ contractId: cree.data.id });
-    expect(interet).not.toHaveProperty('kind');
   });
 
   it('reste sous les yeux de qui y a un contrat accepté avec une livraison à venir', async () => {
