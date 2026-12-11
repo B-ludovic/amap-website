@@ -26,12 +26,12 @@ describe('Les écrans', () => {
   });
 
   it('la page du contrat accepté dit le moyen à l\'adhérent', () => {
-    expect(lire('src/app/compte/contrat-epicerie/page.js'))
+    expect(lire('src/app/compte/contrats/[slug]/page.js'))
       .toContain('c’est votre contrat avec elle, réglé en {paymentTerms(order, order.season.chequePayee)}. Pour la modifier,');
   });
 
   it('plus aucun écran épicerie n\'écrit des chèques sans regarder le moyen', () => {
-    for (const chemin of ['src/components/admin/ExtraOrderModal.js', 'src/app/compte/contrat-epicerie/page.js', 'src/lib/extraContracts.js']) {
+    for (const chemin of ['src/components/admin/ExtraOrderModal.js', 'src/app/compte/contrats/[slug]/page.js', 'src/lib/extraContracts.js']) {
       expect(lire(chemin)).not.toMatch(/'chèque', 'chèques'\)\}? à l’ordre/);
     }
   });
