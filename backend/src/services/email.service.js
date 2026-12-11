@@ -105,6 +105,49 @@ function reglementEpicerie({ paymentMethod, payments, season }) {
     : `1 chèque de ${euros(premier.amountCents)} à l'ordre de ${beneficiaire}, encaissé à votre première livraison, le ${livraison}.`;
 }
 
+// Les produits d'une livraison, avec son total.
+function tableauLivraison(lignes) {
+  const euros = (cents) => euroAmount(cents / 100);
+  const rangs = lignes.map((ligne) => `
+          <tr>
+            <td>${ligne.family ? `<span class="cell-muted">${escapeHtml(ligne.family)} · </span>` : ''}${escapeHtml(ligne.label)}</td>
+            <td style="text-align:right; white-space:nowrap;">${ligne.quantity} × ${euros(ligne.unitPriceCents)}</td>
+            <td style="text-align:right; white-space:nowrap;"><strong>${euros(ligne.quantity * ligne.unitPriceCents)}</strong></td>
+          </tr>`).join('');
+  const total = lignes.reduce((somme, ligne) => somme + ligne.quantity * ligne.unitPriceCents, 0);
+
+  return `
+            <table class="listing">
+              <thead>
+                <tr><th>Produit</th><th style="text-align:right;">Quantité</th><th style="text-align:right;">Montant</th></tr>
+              </thead>
+              <tbody>${rangs}</tbody>
+              <tfoot>
+                <tr><td colspan="2"><strong>Total de la livraison</strong></td><td style="text-align:right;"><strong>${euros(total)}</strong></td></tr>
+              </tfoot>
+            </table>`;
+}
+
+// Le 1er règlement, rappelé avec la livraison où il tombe ; rien une fois réglé ou sorti du circuit.
+function reglementALaLivraison({ order, premier, second }) {
+  const euros = (cents) => euroAmount(cents / 100);
+  const beneficiaire = `«\u00a0${escapeHtml(order.season.chequePayee)}\u00a0»`;
+
+  if (order.paymentMethod === 'TRANSFER') {
+    return premier.status === 'EXPECTED'
+      ? `Votre virement de ${euros(premier.amountCents)} est attendu sur le compte de ${beneficiaire} pour cette livraison. Libellé à indiquer\u00a0: <strong>${escapeHtml(order.number)}</strong>. Si vous l'avez programmé, vous n'avez rien à faire.`
+      : null;
+  }
+  if (premier.status === 'EXPECTED') {
+    return second
+      ? `À remettre au plus tard à cette livraison, si ce n'est déjà fait\u00a0: vos 2 chèques à l'ordre de ${beneficiaire}, ${euros(premier.amountCents)} encaissé à cette livraison et ${euros(second.amountCents)} encaissé le ${parisLongDate(second.dueDate)}.`
+      : `À remettre au plus tard à cette livraison, si ce n'est déjà fait\u00a0: votre chèque de ${euros(premier.amountCents)} à l'ordre de ${beneficiaire}, encaissé à cette livraison.`;
+  }
+  return ['RECEIVED', 'REMITTED'].includes(premier.status)
+    ? `Votre chèque de ${euros(premier.amountCents)} sera encaissé par la ferme à cette livraison.`
+    : null;
+}
+
 class EmailService {
 
   /* La liste des adresses mortes, consultée juste avant d'écrire.
@@ -1259,27 +1302,8 @@ class EmailService {
       else livraisons.push({ jour, lignes: [ligne] });
     }
 
-    const tableaux = livraisons.map(({ jour, lignes }) => {
-      const rangs = lignes.map((ligne) => `
-          <tr>
-            <td>${ligne.family ? `<span class="cell-muted">${escapeHtml(ligne.family)} · </span>` : ''}${escapeHtml(ligne.label)}</td>
-            <td style="text-align:right; white-space:nowrap;">${ligne.quantity} × ${euros(ligne.unitPriceCents)}</td>
-            <td style="text-align:right; white-space:nowrap;"><strong>${euros(ligne.quantity * ligne.unitPriceCents)}</strong></td>
-          </tr>`).join('');
-      const total = lignes.reduce((somme, ligne) => somme + ligne.quantity * ligne.unitPriceCents, 0);
-
-      return `
-            <h3>Livraison du ${jour}</h3>
-            <table class="listing">
-              <thead>
-                <tr><th>Produit</th><th style="text-align:right;">Quantité</th><th style="text-align:right;">Montant</th></tr>
-              </thead>
-              <tbody>${rangs}</tbody>
-              <tfoot>
-                <tr><td colspan="2"><strong>Total de la livraison</strong></td><td style="text-align:right;"><strong>${euros(total)}</strong></td></tr>
-              </tfoot>
-            </table>`;
-    }).join('');
+    const tableaux = livraisons.map(({ jour, lignes }) => `
+            <h3>Livraison du ${jour}</h3>${tableauLivraison(lignes)}`).join('');
 
     const ferme = order.season.producer;
     const producteur = [ferme.name, ferme.address, [ferme.postalCode, ferme.city].filter(Boolean).join(' '), ferme.email]
@@ -1319,6 +1343,70 @@ class EmailService {
         footerNote: rgpdNote(order.user.email, 'suite à l\'acceptation de votre commande'),
       }),
     }, { kind: 'EXTRA_CONTRACT_ORDER_ACCEPTED', ref: order.id });
+  }
+
+  // Avis 30 jours avant une livraison ; ref : la ligne qui garde l'envoi.
+  async sendExtraContractDeliveryNotice({ order, date, lignes, premier = null, second = null, ref }) {
+    const contrat = EXTRA_CONTRACTS[order.season.kind].label;
+    const jour = parisLongDate(date);
+    const reglement = premier ? reglementALaLivraison({ order, premier, second }) : null;
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: order.user.email,
+      subject: `${contrat} : votre livraison du ${jour}`,
+      html: renderEmail({
+        title: 'Votre livraison approche',
+        content: `
+            <p>Bonjour ${escapeHtml(order.user.firstName)},</p>
+            <p>La prochaine livraison de votre contrat n° ${escapeHtml(order.number)} (${escapeHtml(order.season.label)}) a lieu le <strong>${jour}</strong>.</p>
+            ${tableauLivraison(lignes)}
+            ${reglement ? `<div class="info-box"><p>${reglement}</p></div>` : ''}
+            <p>Si vous ne pouvez pas venir ce jour-là, faites-la récupérer par la personne de votre choix et prévenez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
+            ${emailButton(`${process.env.FRONTEND_URL}/compte`, 'Voir mon contrat')}
+            <p>Merci de votre soutien,<br>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(order.user.email, `parce qu'une livraison de votre ${contrat.toLowerCase()} approche`),
+      }),
+    }, { kind: 'EXTRA_CONTRACT_DELIVERY_NOTICE', ref });
+  }
+
+  // Avis 30 jours avant le 2e règlement, qui tombe hors livraison.
+  async sendExtraContractPaymentNotice({ order, payment }) {
+    const contrat = EXTRA_CONTRACTS[order.season.kind].label;
+    const montant = euroAmount(payment.amountCents / 100);
+    const jour = parisLongDate(payment.dueDate);
+    const numero = escapeHtml(order.number);
+    const virement = order.paymentMethod === 'TRANSFER';
+    const mot = virement ? 'virement' : 'chèque';
+
+    const annonce = virement
+      ? `<p>Le 2e virement de votre ${contrat.toLowerCase()} est attendu sur le compte de «\u00a0${escapeHtml(order.season.chequePayee)}\u00a0» le <strong>${jour}</strong>.</p>`
+      : `<p>Le 2e chèque de votre ${contrat.toLowerCase()} sera encaissé par la ferme le <strong>${jour}</strong>.</p>`;
+    const consigne = virement
+      ? `<p>Libellé à indiquer : <strong>${numero}</strong>. Si vous avez programmé ce virement, vous n'avez rien à faire.</p>`
+      : '<p>Merci de vérifier que votre compte est approvisionné à cette date. Un chèque rejeté oblige la ferme à nous le signaler, et nous à vous recontacter.</p>';
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: order.user.email,
+      subject: virement
+        ? `Votre virement de ${montant} est attendu le ${jour}`
+        : `Votre chèque de ${montant} sera encaissé le ${jour}`,
+      html: renderEmail({
+        title: virement ? 'Un virement est attendu' : 'Un chèque va être encaissé',
+        content: `
+            <p>Bonjour ${escapeHtml(order.user.firstName)},</p>
+            ${annonce}
+            <div class="info-box">
+              <p class="amount" style="margin:0 0 8px;">${montant}</p>
+              <p>2e ${mot} sur 2, contrat n° ${numero}.</p>
+            </div>
+            ${consigne}
+            ${emailButton(`${process.env.FRONTEND_URL}/compte`, 'Voir mon contrat')}
+            <p>Merci de votre soutien,<br>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(order.user.email, `parce qu'un règlement de votre ${contrat.toLowerCase()} arrive à échéance`),
+      }),
+    }, { kind: 'EXTRA_CONTRACT_PAYMENT_NOTICE', ref: payment.id });
   }
 
   // Sans motif : les notes de l'équipe restent internes.

@@ -1,4 +1,4 @@
-/* Le planificateur des neuf jobs.
+/* Le planificateur des dix jobs.
 
    Trois portes y mènent : le démarrage du serveur, une minuterie tant qu'il est
    éveillé, et la route /api/jobs/tick qu'une horloge externe appelle pour le
@@ -11,6 +11,7 @@ import { checkRenewalReminders } from './renewalReminder.job.js';
 import { runRetentionJob } from './dataRetention.job.js';
 import { generateNextWeeklyBasket } from './weeklyBasketGeneration.job.js';
 import { checkChequeReminders } from './chequeReminder.job.js';
+import { checkExtraContractReminders } from './extraContractReminder.job.js';
 import { applyPauseTransitions } from './pauseResume.job.js';
 import { releaseOrphanFlags } from './orphanFlags.job.js';
 import { reprendreNotificationsPaniers } from './weeklyBasketNotify.job.js';
@@ -30,6 +31,7 @@ export const JOBS = [
   { nom: 'reprise-annonce-panier', toutesLes: HEURE, tache: reprendreNotificationsPaniers },
   { nom: 'drapeaux-orphelins', toutesLes: HEURE, tache: releaseOrphanFlags },
   { nom: 'rappels-cheques', toutesLes: JOUR, tache: checkChequeReminders },
+  { nom: 'rappels-epicerie', toutesLes: JOUR, tache: checkExtraContractReminders },
   { nom: 'rappels-renouvellement', toutesLes: JOUR, tache: checkRenewalReminders },
   { nom: 'cloture-abonnements', toutesLes: JOUR, tache: expireEndedSubscriptions },
   /* Seul job qui détruit : il attend une heure après chaque déploiement, le
