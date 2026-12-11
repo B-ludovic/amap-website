@@ -18,10 +18,6 @@ const FAQ_CATEGORIES = [
         question: "Combien de paniers vais-je recevoir par an ?",
         answer: "Vous recevrez 49 paniers par an. L'AMAP ferme 3 semaines dans l'année (congés, jours fériés, etc.), ce qui correspond à 52 semaines moins 3 semaines de fermeture. Vous serez prévenu(e) à l'avance par email et newsletter lors de chaque période de fermeture. Si vous nous rejoignez en cours d'année, votre abonnement annuel court jusqu'au 31 décembre : vous recevez les paniers qui restent d'ici là, et vous ne payez que ceux-là."
       },
-      {
-        question: "Puis-je mettre mon abonnement en pause ?",
-        answer: "Oui, il est possible de mettre votre abonnement en pause jusqu'à 2 semaines par an, par exemple pour des vacances. La demande se fait auprès de l'équipe de l'AMAP qui gérera la pause depuis l'interface d'administration. Votre compteur de paniers restants est ajusté automatiquement."
-      },
     ]
   },
   {
@@ -156,7 +152,7 @@ export default function FaqPage() {
             type="text"
             id="faq-query"
             className="input faq-search-input"
-            placeholder="Chercher dans la FAQ — pause, chèque, bio…"
+            placeholder="Chercher dans la FAQ — chèque, bio…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />

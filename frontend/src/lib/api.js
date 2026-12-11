@@ -904,21 +904,6 @@ const api = {
       });
     },
 
-    pause: async (id, data) => {
-      return fetchAPI(`/subscriptions/${id}/pause`, {
-        method: 'PUT',
-        body: data,
-        requiresAuth: true,
-      });
-    },
-
-    resume: async (id) => {
-      return fetchAPI(`/subscriptions/${id}/resume`, {
-        method: 'PUT',
-        requiresAuth: true,
-      });
-    },
-
     getMySubscription: async () => {
       return fetchAPI('/subscriptions/me', {
         requiresAuth: true,

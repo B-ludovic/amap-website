@@ -244,10 +244,6 @@ const getAllSubscriptions = asyncHandler(async (req, res) => {
           select: {
             pickups: true
           }
-        },
-        pauses: {
-          select: { startDate: true, endDate: true },
-          orderBy: { endDate: 'desc' }
         }
       },
       orderBy: {
@@ -256,11 +252,6 @@ const getAllSubscriptions = asyncHandler(async (req, res) => {
     }),
     prisma.subscription.count({ where })
   ]);
-
-  /* La reprise des pauses expirées se faisait ici, sur les seuls abonnements que
-     la page venait de charger. Elle appartient au job quotidien
-     (jobs/pauseResume.job.js), qui voit toute la base et journalise la
-     transition : consulter une liste ne change pas l'état des contrats. */
 
   const subscriptionsWithRemaining = subscriptions.map(sub => ({
     ...sub,
@@ -325,11 +316,6 @@ const getSubscriptionById = asyncHandler(async (req, res) => {
           pickupDate: 'desc'
         },
         take: 10
-      },
-      pauses: {
-        orderBy: {
-          startDate: 'desc'
-        }
       },
       request: { select: { paymentType: true, paymentMethod: true } },
       /* Par échéance croissante : les chèques d'une même remise partagent leur
@@ -843,134 +829,6 @@ const cancelSubscription = asyncHandler(async (req, res) => {
   });
 });
 
-// METTRE EN PAUSE UN ABONNEMENT (ADMIN)
-const pauseSubscription = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  const { startDate, endDate, reason } = req.body;
-
-  if (!startDate || !endDate) {
-    throw new HttpBadRequestError('Dates de début et fin de pause requises');
-  }
-
-  const pauseStartDate = new Date(startDate);
-  const pauseEndDate = new Date(endDate);
-
-  if (Number.isNaN(pauseStartDate.getTime()) || Number.isNaN(pauseEndDate.getTime())) {
-    throw new HttpBadRequestError('Dates de pause invalides');
-  }
-
-  if (pauseEndDate <= pauseStartDate) {
-    throw new HttpBadRequestError('La date de fin de pause doit être postérieure à la date de début');
-  }
-
-  const subscription = await prisma.subscription.findUnique({
-    where: { id },
-    include: { user: { select: { id: true, email: true, firstName: true } } }
-  });
-
-  if (!subscription) {
-    throw new HttpNotFoundError('Abonnement introuvable');
-  }
-
-  if (subscription.status !== 'ACTIVE') {
-    throw new HttpBadRequestError('Seuls les abonnements actifs peuvent être mis en pause');
-  }
-
-  // Vérifier la limite de 2 semaines (14 jours) au total
-  const existingPauses = await prisma.subscriptionPause.findMany({ where: { subscriptionId: id } });
-  const daysUsed = existingPauses.reduce((sum, p) =>
-    sum + Math.round((new Date(p.endDate) - new Date(p.startDate)) / 86400000), 0
-  );
-  const daysRequested = Math.round((pauseEndDate - pauseStartDate) / 86400000);
-  if (daysUsed + daysRequested > 14) {
-    throw new HttpBadRequestError(
-      `Limite de 2 semaines de pause atteinte. Jours déjà utilisés : ${daysUsed}/14`
-    );
-  }
-
-  // Créer la pause
-  const pause = await prisma.subscriptionPause.create({
-    data: {
-      subscriptionId: id,
-      startDate: pauseStartDate,
-      endDate: pauseEndDate,
-      reason
-    }
-  });
-
-  /* Le statut ne bascule que si la pause court déjà. Une pause annoncée pour le
-     mois prochain coupait les paniers dès la saisie : l'adhérent qui prévenait
-     tôt de ses vacances les perdait d'avance. Celles-là, le balayage horaire les
-     endort le jour venu. */
-  const dejaCommencee = pauseStartDate <= new Date();
-
-  if (dejaCommencee) {
-    await prisma.subscription.update({
-      where: { id },
-      data: { status: 'PAUSED' }
-    });
-  }
-
-  /* Une pause suspend des livraisons dues et consomme un quota de quatorze jours
-     par saison : c'est une modification du contrat, au même titre que
-     l'activation et la résiliation qui, elles, étaient déjà journalisées. */
-  await logAudit(req, 'PAUSE_SUBSCRIPTION', 'IMPORTANT', { type: 'SUBSCRIPTION', id, label: subscription.subscriptionNumber }, { startDate: pauseStartDate, endDate: pauseEndDate, reason: reason ?? null, daysUsedBefore: daysUsed, daysRequested, applied: dejaCommencee });
-
-  await emailService.sendSubscriptionPaused(subscription, subscription.user, {
-    startDate: pauseStartDate,
-    endDate: pauseEndDate,
-    joursRestants: 14 - daysUsed - daysRequested
-  });
-
-  res.json({
-    success: true,
-    message: dejaCommencee
-      ? 'Abonnement mis en pause avec succès'
-      : `Pause enregistrée : elle prendra effet le ${pauseStartDate.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })}`,
-    data: pause
-  });
-});
-
-// REPRENDRE UN ABONNEMENT (ADMIN)
-const resumeSubscription = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-
-  const subscription = await prisma.subscription.findUnique({
-    where: { id },
-    include: {
-      user: { select: { id: true, email: true, firstName: true } },
-      pickupLocation: true
-    }
-  });
-
-  if (!subscription) {
-    throw new HttpNotFoundError('Abonnement introuvable');
-  }
-
-  if (subscription.status !== 'PAUSED') {
-    throw new HttpBadRequestError('Seuls les abonnements en pause peuvent être repris');
-  }
-
-  const resumed = await prisma.subscription.update({
-    where: { id },
-    data: { status: 'ACTIVE' }
-  });
-
-  /* Reprise à la main, par opposition à celle du job quotidien, qui journalise de
-     son côté sous UPDATE_SUBSCRIPTION_STATUS avec « système » pour auteur. Les
-     deux se distinguent ainsi dans le journal : une reprise anticipée n'est pas
-     une fin de pause. */
-  await logAudit(req, 'RESUME_SUBSCRIPTION', 'IMPORTANT', { type: 'SUBSCRIPTION', id, label: subscription.subscriptionNumber });
-
-  await emailService.sendSubscriptionResumed(subscription, subscription.user);
-
-  res.json({
-    success: true,
-    message: 'Abonnement réactivé avec succès',
-    data: resumed
-  });
-});
-
 /* Les chèques de l'adhérent, dans l'ordre où la ferme les encaissera.
    C'est lui qui les a écrits : il a le droit de savoir ce que
    l'association en a fait, et surtout quand le prochain sera encaissé.
@@ -1022,12 +880,6 @@ const getMySubscription = asyncHandler(async (req, res) => {
             pickupDate: 'desc'
           },
           take: 5
-        },
-        // Toutes les pauses de la saison, passées comprises : l'espace adhérent
-        // affiche le solde de semaines restantes, qui serait faux si les pauses
-        // déjà écoulées étaient filtrées.
-        pauses: {
-          orderBy: { startDate: 'asc' }
         },
         payments: MEMBER_PAYMENTS
       }
@@ -1240,8 +1092,6 @@ export {
   remitCheques,
   getTreasuryCheques,
   cancelSubscription,
-  pauseSubscription,
-  resumeSubscription,
   getMySubscription,
   getPricing,
   getSubscriptionRequests,

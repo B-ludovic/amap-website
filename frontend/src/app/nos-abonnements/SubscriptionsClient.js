@@ -44,10 +44,6 @@ export default function SubscriptionsClient({ pricing, offers, season }) {
             <dt className="fact-value">49</dt>
             <dd className="fact-label">distributions par an, hors fermetures collectives</dd>
           </div>
-          <div className="fact">
-            <dt className="fact-value">2</dt>
-            <dd className="fact-label">semaines de pause par foyer et par an</dd>
-          </div>
         </dl>
       </section>
 

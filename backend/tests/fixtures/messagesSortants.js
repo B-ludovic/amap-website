@@ -83,18 +83,6 @@ export function messagesSortants(emails) {
       envoyer: () => emails.sendSubscriptionConfirmation(contratEnAttente, adherente, { paymentType: '4' }),
     },
     {
-      nom: 'pause enregistrée', methode: 'sendSubscriptionPaused', kind: 'SUBSCRIPTION_PAUSED', public: 'adherent',
-      envoyer: () => emails.sendSubscriptionPaused(contrat, adherente, {
-        startDate: new Date('2026-08-01T12:00:00Z'),
-        endDate: new Date('2026-08-08T12:00:00Z'),
-        joursRestants: 7,
-      }),
-    },
-    {
-      nom: 'abonnement repris', methode: 'sendSubscriptionResumed', kind: 'SUBSCRIPTION_RESUMED', public: 'adherent',
-      envoyer: () => emails.sendSubscriptionResumed(contrat, adherente),
-    },
-    {
       nom: 'contrat arrivé à échéance', methode: 'sendSubscriptionExpired', kind: 'SUBSCRIPTION_EXPIRED', public: 'adherent',
       envoyer: () => emails.sendSubscriptionExpired({ ...contrat, endDate: new Date('2026-12-31T12:00:00Z') }, adherente),
     },

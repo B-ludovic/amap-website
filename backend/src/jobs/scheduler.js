@@ -1,4 +1,4 @@
-/* Le planificateur des dix jobs.
+/* Le planificateur des neuf jobs.
 
    Trois portes y mènent : le démarrage du serveur, une minuterie tant qu'il est
    éveillé, et la route /api/jobs/tick qu'une horloge externe appelle pour le
@@ -12,7 +12,6 @@ import { runRetentionJob } from './dataRetention.job.js';
 import { generateNextWeeklyBasket } from './weeklyBasketGeneration.job.js';
 import { checkChequeReminders } from './chequeReminder.job.js';
 import { checkExtraContractReminders } from './extraContractReminder.job.js';
-import { applyPauseTransitions } from './pauseResume.job.js';
 import { releaseOrphanFlags } from './orphanFlags.job.js';
 import { reprendreNotificationsPaniers } from './weeklyBasketNotify.job.js';
 import { envoyerNewslettersProgrammees } from './scheduledNewsletter.job.js';
@@ -24,8 +23,6 @@ const JOUR = 24 * HEURE;
 
 export const JOBS = [
   { nom: 'newsletters-programmees', toutesLes: 15 * MINUTE, tache: envoyerNewslettersProgrammees },
-  // Une pause qui s'achève le mardi soir doit être levée avant la distribution du mercredi.
-  { nom: 'pauses', toutesLes: HEURE, tache: applyPauseTransitions },
   // Le job décide lui-même du jour : jeudi après 2 h, rattrapage jusqu'au mardi.
   { nom: 'generation-panier', toutesLes: HEURE, tache: () => generateNextWeeklyBasket() },
   { nom: 'reprise-annonce-panier', toutesLes: HEURE, tache: reprendreNotificationsPaniers },

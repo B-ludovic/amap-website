@@ -75,8 +75,7 @@ function LoginPage() {
               <div className="login-eyebrow">Espace adhérent</div>
               <h1 className="login-title">Connexion.</h1>
               <p className="login-lede">
-                Retrouvez le panier de la semaine, votre contrat, vos permanences et vos
-                semaines de pause.
+                Retrouvez le panier de la semaine, votre contrat et vos permanences.
               </p>
 
               <LoginForm onSubmit={handleLogin} loading={loading} />

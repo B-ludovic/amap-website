@@ -100,14 +100,13 @@ const FAMILIES = [
         purpose: 'Tous les contrats, en cours ou terminés.',
         abilities: [
           'Filtrer par état (actif, en attente, en pause, résilié) et par formule.',
-          'Ouvrir une fiche : retraits déjà faits, retraits restants, pauses posées, point de retrait.',
+          'Ouvrir une fiche : retraits déjà faits, retraits restants, point de retrait.',
           'Repérer au badge « Solidaire » les contrats au tarif solidaire.',
           'Enregistrer le règlement, en une, deux ou quatre fois : les chèques reçus, ou l’échéancier des virements — le contrat devient alors actif.',
           'Pour des virements, donner à l’adhérent le libellé, le numéro du contrat ; l’IBAN de la ferme se remet en dehors du site.',
           'Pointer un virement « reçu » d’un clic, quand la ferme signale son arrivée.',
           'Remettre à la ferme, d’un bouton, les chèques en main d’un contrat : ils passent « remis à la ferme », la ferme les encaisse chacun dans son mois.',
           'Corriger un règlement : une saisie erronée, un chèque rejeté ou un virement manquant que la ferme signale (le contrat redevient dû d’autant), un chèque rendu ou un virement annulé.',
-          'Mettre un contrat en pause (deux semaines par contrat au maximum), puis le reprendre.',
           'Résilier un contrat, ou rouvrir le contrat signé au format PDF.'
         ]
       },

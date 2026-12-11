@@ -64,7 +64,6 @@ vi.mock('../../src/config/database.js', () => {
 });
 
 vi.mock('../../src/jobs/scheduledNewsletter.job.js', () => ({ envoyerNewslettersProgrammees: tache('newsletters-programmees') }));
-vi.mock('../../src/jobs/pauseResume.job.js', () => ({ applyPauseTransitions: tache('pauses') }));
 vi.mock('../../src/jobs/weeklyBasketGeneration.job.js', () => ({ generateNextWeeklyBasket: tache('generation-panier') }));
 vi.mock('../../src/jobs/weeklyBasketNotify.job.js', () => ({ reprendreNotificationsPaniers: tache('reprise-annonce-panier') }));
 vi.mock('../../src/jobs/orphanFlags.job.js', () => ({ releaseOrphanFlags: tache('drapeaux-orphelins') }));
@@ -85,7 +84,7 @@ const T0 = new Date('2026-10-07T06:00:00Z');
 const plus = (ms, depuis = T0) => new Date(depuis.getTime() + ms);
 
 const TOUS = JOBS.map(({ nom }) => nom);
-const HORAIRES = ['pauses', 'generation-panier', 'reprise-annonce-panier', 'drapeaux-orphelins'];
+const HORAIRES = ['generation-panier', 'reprise-annonce-panier', 'drapeaux-orphelins'];
 
 /* Forme d'une PrismaClientValidationError : l'opération, l'emplacement, les
    arguments avec leurs valeurs, puis le diagnostic. */
@@ -195,39 +194,39 @@ describe('Deux passages croisés ne lancent jamais le même job deux fois', () =
 
 describe('Un job en panne est consigné sans arrêter les autres', () => {
   it('note l\'échec et son message, puis laisse tourner les jobs suivants', async () => {
-    pannes.set('pauses');
+    pannes.set('generation-panier');
 
     const bilan = await runDueJobs(T0);
 
-    expect(bilan.echoues).toEqual(['pauses']);
-    expect(cahier.get('pauses')).toMatchObject({ status: 'FAILED', error: 'pauses en panne' });
+    expect(bilan.echoues).toEqual(['generation-panier']);
+    expect(cahier.get('generation-panier')).toMatchObject({ status: 'FAILED', error: 'generation-panier en panne' });
     expect(bilan.lances).toContain('cloture-abonnements');
     expect(cahier.get('cloture-abonnements').status).toBe('SUCCEEDED');
-    expect(journal.join('\n')).toContain('[Planificateur] pauses a échoué');
+    expect(journal.join('\n')).toContain('[Planificateur] generation-panier a échoué');
   });
 
   it('en production, ne garde d\'une erreur Prisma ni les données ni la pile, dans les logs comme dans le cahier', async () => {
     vi.stubEnv('NODE_ENV', 'production');
-    pannes.set('pauses', erreurPrisma());
+    pannes.set('generation-panier', erreurPrisma());
 
     await runDueJobs(T0);
 
     const sortie = journal.join('\n');
-    expect(sortie).toContain(`[Planificateur] pauses a échoué : ${RESUME_PRISMA}`);
+    expect(sortie).toContain(`[Planificateur] generation-panier a échoué : ${RESUME_PRISMA}`);
     expect(sortie).not.toContain('marie.dupont');
     expect(sortie).not.toContain('0612345678');
     expect(sortie).not.toMatch(/\n\s+at /);
-    expect(cahier.get('pauses').error).toBe(RESUME_PRISMA);
+    expect(cahier.get('generation-panier').error).toBe(RESUME_PRISMA);
   });
 
   it('retente le job au cycle suivant et efface le message d\'échec', async () => {
-    pannes.set('pauses');
+    pannes.set('generation-panier');
     await runDueJobs(T0);
     pannes.clear();
 
     await runDueJobs(plus(HEURE));
 
-    expect(cahier.get('pauses')).toMatchObject({ status: 'SUCCEEDED', error: null });
+    expect(cahier.get('generation-panier')).toMatchObject({ status: 'SUCCEEDED', error: null });
   });
 });
 
@@ -245,7 +244,7 @@ describe('Le démarrage survit à une base injoignable', () => {
     base.panne = null;
     await vi.advanceTimersByTimeAsync(15 * MINUTE);
 
-    expect(appels).toContain('pauses');
+    expect(appels).toContain('generation-panier');
 
     vi.clearAllTimers();
     vi.useRealTimers();

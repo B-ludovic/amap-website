@@ -84,7 +84,7 @@
   font-size: 14px;
 }
 
-/* Les trois lignes de suivi (règlement, pauses, permanences) reprennent le
+/* Les lignes de suivi (règlement, permanences) reprennent le
    gabarit .def-list, réglé plus large que dans les autres fiches. */
 .admin-sub-follow {
   --def-col: 180px;

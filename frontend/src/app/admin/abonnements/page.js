@@ -23,22 +23,10 @@ const TYPE_LABELS = { ANNUAL: 'Annuel', DISCOVERY: 'Découverte' };
 const SIZE_LABELS = { SMALL: 'Petit', LARGE: 'Grand' };
 const PRICING_LABELS = { NORMAL: 'Normal', SOLIDARITY: 'Solidaire' };
 
-/* Le backend plafonne le total des pauses à quatorze jours par contrat.
-   La fiche annonce ce qu'il reste, calculé sur la même base. */
-const PAUSE_DAYS_ALLOWED = 14;
-const DAY_MS = 86400000;
 const PAGE_SIZE = 20;
 
 function periodOf(subscription) {
   return `${monthYear(subscription.startDate)} → ${monthYear(subscription.endDate)}`;
-}
-
-function pauseDaysUsed(pauses = []) {
-  return pauses.reduce((total, pause) => {
-    const start = new Date(pause.startDate);
-    const end = new Date(pause.endDate);
-    return total + Math.max(0, Math.round((end - start) / DAY_MS) + 1);
-  }, 0);
 }
 
 export default function AdminSubscriptionsPage() {
@@ -177,45 +165,6 @@ export default function AdminSubscriptionsPage() {
     }
   };
 
-  const handlePause = () => {
-    const startDate = new Date();
-    const endDate = new Date();
-    endDate.setDate(endDate.getDate() + 6);
-
-    showConfirm(
-      'Mettre en pause',
-      `Suspendre le contrat ${selected.subscriptionNumber} pour une semaine, à partir d'aujourd'hui ?`,
-      async () => {
-        setBusy(true);
-        try {
-          await api.subscriptions.pause(selected.id, {
-            startDate: startDate.toISOString(),
-            endDate: endDate.toISOString()
-          });
-          showSuccess('Contrat suspendu', 'La pause a été enregistrée.');
-          refresh();
-        } catch (error) {
-          showError('Erreur', error.message);
-        } finally {
-          setBusy(false);
-        }
-      }
-    );
-  };
-
-  const handleResume = async () => {
-    setBusy(true);
-    try {
-      await api.subscriptions.resume(selected.id);
-      showSuccess('Contrat repris', 'Le contrat est de nouveau actif.');
-      refresh();
-    } catch (error) {
-      showError('Erreur', error.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleCancel = () => {
     showConfirm(
       'Résilier le contrat',
@@ -241,7 +190,6 @@ export default function AdminSubscriptionsPage() {
   };
 
   const selectedStatus = selected ? (STATUS[selected.status] ?? { label: selected.status, tone: '' }) : null;
-  const daysUsed = selected ? pauseDaysUsed(selected.pauses) : 0;
   const due = selected ? Math.max(0, selected.price - selected.paidAmount) : 0;
 
   /* Le règlement ne se saisit qu'une fois, en chèques ou en virements. Tant que
@@ -407,14 +355,6 @@ export default function AdminSubscriptionsPage() {
               </dd>
             </div>
             <div className="def-row">
-              <dt className="def-label">Pauses posées</dt>
-              <dd className="def-value">
-                {selected.pauses?.length > 0
-                  ? `${selected.pauses.length} ${plural(selected.pauses.length, 'pause', 'pauses')} · ${daysUsed} ${plural(daysUsed, 'jour utilisé', 'jours utilisés')} sur ${PAUSE_DAYS_ALLOWED}`
-                  : `Aucune · ${PAUSE_DAYS_ALLOWED} jours disponibles`}
-              </dd>
-            </div>
-            <div className="def-row">
               <dt className="def-label">Permanences</dt>
               <dd className="def-value">
                 {selected.user?._count?.shiftVolunteers ?? 0} {plural(selected.user?._count?.shiftVolunteers ?? 0, 'créneau tenu', 'créneaux tenus')}
@@ -506,16 +446,6 @@ export default function AdminSubscriptionsPage() {
             <button type="button" className="admin-btn-ghost" onClick={handleExportOne}>
               Exporter en CSV
             </button>
-            {selected.status === 'ACTIVE' && (
-              <button type="button" className="admin-btn-ghost" onClick={handlePause} disabled={busy}>
-                Mettre en pause
-              </button>
-            )}
-            {selected.status === 'PAUSED' && (
-              <button type="button" className="admin-btn-ghost" onClick={handleResume} disabled={busy}>
-                Reprendre
-              </button>
-            )}
             {selected.status !== 'CANCELLED' && (
               <span className="admin-modal-actions-end">
                 <button type="button" className="admin-btn-danger" onClick={handleCancel} disabled={busy}>

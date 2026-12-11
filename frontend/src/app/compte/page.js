@@ -24,7 +24,6 @@ const MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.',
 
 const DAY_MS = 86400000;
 const WEEK_MS = 7 * DAY_MS;
-const PAUSE_WEEKS_ALLOWED = 2; // le backend plafonne les pauses à 14 jours
 
 const STATUS = {
   ACTIVE: { label: 'Actif', tone: '' },
@@ -107,13 +106,6 @@ function longDate(value) {
   const d = toDate(value);
   if (!d) return '—';
   return `${DAYS_LONG[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
-}
-
-/* « 12 juillet » */
-function dayAndMonth(value) {
-  const d = toDate(value);
-  if (!d) return '—';
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
 /* « 18:15 » → « 18h15 » */
@@ -345,14 +337,6 @@ export default function ComptePage() {
   const cheques = subscription?.payments ?? [];
   const reglement = reglementResume(cheques);
 
-  const pauses = subscription?.pauses ?? [];
-  const pauseDaysUsed = pauses.reduce(
-    (sum, pause) => sum + Math.round((new Date(pause.endDate) - new Date(pause.startDate)) / DAY_MS),
-    0
-  );
-  const pauseWeeksUsed = Math.ceil(pauseDaysUsed / 7);
-  const pausesLeft = Math.max(0, PAUSE_WEEKS_ALLOWED - pauseWeeksUsed);
-
   const upcomingCheques = upcoming?.payments ?? [];
   const upcomingReglement = reglementResume(upcomingCheques);
 
@@ -387,12 +371,6 @@ export default function ComptePage() {
           <div className="account-stat">
             <div className="account-label">Semaine</div>
             <div className="account-stat-value">{totalWeeks ? `${currentWeek} / ${totalWeeks}` : '—'}</div>
-          </div>
-          <div className="account-stat">
-            <div className="account-label">Pauses restantes</div>
-            <div className={`account-stat-value${subscription && pausesLeft === 0 ? ' is-spent' : ''}`}>
-              {subscription ? `${pausesLeft} / ${PAUSE_WEEKS_ALLOWED}` : '—'}
-            </div>
           </div>
         </div>
       </section>
@@ -588,18 +566,6 @@ export default function ComptePage() {
 
                 <div className="account-rows">
                   <div className="account-row">
-                    <span className="account-label">Semaines de pause</span>
-                    <span className="account-row-value">
-                      {pauses.length === 0
-                        ? `Aucune pause posée cette saison — vous disposez de ${PAUSE_WEEKS_ALLOWED} semaines.`
-                        : `${pauses.map((pause) => `du ${dayAndMonth(pause.startDate)} au ${dayAndMonth(pause.endDate)}`).join(', ')} — ${
-                          pausesLeft > 0
-                            ? `il vous reste ${pausesLeft} ${plural(pausesLeft, 'semaine', 'semaines')} de pause.`
-                            : 'vous avez utilisé vos deux semaines de pause pour cette saison.'
-                        }`}
-                    </span>
-                  </div>
-                  <div className="account-row">
                     <span className="account-label">Prochaine permanence</span>
                     <span className="account-row-value">
                       {nextShift
@@ -610,9 +576,6 @@ export default function ComptePage() {
                 </div>
 
                 <div className="account-actions">
-                  <Link href="/contact" className="btn btn-secondary account-btn">
-                    {pausesLeft > 0 ? 'Demander une semaine de pause' : 'Aucune pause disponible'}
-                  </Link>
                   <button
                     type="button"
                     className="btn btn-secondary account-btn"

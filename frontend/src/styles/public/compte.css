@@ -43,7 +43,7 @@
 
 .account-stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 0;
   border-top: var(--border-width) solid var(--border-card);
   padding-top: 22px;
@@ -68,10 +68,6 @@
   font-size: 19px;
   font-weight: var(--font-weight-medium);
   color: var(--text-primary);
-}
-
-.account-stat-value.is-spent {
-  color: var(--text-light);
 }
 
 /* Badge d'état d'abonnement */
@@ -1012,21 +1008,17 @@
     font-size: 40px;
   }
 
-  .account-stats,
   .account-sub-stats {
     grid-template-columns: repeat(2, 1fr);
     row-gap: 22px;
   }
 
-  .account-stat,
   .account-sub-stat,
-  .account-stat:first-child,
   .account-sub-stat:first-child {
     padding: 0 20px;
     border-left: var(--border-width) solid var(--border-card);
   }
 
-  .account-stat:nth-child(odd),
   .account-sub-stat:nth-child(odd) {
     padding-left: 0;
     border-left: none;

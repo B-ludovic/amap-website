@@ -9,8 +9,6 @@ import {
   remitCheques,
   getTreasuryCheques,
   cancelSubscription,
-  pauseSubscription,
-  resumeSubscription,
   getMySubscription,
   getPricing,
   getSubscriptionRequests,
@@ -51,7 +49,5 @@ router.post('/:id/transfers', authMiddleware, adminOnly, adminLimiter, recordTra
 router.patch('/:id/cheques/:paymentId', paymentLimiter, authMiddleware, adminOnly, adminLimiter, updatePayment);
 router.post('/:id/cheques/remit', paymentLimiter, authMiddleware, adminOnly, adminLimiter, remitCheques);
 router.put('/:id/cancel', authMiddleware, adminOnly, adminLimiter, cancelSubscription);
-router.put('/:id/pause', authMiddleware, adminOnly, adminLimiter, pauseSubscription);
-router.put('/:id/resume', authMiddleware, adminOnly, adminLimiter, resumeSubscription);
 
 export default router;

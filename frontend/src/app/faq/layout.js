@@ -23,14 +23,6 @@ const faqSchema = {
     },
     {
       '@type': 'Question',
-      name: 'Puis-je mettre mon abonnement en pause ?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: "Oui, il est possible de mettre votre abonnement en pause jusqu'à 2 semaines par an, par exemple pour des vacances. La demande se fait auprès de l'équipe de l'AMAP qui gérera la pause depuis l'interface d'administration. Votre compteur de paniers restants est ajusté automatiquement."
-      }
-    },
-    {
-      '@type': 'Question',
       name: 'Les produits sont-ils toujours bio ?',
       acceptedAnswer: {
         '@type': 'Answer',

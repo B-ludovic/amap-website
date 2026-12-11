@@ -278,13 +278,6 @@
   color: var(--on-forest);
 }
 
-.contact-faq-note {
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--on-forest-muted);
-  margin: 14px 0 0;
-}
-
 /* Réseaux sociaux, encore indisponibles */
 .contact-social {
   border: var(--border-width) solid var(--border-card);

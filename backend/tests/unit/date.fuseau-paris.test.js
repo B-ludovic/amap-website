@@ -53,13 +53,12 @@ describe('parisYear', () => {
 });
 
 describe('Dates des emails', () => {
-  it('écrit les bornes d\'une pause à l\'heure de Paris', async () => {
+  it('écrit les bornes d\'un contrat à l\'heure de Paris', async () => {
     viderBoite();
-    await emails.sendSubscriptionPaused(contrat, adherente, {
-      startDate: '2026-07-31T22:30:00Z',
-      endDate: '2026-12-20T23:30:00Z',
-      joursRestants: 7,
-    });
+    await emails.sendSubscriptionConfirmation(
+      { ...contrat, startDate: '2026-07-31T22:30:00Z', endDate: '2026-12-20T23:30:00Z' },
+      adherente,
+    );
 
     expect(dernierMessage().html).toContain('du 1er août 2026 au 21 décembre 2026');
   });

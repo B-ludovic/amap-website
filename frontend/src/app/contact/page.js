@@ -8,7 +8,7 @@ import '../../styles/public/contact.css';
 // Suggestions de sujet : elles remplissent le champ, qui reste libre.
 const TOPICS = [
   'Question sur les abonnements',
-  'Absence ou semaine de pause',
+  'Absence',
   'Devenir bénévole'
 ];
 
@@ -305,14 +305,10 @@ export default function ContactPage() {
           <div className="forest-card contact-faq">
             <div className="eyebrow">Avant d&apos;écrire</div>
             <p className="forest-card-text">
-              La FAQ regroupe les questions les plus fréquentes : pauses, panier non
-              retiré, permanences.
+              La FAQ regroupe les questions les plus fréquentes : panier non retiré,
+              permanences.
             </p>
             <Link href="/faq" className="contact-faq-link">Consulter la FAQ</Link>
-            <p className="contact-faq-note">
-              La question la plus courante — comment poser une semaine de pause — se règle
-              depuis votre espace adhérent.
-            </p>
           </div>
 
           <div className="contact-social">
