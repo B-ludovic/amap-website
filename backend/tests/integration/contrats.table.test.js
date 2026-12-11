@@ -12,20 +12,20 @@ afterAll(async () => {
 describe('Table des contrats', () => {
   it('porte l\'épicerie et les œufs, chacun avec son libellé, son préfixe et son adresse', async () => {
     const contrats = await prisma.extraContract.findMany({
-      where: { legacyKind: { not: null } },
-      select: { legacyKind: true, label: true, numberPrefix: true, slug: true },
-      orderBy: { legacyKind: 'asc' },
+      where: { slug: { in: ['epicerie', 'oeufs'] } },
+      select: { label: true, numberPrefix: true, slug: true },
+      orderBy: { slug: 'asc' },
     });
 
     expect(contrats).toEqual([
-      { legacyKind: 'EGGS', label: 'Contrat œufs', numberPrefix: 'OEU', slug: 'oeufs' },
-      { legacyKind: 'GROCERY', label: 'Contrat épicerie', numberPrefix: 'EPI', slug: 'epicerie' },
+      { label: 'Contrat épicerie', numberPrefix: 'EPI', slug: 'epicerie' },
+      { label: 'Contrat œufs', numberPrefix: 'OEU', slug: 'oeufs' },
     ]);
   });
 
   it('écrit le type de produits au pluriel, comme le texte de la cliente', async () => {
-    const epicerie = await prisma.extraContract.findUnique({ where: { legacyKind: 'GROCERY' }, select: { productLabel: true } });
-    const oeufs = await prisma.extraContract.findUnique({ where: { legacyKind: 'EGGS' }, select: { productLabel: true } });
+    const epicerie = await prisma.extraContract.findUnique({ where: { slug: 'epicerie' }, select: { productLabel: true } });
+    const oeufs = await prisma.extraContract.findUnique({ where: { slug: 'oeufs' }, select: { productLabel: true } });
 
     expect(epicerie.productLabel).toBe('produits d\'épicerie');
     expect(oeufs.productLabel).toBe('œufs');

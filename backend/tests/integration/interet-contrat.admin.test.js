@@ -41,7 +41,7 @@ const compte = async (champs = {}) => {
   return { ...user, cookie: `authToken=${jeton}` };
 };
 
-const interet = async (user, kind, champs = {}) => prisma.extraContractRequest.create({ data: { userId: user.id, kind, contractId: await contratDe(kind), ...champs } });
+const interet = async (user, slug, champs = {}) => prisma.extraContractRequest.create({ data: { userId: user.id, contractId: await contratDe(slug), ...champs } });
 
 async function appel(methode, chemin, { cookie, body } = {}) {
   const res = await fetch(`${base}${chemin}`, {
@@ -107,11 +107,11 @@ describe('Liste des intérêts', () => {
         price: 0, deliveredWeeks: 49, pricingGridId: grille.id, pickupLocationId: point.id,
       },
     });
-    p.oeufsCamille = await interet(camille, 'EGGS', { createdAt: new Date('2026-12-02T10:00:00Z') });
-    await interet(camille, 'GROCERY', { status: 'IN_PROGRESS' });
-    await interet(maya, 'EGGS', { createdAt: new Date('2026-12-03T10:00:00Z') });
-    await interet(parti, 'EGGS');
-    await interet(ancien, 'GROCERY', { status: 'ARCHIVED' });
+    p.oeufsCamille = await interet(camille, 'oeufs', { createdAt: new Date('2026-12-02T10:00:00Z') });
+    await interet(camille, 'epicerie', { status: 'IN_PROGRESS' });
+    await interet(maya, 'oeufs', { createdAt: new Date('2026-12-03T10:00:00Z') });
+    await interet(parti, 'oeufs');
+    await interet(ancien, 'epicerie', { status: 'ARCHIVED' });
 
     const { statut, corps } = await appel('GET', '/extra-contracts', admin);
 

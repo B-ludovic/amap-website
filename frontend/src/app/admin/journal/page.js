@@ -54,8 +54,8 @@ const ACTION_LABELS = {
   CREATE_EXTRA_CONTRACT:             'Contrat créé',
   UPDATE_EXTRA_CONTRACT:             'Contrat modifié',
   DELETE_EXTRA_CONTRACT:             'Contrat supprimé',
-  CREATE_EXTRA_CONTRACT_SEASON:      'Saison créée (œufs, épicerie)',
-  UPDATE_EXTRA_CONTRACT_SEASON:      'Saison modifiée (œufs, épicerie)',
+  CREATE_EXTRA_CONTRACT_SEASON:      'Saison créée (autres contrats)',
+  UPDATE_EXTRA_CONTRACT_SEASON:      'Saison modifiée (autres contrats)',
   OPEN_EXTRA_CONTRACT_SEASON:        'Saison ouverte aux commandes',
   CLOSE_EXTRA_CONTRACT_SEASON:       'Saison fermée aux commandes',
   CREATE_EXTRA_CONTRACT_DATE:        'Date de livraison ajoutée',
@@ -64,10 +64,10 @@ const ACTION_LABELS = {
   CREATE_EXTRA_CONTRACT_PRODUCT:     'Produit de saison ajouté',
   UPDATE_EXTRA_CONTRACT_PRODUCT:     'Produit de saison modifié',
   DELETE_EXTRA_CONTRACT_PRODUCT:     'Produit de saison retiré',
-  ACCEPT_EXTRA_CONTRACT_ORDER:       'Commande acceptée (œufs, épicerie)',
-  REJECT_EXTRA_CONTRACT_ORDER:       'Commande refusée (œufs, épicerie)',
-  UPDATE_EXTRA_CONTRACT_PAYMENT:     'Règlement pointé (œufs, épicerie)',
-  FAILED_EXTRA_CONTRACT_PAYMENT_REAUTH: 'Mot de passe refusé (règlement œufs, épicerie)',
+  ACCEPT_EXTRA_CONTRACT_ORDER:       'Commande acceptée (autres contrats)',
+  REJECT_EXTRA_CONTRACT_ORDER:       'Commande refusée (autres contrats)',
+  UPDATE_EXTRA_CONTRACT_PAYMENT:     'Règlement pointé (autres contrats)',
+  FAILED_EXTRA_CONTRACT_PAYMENT_REAUTH: 'Mot de passe refusé (règlement, autres contrats)',
 };
 
 export default function AdminJournalPage() {

@@ -119,10 +119,10 @@ beforeAll(async () => {
     },
   });
   saison = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', contractId: await contratDe('GROCERY'), label: `Épicerie ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { contractId: await contratDe('epicerie'), label: `Épicerie ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   autreSaison = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', contractId: await contratDe('GROCERY'), label: `Autre ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 1, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { contractId: await contratDe('epicerie'), label: `Autre ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 1, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   dates = [
     await prisma.extraContractDate.create({ data: { seasonId: saison.id, date: new Date('2091-06-05T22:00:00Z') } }),
@@ -172,7 +172,7 @@ describe('Contrat PDF d\'une commande épicerie', () => {
   it('se télécharge aussi pour un autre contrat, sur le texte de l\'épicerie et avec son type de produits', async () => {
     const lou = await compte();
     const oeufs = await prisma.extraContractSeason.create({
-      data: { kind: 'EGGS', contractId: await contratDe('EGGS'), label: `Œufs ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test', status: 'CLOSED' },
+      data: { contractId: await contratDe('oeufs'), label: `Œufs ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test', status: 'CLOSED' },
     });
     const date = await prisma.extraContractDate.create({ data: { seasonId: oeufs.id, date: new Date('2091-06-05T22:00:00Z') } });
     const boite = await prisma.extraContractProduct.create({ data: { seasonId: oeufs.id, label: 'Six œufs', unitPriceCents: 300 } });

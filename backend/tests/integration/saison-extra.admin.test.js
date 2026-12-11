@@ -75,8 +75,8 @@ beforeAll(async () => {
   admin = await compte('admin', 'ADMIN');
   membre = await compte('membre', 'MEMBER');
   ferme = await prisma.producer.create({ data: { name: `Ferme ${MARQUE}`, email: `${MARQUE}-ferme@example.invalid` } });
-  epicerie = await contratDe('GROCERY');
-  oeufs = await contratDe('EGGS');
+  epicerie = await contratDe('epicerie');
+  oeufs = await contratDe('oeufs');
   // Une saison prend la ferme de son contrat : le test prête la sienne, et rend ensuite celle d'avant.
   fermesAvant = await prisma.extraContract.findMany({ where: { id: { in: [epicerie, oeufs] } }, select: { id: true, producerId: true } });
   await prisma.extraContract.updateMany({ where: { id: { in: [epicerie, oeufs] } }, data: { producerId: ferme.id } });
@@ -130,7 +130,10 @@ describe('API admin des saisons œufs et épicerie', () => {
 
     const { statut, json } = await appel('POST', '/extra-contract-seasons', saisonValide(`Épicerie ${MARQUE}`));
     expect(statut).toBe(201);
-    expect(json.data).toMatchObject({ status: 'DRAFT', contractId: epicerie, kind: 'GROCERY', producerId: ferme.id, maxPaymentCount: 2 });
+    expect(json.data).toMatchObject({ status: 'DRAFT', contractId: epicerie, producerId: ferme.id, maxPaymentCount: 2 });
+    expect(json.data).not.toHaveProperty('kind');
+    const [{ kind }] = await prisma.$queryRaw`SELECT kind FROM "ExtraContractSeason" WHERE id = ${json.data.id}`;
+    expect(kind).toBeNull();
     s.saison = json.data;
 
     const [ligne] = await journal('CREATE_EXTRA_CONTRACT_SEASON');
@@ -143,7 +146,7 @@ describe('API admin des saisons œufs et épicerie', () => {
       contractId: oeufs, maxPaymentCount: 1, chequePayee: 'Ferme du test',
     });
     expect(statut).toBe(200);
-    expect(json.data).toMatchObject({ contractId: epicerie, kind: 'GROCERY', maxPaymentCount: 1 });
+    expect(json.data).toMatchObject({ contractId: epicerie, maxPaymentCount: 1 });
 
     const [ligne] = await journal('UPDATE_EXTRA_CONTRACT_SEASON');
     expect(ligne.details).toEqual({ before: { maxPaymentCount: 2 }, after: { maxPaymentCount: 1 } });
@@ -215,7 +218,7 @@ describe('API admin des saisons œufs et épicerie', () => {
     await appel('POST', `/extra-contract-seasons/${json.data.id}/products`, { label: 'Six œufs', unitPriceCents: 300 });
 
     const ouverture = await appel('PUT', `/extra-contract-seasons/${json.data.id}/status`, { status: 'OPEN' });
-    expect(ouverture).toMatchObject({ statut: 200, json: { data: { status: 'OPEN', kind: 'EGGS' } } });
+    expect(ouverture).toMatchObject({ statut: 200, json: { data: { status: 'OPEN', contractId: oeufs } } });
 
     expect((await appel('PUT', `/extra-contract-seasons/${json.data.id}/status`, { status: 'CLOSED' })).statut).toBe(200);
   });

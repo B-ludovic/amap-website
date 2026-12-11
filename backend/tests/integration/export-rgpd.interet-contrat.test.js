@@ -72,15 +72,14 @@ describe('Export RGPD des intérêts pour les contrats œufs et épicerie', () =
     const oeufs = await prisma.extraContractRequest.create({
       data: {
         userId: adherent.id,
-        kind: 'EGGS',
-        contractId: await contratDe('EGGS'),
+        contractId: await contratDe('oeufs'),
         status: 'IN_PROGRESS',
         adminNotes: NOTE_INTERNE,
         createdAt: new Date('2026-12-02T10:00:00Z'),
       },
     });
     const epicerie = await prisma.extraContractRequest.create({
-      data: { userId: adherent.id, kind: 'GROCERY', contractId: await contratDe('GROCERY'), createdAt: new Date('2026-12-05T10:00:00Z') },
+      data: { userId: adherent.id, contractId: await contratDe('epicerie'), createdAt: new Date('2026-12-05T10:00:00Z') },
     });
 
     const { jeton } = await appel('POST', '/auth/login', { body: { email: adherent.email, password: MDP } });

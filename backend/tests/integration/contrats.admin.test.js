@@ -205,7 +205,8 @@ describe('Fiche et modification', () => {
       body: { contractId: cree.data.id, label: `Pommes ${MARQUE}`, maxPaymentCount: 1, chequePayee: 'Ferme du test' },
     });
     expect(saison.statut).toBe(201);
-    expect(saison.corps.data).toMatchObject({ contractId: cree.data.id, producerId: ferme.id, kind: null });
+    expect(saison.corps.data).toMatchObject({ contractId: cree.data.id, producerId: ferme.id });
+    expect(saison.corps.data).not.toHaveProperty('kind');
 
     const changement = await appel('PUT', `/extra-contracts/${cree.data.slug}`, { body: { producerId: autreFerme.id } });
     expect(changement.corps.data.producer).toEqual({ id: autreFerme.id, name: autreFerme.name });
@@ -308,7 +309,8 @@ describe('Un contrat éteint, côté adhérent', () => {
     expect(await mesContrats(lea)).toContain(cree.data.slug);
     expect((await appel('POST', `/extra-contracts/${cree.data.slug}/interest`, { cookie: lea.cookie })).statut).toBe(201);
     const interet = await prisma.extraContractRequest.findFirst({ where: { userId: lea.id } });
-    expect(interet).toMatchObject({ contractId: cree.data.id, kind: null });
+    expect(interet).toMatchObject({ contractId: cree.data.id });
+    expect(interet).not.toHaveProperty('kind');
   });
 
   it('reste sous les yeux de qui y a un contrat accepté avec une livraison à venir', async () => {

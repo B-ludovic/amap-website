@@ -84,8 +84,7 @@ describe('Export RGPD des commandes des contrats œufs et épicerie', () => {
     ferme = await prisma.producer.create({ data: { name: `Ferme ${MARQUE}`, email: `${MARQUE}-ferme@example.invalid` } });
     saison = await prisma.extraContractSeason.create({
       data: {
-        kind: 'GROCERY',
-        contractId: await contratDe('GROCERY'),
+        contractId: await contratDe('epicerie'),
         label: 'Épicerie 2027',
         producerId: ferme.id,
         maxPaymentCount: 2,

@@ -1,12 +1,12 @@
 import { prisma } from '../../src/config/database.js';
 
-// Le contrat créé par la migration pour une sorte : les lignes de test le portent comme les vraies.
+// Les contrats créés par la migration (epicerie, oeufs), retrouvés par leur adresse.
 const ids = new Map();
 
-export async function contratDe(kind) {
-  if (!ids.has(kind)) {
-    const { id } = await prisma.extraContract.findUniqueOrThrow({ where: { legacyKind: kind }, select: { id: true } });
-    ids.set(kind, id);
+export async function contratDe(slug) {
+  if (!ids.has(slug)) {
+    const { id } = await prisma.extraContract.findUniqueOrThrow({ where: { slug }, select: { id: true } });
+    ids.set(slug, id);
   }
-  return ids.get(kind);
+  return ids.get(slug);
 }

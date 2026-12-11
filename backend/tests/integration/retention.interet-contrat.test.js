@@ -6,6 +6,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../src/config/database.js';
 import { runRetentionJob } from '../../src/jobs/dataRetention.job.js';
+import { contratDe } from '../helpers/contrats.js';
 
 const MARQUE = `retention-interet-${randomUUID()}`;
 const JOUR = 24 * 60 * 60 * 1000;
@@ -32,12 +33,12 @@ beforeAll(async () => {
   supprime = await compte('supprime', {
     emailVerified: true,
     deletedAt: new Date(Date.now() - 91 * JOUR),
-    extraContractRequests: { create: [{ kind: 'EGGS' }, { kind: 'GROCERY' }] },
+    extraContractRequests: { create: [{ contractId: await contratDe('oeufs') }, { contractId: await contratDe('epicerie') }] },
   });
   nonVerifie = await compte('non-verifie', {
     emailVerified: false,
     createdAt: new Date(Date.now() - 31 * JOUR),
-    extraContractRequests: { create: { kind: 'EGGS' } },
+    extraContractRequests: { create: { contractId: await contratDe('oeufs') } },
   });
 
   await runRetentionJob();

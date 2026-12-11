@@ -67,7 +67,7 @@ const relire = (reglement) => prisma.extraContractPayment.findUnique({ where: { 
 
 const saison = async (label) => {
   const creee = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', contractId: await contratDe('GROCERY'), label: `${label} ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { contractId: await contratDe('epicerie'), label: `${label} ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   const date = await prisma.extraContractDate.create({ data: { seasonId: creee.id, date: new Date(Date.UTC(2093, 5, 1, 22)) } });
   const produit = await prisma.extraContractProduct.create({
