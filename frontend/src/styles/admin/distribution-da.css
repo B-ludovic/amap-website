@@ -8,6 +8,16 @@
    découle de là — cibles de touche généreuses, état visible à un mètre, et le
    moins de hauteur possible avant le premier adhérent. */
 
+/* Brouillon : l'émargement est ouvert, la page publique encore vide. */
+.admin-distribution-draft {
+  margin: 10px 0 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--border-brass);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
 /* BANDE DE PROGRESSION
    Remplace les quatre tuiles de statistiques de l'ancienne page. Les mêmes
    nombres y sont, sur une seule ligne : sur une tablette en portrait, quatre

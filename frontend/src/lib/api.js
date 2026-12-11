@@ -768,6 +768,8 @@ const api = {
   },
 
   distribution: {
+    getBasket: async () => fetchAPI('/distribution/basket', { requiresAuth: true }),
+
     getList: async (weeklyBasketId, params = {}) => {
       const queryString = new URLSearchParams(params).toString();
       return fetchAPI(`/distribution/list/${weeklyBasketId}${queryString ? `?${queryString}` : ''}`, {

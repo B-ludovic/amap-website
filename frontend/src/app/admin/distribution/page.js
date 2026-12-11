@@ -29,7 +29,7 @@ export default function AdminDistributionPage() {
     setLoading(true);
     setBasketError(null);
     try {
-      const response = await api.weeklyBaskets.getCurrent();
+      const response = await api.distribution.getBasket();
       setCurrentBasket(response.data ?? null);
     } catch (error) {
       logger.error('Erreur:', error);
@@ -176,7 +176,7 @@ export default function AdminDistributionPage() {
       <div className="admin-distribution">
         <div className="admin-empty-card">
           <p className="admin-empty-card-title">Aucune distribution en cours</p>
-          <p className="admin-empty-card-note">Publiez un panier hebdomadaire pour ouvrir l’émargement.</p>
+          <p className="admin-empty-card-note">Aucun panier n’est prévu pour la prochaine distribution. Créez-le dans Panier hebdomadaire pour ouvrir l’émargement.</p>
         </div>
       </div>
     );
@@ -195,6 +195,11 @@ export default function AdminDistributionPage() {
             Émargement du {capitalize(longDate(currentBasket.distributionDate))} — semaine {currentBasket.weekNumber}.
             Chaque panier remis est enregistré aussitôt coché.
           </p>
+          {!currentBasket.isPublished && (
+            <p className="admin-distribution-draft">
+              Ce panier n’est pas encore publié : les adhérents ne le voient pas sur le site.
+            </p>
+          )}
         </div>
         <button type="button" className="admin-btn-ghost" onClick={handleExport}>
           Exporter la liste
