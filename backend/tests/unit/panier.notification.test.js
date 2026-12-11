@@ -331,3 +331,36 @@ describe('La reprise après un processus mort', () => {
     expect(base.paniers[0].notifiedCount).toBe(5);
   });
 });
+
+describe('La reprise s\'arrête au début de la distribution, 18 h 15 à Paris', () => {
+  const reprendreA = async (instant, distributionDate) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(instant));
+    envois.length = 0;
+    try {
+      poserBase({ distributionDate: new Date(distributionDate), notifyingSince: ilYA(3 * HEURES) });
+      await reprendreNotificationsPaniers();
+    } finally {
+      vi.useRealTimers();
+    }
+    return envois.length;
+  };
+
+  it('reprend le mercredi après-midi un panier publié le jour même', async () => {
+    expect(await reprendreA('2026-11-18T14:00:00Z', '2026-11-18T12:00:00Z')).toBe(1);
+  });
+
+  it('reprend un panier daté de minuit UTC, comme ceux de l\'ancien formulaire', async () => {
+    expect(await reprendreA('2026-11-18T14:00:00Z', '2026-11-18T00:00:00Z')).toBe(1);
+  });
+
+  it('reprend encore à 18 h 10 en hiver, plus à 18 h 20', async () => {
+    expect(await reprendreA('2026-11-18T17:10:00Z', '2026-11-18T12:00:00Z')).toBe(1);
+    expect(await reprendreA('2026-11-18T17:20:00Z', '2026-11-18T12:00:00Z')).toBe(0);
+  });
+
+  it('suit l\'heure d\'été : 18 h 10 reprend, 18 h 20 non', async () => {
+    expect(await reprendreA('2026-06-17T16:10:00Z', '2026-06-17T12:00:00Z')).toBe(1);
+    expect(await reprendreA('2026-06-17T16:20:00Z', '2026-06-17T12:00:00Z')).toBe(0);
+  });
+});

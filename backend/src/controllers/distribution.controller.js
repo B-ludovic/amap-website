@@ -6,6 +6,20 @@ import {
 } from '../utils/httpErrors.js';
 import { logAudit } from '../services/audit.service.js';
 import { toCsv, sendCsv } from '../utils/csv.js';
+import { getUtcDayBounds } from '../utils/closurePeriod.js';
+
+/* Le panier de la prochaine distribution, publié ou non : les bénévoles
+   émargent même si la cliente publie tard. Même bascule au jour que la page
+   publique. */
+const getDistributionBasket = asyncHandler(async (req, res) => {
+  const basket = await prisma.weeklyBasket.findFirst({
+    where: { distributionDate: { gte: getUtcDayBounds(new Date()).start } },
+    select: { id: true, distributionDate: true, weekNumber: true, year: true, isPublished: true },
+    orderBy: { distributionDate: 'asc' }
+  });
+
+  res.json({ success: true, data: basket });
+});
 
 // REQUÊTE PARTAGÉE
 async function fetchDistributionData(weeklyBasketId) {
@@ -265,6 +279,7 @@ const exportDistributionList = asyncHandler(async (req, res) => {
 });
 
 export {
+  getDistributionBasket,
   getDistributionList,
   markAsPickedUp,
   getDistributionStats,

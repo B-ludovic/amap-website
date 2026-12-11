@@ -1,5 +1,6 @@
 import express from 'express';
 import {
+  getDistributionBasket,
   getDistributionList,
   markAsPickedUp,
   getDistributionStats,
@@ -14,6 +15,7 @@ const router = express.Router();
 // Toutes les routes nécessitent une authentification admin
 router.use(authMiddleware);
 
+router.get('/basket', adminOnly, adminLimiter, getDistributionBasket);
 router.get('/list/:weeklyBasketId', adminOnly, adminLimiter, getDistributionList);
 router.put('/pickup/:pickupId', adminOnly, adminLimiter, markAsPickedUp);
 router.get('/stats/:weeklyBasketId', adminOnly, adminLimiter, getDistributionStats);

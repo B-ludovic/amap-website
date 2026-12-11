@@ -15,10 +15,12 @@
    les logs.
 
    La borne n'est pas une durée mais un événement : on ne reprend que si la
-   distribution n'a pas encore eu lieu. Passé mercredi 16 h, « voici ce que vous
-   aurez mercredi » n'a plus rien à annoncer, et vaut mieux non envoyé. */
+   distribution n'a pas encore commencé. Passé mercredi 18 h 15, « voici ce que
+   vous aurez mercredi » n'a plus rien à annoncer, et vaut mieux non envoyé. */
 
 import { prisma } from '../config/database.js';
+import { getUtcDayBounds } from '../utils/closurePeriod.js';
+import { parisIsoDay, parisMidnight } from '../utils/parisDate.js';
 import {
   reserverNotification,
   destinatairesRestants,
@@ -31,6 +33,11 @@ const itemsInclude = {
     orderBy: { id: 'asc' },
   },
 };
+
+const DEBUT_DISTRIBUTION_MINUTES = 18 * 60 + 15;
+
+// 18 h 15 à Paris, le jour de la distribution.
+const debutDistribution = (date) => new Date(parisMidnight(parisIsoDay(date)).getTime() + DEBUT_DISTRIBUTION_MINUTES * 60000);
 
 export async function reprendreNotificationsPaniers() {
   /* notifyingSince non nul est la condition qui compte : c'est la marque
@@ -45,12 +52,13 @@ export async function reprendreNotificationsPaniers() {
     where: {
       isPublished: true,
       notifyingSince: { not: null },
-      distributionDate: { gte: new Date() },
+      distributionDate: { gte: getUtcDayBounds(new Date()).start },
     },
     include: itemsInclude,
   });
+  const maintenant = new Date();
 
-  for (const panier of candidats) {
+  for (const panier of candidats.filter(({ distributionDate }) => maintenant < debutDistribution(distributionDate))) {
     const restants = await destinatairesRestants(panier);
 
     if (restants.length === 0) continue;

@@ -45,6 +45,7 @@ describe('Plafond de l\'activité admin hors de /api/admin', () => {
       'shifts.routes.js PUT /:id',
       'newsletters.routes.js POST /:id/send',
       'distribution.routes.js PUT /pickup/:pickupId',
+      'distribution.routes.js GET /basket',
       'producer-access-requests.routes.js GET /',
     ]));
     expect(noms(autres)).toEqual(expect.arrayContaining([

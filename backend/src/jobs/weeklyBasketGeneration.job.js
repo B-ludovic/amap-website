@@ -1,8 +1,4 @@
-import {
-  generateWeeklyBasket,
-  getSeasonFromDate,
-  getIsoWeekParts
-} from '../services/weeklyBasketGenerator.service.js';
+import { createWeeklyBasketDraft, getIsoWeekParts } from '../services/weeklyBasketGenerator.service.js';
 import { findClosureCovering } from '../services/closure.service.js';
 
 const DISTRIBUTION_DAY = 3;
@@ -65,19 +61,17 @@ export async function generateNextWeeklyBasket(now = new Date()) {
 
   const distributionDate = getNextDistributionDate(now);
 
-  /* Semaine fermée : aucun tirage. Sans ce garde-fou, le job publierait un
-     panier pour une semaine où aucune distribution n'a lieu. */
+  // Semaine fermée : pas de brouillon, la distribution n'a pas lieu.
   const closure = await findClosureCovering(distributionDate);
   if (closure) {
     const { weekNumber, year } = getIsoWeekParts(distributionDate);
-    console.log(`[WeeklyBasketJob] Semaine ${weekNumber}/${year} fermée : aucun panier généré`);
+    console.log(`[WeeklyBasketJob] Semaine ${weekNumber}/${year} fermée : aucun panier créé`);
     return null;
   }
 
-  const season = getSeasonFromDate(distributionDate);
-  const basket = await generateWeeklyBasket({ distributionDate, season });
-  const { year, weekNumber } = getIsoWeekParts(distributionDate);
+  // La cliente compose et publie : le job tient seulement la semaine prête.
+  const basket = await createWeeklyBasketDraft({ distributionDate });
 
-  console.log(`[WeeklyBasketJob] Panier semaine ${weekNumber}/${year} prêt pour publication`);
+  console.log(`[WeeklyBasketJob] Panier semaine ${basket.weekNumber}/${basket.year} prêt à composer`);
   return basket;
 }
