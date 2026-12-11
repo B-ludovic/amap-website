@@ -1,9 +1,12 @@
 import { prisma } from '../config/database.js';
 import { asyncHandler } from '../middlewares/error.middleware.js';
 import {
-  generateWeeklyBasket,
-  getSeasonFromDate
+  createWeeklyBasketDraft,
+  distributionDayLabel,
+  toDistributionDay,
+  weekOf
 } from '../services/weeklyBasketGenerator.service.js';
+import { findClosureCovering } from '../services/closure.service.js';
 import {
   HttpNotFoundError,
   HttpBadRequestError,
@@ -18,6 +21,16 @@ import {
   destinatairesRestants,
   lancerNotification
 } from '../services/weeklyBasketDispatch.service.js';
+
+async function refuseClosedWeek(distributionDate) {
+  if (await findClosureCovering(toDistributionDay(distributionDate))) {
+    throw new HttpConflictError(`Le ${distributionDayLabel(distributionDate)} est fermé : pas de panier cette semaine.`);
+  }
+}
+
+const weekTaken = (day) => new HttpConflictError(
+  `La semaine du ${distributionDayLabel(day)} a déjà son panier : modifiez celui-là, ou supprimez-le d'abord.`
+);
 
 // Inclusion standard des items avec leur produit éventuel
 const itemsInclude = {
@@ -203,14 +216,8 @@ const createWeeklyBasket = asyncHandler(async (req, res) => {
   }
   const { distributionDate, notes } = parsed.data;
 
-  const parsedDistributionDate = new Date(distributionDate);
-  const season = getSeasonFromDate(parsedDistributionDate);
-  const basket = await generateWeeklyBasket({
-    distributionDate: parsedDistributionDate,
-    season,
-    notes,
-    isPublished: false
-  });
+  await refuseClosedWeek(distributionDate);
+  const basket = await createWeeklyBasketDraft({ distributionDate, notes });
 
   await logAudit(req, 'CREATE_WEEKLY_BASKET', 'IMPORTANT', {
     type: 'WEEKLY_BASKET',
@@ -240,14 +247,29 @@ const updateWeeklyBasket = asyncHandler(async (req, res) => {
     throw new HttpNotFoundError('Panier hebdomadaire introuvable');
   }
 
-  const updated = await prisma.weeklyBasket.update({
-    where: { id },
-    data: {
-      ...(distributionDate && { distributionDate: new Date(distributionDate) }),
-      notes
-    },
-    include: itemsInclude
-  });
+  let moved = {};
+  if (distributionDate) {
+    const day = toDistributionDay(distributionDate);
+    const week = weekOf(day);
+    const taken = await prisma.weeklyBasket.findUnique({
+      where: { year_weekNumber: { year: week.year, weekNumber: week.weekNumber } },
+      select: { id: true }
+    });
+    if (taken && taken.id !== id) throw weekTaken(day);
+    moved = { distributionDate: day, ...week };
+  }
+
+  let updated;
+  try {
+    updated = await prisma.weeklyBasket.update({
+      where: { id },
+      data: { ...moved, notes },
+      include: itemsInclude
+    });
+  } catch (error) {
+    if (error.code === 'P2002') throw weekTaken(moved.distributionDate);
+    throw error;
+  }
 
   await logAudit(req, 'UPDATE_WEEKLY_BASKET', 'IMPORTANT', {
     type: 'WEEKLY_BASKET',
@@ -376,18 +398,12 @@ const duplicateWeeklyBasket = asyncHandler(async (req, res) => {
     throw new HttpNotFoundError('Panier introuvable');
   }
 
-  const parsedDistributionDate = new Date(distributionDate);
-  if (Number.isNaN(parsedDistributionDate.getTime())) {
+  if (Number.isNaN(new Date(distributionDate).getTime())) {
     throw new HttpBadRequestError('Date de distribution invalide');
   }
 
-  const season = getSeasonFromDate(parsedDistributionDate);
-  const duplicated = await generateWeeklyBasket({
-    distributionDate: parsedDistributionDate,
-    season,
-    notes: original.notes,
-    isPublished: false
-  });
+  await refuseClosedWeek(distributionDate);
+  const duplicated = await createWeeklyBasketDraft({ distributionDate, notes: original.notes });
 
   await logAudit(req, 'CREATE_WEEKLY_BASKET', 'IMPORTANT', {
     type: 'WEEKLY_BASKET',
