@@ -50,6 +50,9 @@ const EMPTY_FORM = {
   farmDetailLabel: '',
   farmDetail: '',
   partnerSince: '',
+  address: '',
+  representative: '',
+  siret: '',
   isActive: true
 };
 
@@ -68,6 +71,9 @@ function toForm(producer) {
     farmDetailLabel: producer.farmDetailLabel ?? '',
     farmDetail: producer.farmDetail ?? '',
     partnerSince: producer.partnerSince ?? '',
+    address: producer.address ?? '',
+    representative: producer.representative ?? '',
+    siret: producer.siret ?? '',
     isActive: producer.isActive ?? true
   };
 }
@@ -492,6 +498,64 @@ export default function AdminProducersPage() {
                     />
                   </div>
                 </div>
+              </div>
+            </div>
+
+            <div className="admin-farm-section">
+              <span className="admin-mono-label admin-farm-section-label">
+                Contrats — jamais sur la page publique
+              </span>
+
+              <div className="admin-form">
+                <div className="admin-form-field">
+                  <label htmlFor="pr-address" className="admin-field-label">Adresse (rue)</label>
+                  <input
+                    id="pr-address"
+                    type="text"
+                    className="admin-input"
+                    maxLength={200}
+                    placeholder="Ex : 12 chemin des Prés"
+                    value={form.address}
+                    onChange={setField('address')}
+                    aria-describedby="pr-address-hint"
+                  />
+                  <p id="pr-address-hint" className="admin-field-hint">
+                    Figure avec la ville sur les autres contrats, jamais sur la fiche publique.
+                  </p>
+                </div>
+
+                <div className="admin-form-row">
+                  <div className="admin-form-field">
+                    <label htmlFor="pr-representative" className="admin-field-label">Exploitant·e</label>
+                    <input
+                      id="pr-representative"
+                      type="text"
+                      className="admin-input"
+                      maxLength={120}
+                      placeholder="Ex : Camille Exemple"
+                      value={form.representative}
+                      onChange={setField('representative')}
+                      aria-describedby="pr-legal-hint"
+                    />
+                  </div>
+                  <div className="admin-form-field">
+                    <label htmlFor="pr-siret" className="admin-field-label">SIRET</label>
+                    <input
+                      id="pr-siret"
+                      type="text"
+                      inputMode="numeric"
+                      className="admin-input admin-input-mono"
+                      maxLength={20}
+                      placeholder="Ex : 123 456 789 00012"
+                      value={form.siret}
+                      onChange={setField('siret')}
+                      aria-describedby="pr-legal-hint"
+                    />
+                  </div>
+                </div>
+                <p id="pr-legal-hint" className="admin-field-hint">
+                  Imprimés sur les autres contrats, jamais sur la fiche publique.
+                </p>
               </div>
             </div>
 

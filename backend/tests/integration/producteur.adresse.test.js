@@ -1,5 +1,6 @@
-/* La rue d'une ferme, de la fenêtre admin à la base : saisie, effacée par un
-   champ vide, jamais servie par l'API publique des producteurs. */
+/* La rue, l'exploitant·e et le SIRET d'une ferme, de l'écran de l'équipe à la
+   base : saisis, effacés par un champ vide, jamais servis par l'API publique
+   des producteurs. Le SIRET s'enregistre sans espaces, 14 chiffres ou rien. */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -91,5 +92,39 @@ describe('Rue de la ferme', () => {
 
     expect((await appel('PUT', `/admin/producers/${id}`, { ...fiche, address: '' })).statut).toBe(200);
     expect((await prisma.producer.findUnique({ where: { id } })).address).toBeNull();
+  });
+});
+
+describe('Exploitant·e et SIRET de la ferme', () => {
+  const legale = { representative: '  Camille Exemple  ', siret: '123 456 789 00012' };
+
+  it('s\'enregistrent, le SIRET sans ses espaces, s\'effacent d\'un champ vide et restent hors de l\'API publique', async () => {
+    const { id } = (await prisma.producer.findUniqueOrThrow({ where: { email: fiche.email } }));
+    expect((await appel('PUT', `/admin/producers/${id}`, { ...fiche, ...legale })).statut).toBe(200);
+    expect(await prisma.producer.findUnique({ where: { id }, select: { representative: true, siret: true } }))
+      .toEqual({ representative: 'Camille Exemple', siret: '12345678900012' });
+
+    const fichePublique = (await fetch(`${base}/producers/${id}`).then((res) => res.json())).data.producer;
+    const dansLaListe = (await fetch(`${base}/producers`).then((res) => res.json())).data.producers.find((producer) => producer.id === id);
+    for (const publique of [fichePublique, dansLaListe]) {
+      expect(publique).not.toHaveProperty('representative');
+      expect(publique).not.toHaveProperty('siret');
+    }
+
+    expect((await appel('PUT', `/admin/producers/${id}`, { ...fiche, representative: '', siret: '' })).statut).toBe(200);
+    expect(await prisma.producer.findUnique({ where: { id }, select: { representative: true, siret: true } }))
+      .toEqual({ representative: null, siret: null });
+  });
+
+  it('refuse un SIRET qui n\'a pas 14 chiffres, sans toucher à la fiche', async () => {
+    const { id } = (await prisma.producer.findUniqueOrThrow({ where: { email: fiche.email } }));
+    await appel('PUT', `/admin/producers/${id}`, { ...fiche, ...legale });
+
+    for (const siret of ['123 456 789', '1234567890001A']) {
+      const refus = await appel('PUT', `/admin/producers/${id}`, { ...fiche, ...legale, siret });
+      expect(refus.statut).toBe(400);
+      expect(refus.corps.message ?? refus.corps.error?.message).toBe('SIRET : 14 chiffres');
+    }
+    expect((await prisma.producer.findUnique({ where: { id } })).siret).toBe('12345678900012');
   });
 });
