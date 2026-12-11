@@ -167,3 +167,21 @@ describe('Contrat — prix du panier', () => {
     expect(html).not.toMatch(/>49<\/td>/);
   });
 });
+
+describe('Contrat — permanences', () => {
+  const camille = { firstName: 'Camille', lastName: 'Martin', email: 'camille@example.fr' };
+
+  it('engage l\'annuel à quatre permanences, en lettres et en gras comme son PDF', () => {
+    expect(rendre(camille)).toContain(
+      'Effectuer <strong>quatre permanences</strong> les jours de la livraison pendant la saison'
+    );
+  });
+
+  it('engage la découverte à une permanence, au singulier', () => {
+    const html = rendre(camille, { ...ABONNEMENT, type: 'DISCOVERY' });
+
+    expect(html).toContain(
+      'Effectuer <strong>une permanence</strong> les jours de la livraison pendant la saison'
+    );
+  });
+});
