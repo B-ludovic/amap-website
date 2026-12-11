@@ -90,7 +90,7 @@ async function commander(adherent, { moyen, fois }) {
 }
 
 async function accepter(equipe, nom, dateDuDeuxieme) {
-  await equipe.goto(`/admin/contrats-oeufs-epicerie/saisons/${saison.id}/commandes`);
+  await equipe.goto(`/admin/contrats/saisons/${saison.id}/commandes`);
   await equipe.getByRole('button', { name: `Traiter — Adèle ${nom}` }).click();
   const fiche = equipe.getByRole('dialog', { name: `Adèle ${nom}` });
   if (dateDuDeuxieme) await fiche.getByLabel('Date du 2e règlement').fill(dateDuDeuxieme);

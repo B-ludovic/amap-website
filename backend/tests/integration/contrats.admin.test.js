@@ -153,6 +153,7 @@ describe('Création d\'un contrat', () => {
     expect(await refus({ slug: 'Pommes bio' })).toBe('Adresse : lettres sans accent, chiffres et tirets');
     expect(await refus({ slug: 'épicerie' })).toBe('Adresse : lettres sans accent, chiffres et tirets');
     expect(await refus({ slug: 'me' })).toBe('Adresse réservée');
+    expect(await refus({ slug: 'saisons' })).toBe('Adresse réservée');
     expect(await refus({ numberPrefix: 'PO' })).toBe('Préfixe : 3 lettres sans accent');
     expect(await refus({ numberPrefix: 'P0M' })).toBe('Préfixe : 3 lettres sans accent');
     expect(await refus({ productLabel: '' })).toBe('Type de produits requis');
@@ -240,6 +241,37 @@ describe('Fiche et modification', () => {
 
     const fiche = await appel('GET', `/extra-contracts/${cree.data.slug}`);
     expect(fiche.corps.data).toMatchObject({ seasonsCount: 1, productLabel: 'pommes à cidre', locks: { producer: true, productLabel: true, numberPrefix: true } });
+  });
+});
+
+describe('Vue d\'ensemble et extinction', () => {
+  it('liste chaque contrat avec sa fiche, son nombre de saisons et ses intéressés', async () => {
+    const { corps: cree } = await creer();
+
+    const { corps } = await appel('GET', '/extra-contracts');
+    expect(corps.data.contracts.find((c) => c.id === cree.data.id)).toEqual({
+      id: cree.data.id, slug: cree.data.slug, label: cree.data.label, productLabel: 'pommes', numberPrefix: cree.data.numberPrefix,
+      isVisible: false, producer: { id: ferme.id, name: ferme.name }, seasonsCount: 0, interested: 0,
+    });
+  });
+
+  it('refuse d\'éteindre un contrat tant qu\'une saison est ouverte, et le dit dans sa fiche', async () => {
+    const { corps: cree } = await creer({ isVisible: true });
+    const contrat = await prisma.extraContract.findUnique({ where: { id: cree.data.id } });
+    const { saison } = await saisonAvecCommande(contrat);
+    await prisma.extraContractSeason.update({ where: { id: saison.id }, data: { status: 'OPEN' } });
+
+    const fiche = await appel('GET', `/extra-contracts/${cree.data.slug}`);
+    expect(fiche.corps.data.openSeason).toEqual({ id: saison.id, label: saison.label });
+
+    const refus = await appel('PUT', `/extra-contracts/${cree.data.slug}`, { body: { isVisible: false } });
+    expect(refus).toMatchObject({
+      statut: 409,
+      corps: { error: { message: `La saison « ${saison.label} » est ouverte aux commandes : fermez-la avant d'éteindre le contrat.` } },
+    });
+
+    await prisma.extraContractSeason.update({ where: { id: saison.id }, data: { status: 'CLOSED' } });
+    expect((await appel('PUT', `/extra-contracts/${cree.data.slug}`, { body: { isVisible: false } })).corps.data.isVisible).toBe(false);
   });
 });
 

@@ -47,7 +47,7 @@ export default function AdminExtraSeasonSummaryPage() {
   };
 
   const back = (
-    <Link href={`/admin/contrats-oeufs-epicerie/saisons/${id}`} className="admin-btn-link admin-season-back">
+    <Link href={`/admin/contrats/saisons/${id}`} className="admin-btn-link admin-season-back">
       ‹ {summary?.season.label ?? 'Saison'}
     </Link>
   );
@@ -86,7 +86,7 @@ export default function AdminExtraSeasonSummaryPage() {
         </div>
         <div className="admin-season-actions">
           <span className="admin-extra-count">Total {euroCents(totalCents)}</span>
-          <Link href={`/admin/contrats-oeufs-epicerie/saisons/${id}/commandes`} className="admin-btn-link">
+          <Link href={`/admin/contrats/saisons/${id}/commandes`} className="admin-btn-link">
             Commandes
           </Link>
           <button type="button" className="admin-btn-primary" onClick={download} disabled={downloading}>

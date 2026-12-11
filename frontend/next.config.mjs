@@ -19,6 +19,13 @@ const nextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: SECURITY_HEADERS }];
   },
+  // L'écran « Œufs et épicerie » est devenu « Contrats ».
+  async redirects() {
+    return [
+      { source: '/admin/contrats-oeufs-epicerie', destination: '/admin/contrats', permanent: true },
+      { source: '/admin/contrats-oeufs-epicerie/saisons/:path*', destination: '/admin/contrats/saisons/:path*', permanent: true },
+    ];
+  },
 };
 
 export default nextConfig;

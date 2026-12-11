@@ -330,8 +330,8 @@ export const ExtraContractStatusSchema = z.object({
 
 // CONTRATS (ADMIN)
 
-// `me` mènerait aux routes /me de l'adhérent.
-const ADRESSES_RESERVEES = ['me'];
+// `me` mènerait aux routes /me de l'adhérent, `saisons` aux pages de saison de l'équipe.
+const ADRESSES_RESERVEES = ['me', 'saisons'];
 
 export const ExtraContractSchema = z.object({
   label:        texteRequis(80, 'Nom requis', 'Nom'),

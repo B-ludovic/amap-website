@@ -100,12 +100,20 @@ export const createContract = asyncHandler(async (req, res) => {
   });
 });
 
-// FICHE (ADMIN) : avec ce que les commandes ont figé.
+const saisonOuverte = (contractId) => prisma.extraContractSeason.findFirst({
+  where: { contractId, status: 'OPEN' },
+  select: { id: true, label: true },
+});
+
+// FICHE (ADMIN) : avec ce que les commandes ont figé et la saison ouverte, qui empêche d'éteindre.
 export const getContract = asyncHandler(async (req, res) => {
   const contrat = await contratOu404(req.params.slug);
   const saisons = await prisma.extraContractSeason.count({ where: { contractId: contrat.id } });
 
-  res.json({ success: true, data: { ...contrat, seasonsCount: saisons, locks: await verrous(contrat.id) } });
+  res.json({
+    success: true,
+    data: { ...contrat, seasonsCount: saisons, openSeason: await saisonOuverte(contrat.id), locks: await verrous(contrat.id) },
+  });
 });
 
 // MODIFICATION (ADMIN) : l'adresse ne change jamais, le reste tant que les commandes le permettent.
@@ -129,6 +137,11 @@ export const updateContract = asyncHandler(async (req, res) => {
   if (change('numberPrefix')) {
     if (fige.numberPrefix) throw new HttpConflictError('Des contrats portent déjà ce préfixe : il ne change plus.');
     await prefixeLibre(envoye.numberPrefix, avant.id);
+  }
+  // Éteint, le contrat ôterait aux adhérents de la saison ouverte l'accès à leur commande.
+  if (envoye.isVisible === false && avant.isVisible) {
+    const ouverte = await saisonOuverte(avant.id);
+    if (ouverte) throw new HttpConflictError(`La saison « ${ouverte.label} » est ouverte aux commandes : fermez-la avant d'éteindre le contrat.`);
   }
 
   // Les saisons gardent la copie de la ferme du contrat.

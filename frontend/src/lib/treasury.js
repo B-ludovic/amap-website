@@ -29,7 +29,7 @@ const extraRow = (payment) => ({
   contractLabel: payment.season.contract.label,
   member: payment.member,
   ref: payment.orderNumber,
-  href: `/admin/contrats-oeufs-epicerie/saisons/${payment.season.id}/commandes`,
+  href: `/admin/contrats/saisons/${payment.season.id}/commandes`,
   season: payment.season,
   amount: payment.amountCents / 100,
   method: payment.method,

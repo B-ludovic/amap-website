@@ -1087,6 +1087,26 @@ const api = {
       });
     },
 
+    // Contrats, côté équipe, par leur adresse.
+    getContract: async (slug) => fetchAPI(`/extra-contracts/${slug}`, { requiresAuth: true }),
+
+    createContract: async (data) => fetchAPI('/extra-contracts', {
+      method: 'POST',
+      body: data,
+      requiresAuth: true,
+    }),
+
+    updateContract: async (slug, data) => fetchAPI(`/extra-contracts/${slug}`, {
+      method: 'PUT',
+      body: data,
+      requiresAuth: true,
+    }),
+
+    deleteContract: async (slug) => fetchAPI(`/extra-contracts/${slug}`, {
+      method: 'DELETE',
+      requiresAuth: true,
+    }),
+
     updateStatus: async (id, { status, adminNotes }) => {
       return fetchAPI(`/extra-contracts/${id}/status`, {
         method: 'PUT',

@@ -49,7 +49,7 @@ export default function AdminExtraSeasonOrdersPage() {
   };
 
   const back = (
-    <Link href={`/admin/contrats-oeufs-epicerie/saisons/${id}`} className="admin-btn-link admin-season-back">
+    <Link href={`/admin/contrats/saisons/${id}`} className="admin-btn-link admin-season-back">
       ‹ {data?.season.label ?? 'Saison'}
     </Link>
   );
@@ -89,7 +89,7 @@ export default function AdminExtraSeasonOrdersPage() {
           </p>
         </div>
         <div className="admin-season-actions">
-          <Link href={`/admin/contrats-oeufs-epicerie/saisons/${id}/recapitulatif`} className="admin-btn-link">
+          <Link href={`/admin/contrats/saisons/${id}/recapitulatif`} className="admin-btn-link">
             Récapitulatif producteur
           </Link>
         </div>

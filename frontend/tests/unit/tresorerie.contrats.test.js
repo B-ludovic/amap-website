@@ -46,7 +46,7 @@ describe('Une seule liste', () => {
       ['1', 'epicerie', 'EPI-2027-001', 74],
       ['a', 'LEGUMES', '2027-00a', 74],
     ]);
-    expect(rows.find((row) => row.id === '1').href).toBe('/admin/contrats-oeufs-epicerie/saisons/s1/commandes');
+    expect(rows.find((row) => row.id === '1').href).toBe('/admin/contrats/saisons/s1/commandes');
     expect(rows.find((row) => row.id === 'a').href).toBe('/admin/abonnements');
   });
 

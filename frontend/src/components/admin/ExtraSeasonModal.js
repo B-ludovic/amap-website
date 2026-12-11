@@ -4,11 +4,10 @@ import { useState } from 'react';
 import api from '../../lib/api';
 import AdminModal from './AdminModal';
 
-// Création sans saison ; modification d'une saison existante, dont le contrat ne change plus.
+// Création pour le contrat donné ; modification d'une saison existante, dont le contrat ne change plus.
 // La ferme est celle du contrat.
-export default function ExtraSeasonModal({ season, contracts = [], onClose }) {
+export default function ExtraSeasonModal({ season, contractId = null, onClose }) {
   const [form, setForm] = useState({
-    contractId: contracts[0]?.id ?? '',
     label: season?.label ?? '',
     maxPaymentCount: season?.maxPaymentCount ?? 1,
     chequePayee: season?.chequePayee ?? '',
@@ -26,8 +25,7 @@ export default function ExtraSeasonModal({ season, contracts = [], onClose }) {
     event.preventDefault();
     setError('');
     setBusy(true);
-    const { contractId, ...fields } = form;
-    const data = { ...fields, maxPaymentCount: Number(form.maxPaymentCount) };
+    const data = { ...form, maxPaymentCount: Number(form.maxPaymentCount) };
     try {
       const response = season
         ? await api.extraContractSeasons.update(season.id, data)
@@ -47,17 +45,6 @@ export default function ExtraSeasonModal({ season, contracts = [], onClose }) {
     >
       <form onSubmit={submit}>
         <div className="admin-form">
-          {!season && (
-            <div className="admin-form-field">
-              <label htmlFor="season-contract" className="admin-field-label">Contrat *</label>
-              <select id="season-contract" className="admin-select-full" value={form.contractId} onChange={setField('contractId')}>
-                {contracts.map((contract) => (
-                  <option key={contract.id} value={contract.id}>{contract.label}</option>
-                ))}
-              </select>
-            </div>
-          )}
-
           <div className="admin-form-field">
             <label htmlFor="season-label" className="admin-field-label">Libellé *</label>
             <input

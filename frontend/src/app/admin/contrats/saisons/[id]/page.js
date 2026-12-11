@@ -98,7 +98,7 @@ export default function AdminExtraSeasonPage() {
   if (loadError) {
     return (
       <div className="admin-extra">
-        <Link href="/admin/contrats-oeufs-epicerie" className="admin-btn-link admin-season-back">‹ Œufs et épicerie</Link>
+        <Link href="/admin/contrats" className="admin-btn-link admin-season-back">‹ Contrats</Link>
         <div className="form-alert">
           <span className="form-alert-dot" />
           <span className="form-alert-text">{loadError}</span>
@@ -117,7 +117,7 @@ export default function AdminExtraSeasonPage() {
 
   return (
     <div className="admin-extra">
-      <Link href="/admin/contrats-oeufs-epicerie" className="admin-btn-link admin-season-back">‹ Œufs et épicerie</Link>
+      <Link href={`/admin/contrats/${season.contract.slug}`} className="admin-btn-link admin-season-back">‹ {season.contract.label}</Link>
 
       <div className="admin-page-head">
         <div>
@@ -130,10 +130,10 @@ export default function AdminExtraSeasonPage() {
         </div>
         <div className="admin-season-actions">
           <span className={`admin-badge ${status.tone}`}>{status.label}</span>
-          <Link href={`/admin/contrats-oeufs-epicerie/saisons/${season.id}/commandes`} className="admin-btn-link">
+          <Link href={`/admin/contrats/saisons/${season.id}/commandes`} className="admin-btn-link">
             Commandes
           </Link>
-          <Link href={`/admin/contrats-oeufs-epicerie/saisons/${season.id}/recapitulatif`} className="admin-btn-link">
+          <Link href={`/admin/contrats/saisons/${season.id}/recapitulatif`} className="admin-btn-link">
             Récapitulatif
           </Link>
           <button type="button" className="admin-btn-ghost" onClick={() => setModal({ type: 'season' })} disabled={busy}>

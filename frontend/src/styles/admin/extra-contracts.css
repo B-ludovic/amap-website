@@ -1,4 +1,4 @@
-/* ÉCRAN « ŒUFS ET ÉPICERIE » : une liste par contrat */
+/* ÉCRAN « CONTRATS » : la liste, la page d'un contrat et ses intérêts */
 
 .admin-extra-panel + .admin-extra-panel {
   margin-top: 24px;
@@ -51,6 +51,17 @@
   .admin-extra-row .admin-btn-link {
     justify-self: start;
   }
+}
+
+/* CONTRATS : la liste, puis la page d'un contrat */
+
+.admin-contract-row {
+  --admin-cols: minmax(0, 1.6fr) 190px minmax(0, 1.2fr) 64px;
+  --admin-col-gap: 16px;
+}
+
+.admin-extra-filters {
+  padding: 16px 20px 0;
 }
 
 /* SAISONS : liste en tête de l'écran, puis détail d'une saison */
@@ -141,6 +152,7 @@
 }
 
 @media (max-width: 760px) {
+  .admin-contract-row,
   .admin-season-row,
   .admin-season-date,
   .admin-season-product {
