@@ -8,7 +8,7 @@ import { CONTACT_EMAIL } from '../../constants/association';
 import ExtraOrderDetail from './ExtraOrderDetail';
 import ExtraPaymentsList from './ExtraPaymentsList';
 
-/* Contrats œufs et épicerie : l'adhérent commande quand une saison est ouverte,
+/* Contrats en plus des légumes : l'adhérent commande quand une saison est ouverte,
    suit sa commande, ou dit s'il est intéressé. La liste vient de la page ;
    onChange la relit après chaque geste. */
 export default function ExtraContractsCard({ contracts, onChange }) {
@@ -44,12 +44,12 @@ export default function ExtraContractsCard({ contracts, onChange }) {
   return (
     <article className="account-card">
       <div className="account-card-head">
-        <h2 className="account-card-title">Œufs et épicerie</h2>
+        <h2 className="account-card-title">Autres contrats</h2>
       </div>
 
       <div className="account-extra-body">
         <p className="account-extra-intro">
-          Deux contrats en plus des légumes, chacun avec son producteur. Quand une saison est
+          Des contrats en plus des légumes, chacun avec son producteur. Quand une saison est
           ouverte, commandez ici ; sinon, dites-nous s’ils vous intéressent.
         </p>
 

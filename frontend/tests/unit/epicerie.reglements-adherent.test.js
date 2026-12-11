@@ -117,8 +117,8 @@ describe('Les écrans', () => {
   });
 
   it('la page du contrat accepté la montre avant le détail, avec les styles de /compte', () => {
-    const page = lire('src/app/compte/contrat-epicerie/page.js');
+    const page = lire('src/app/compte/contrats/[slug]/page.js');
     expect(page).toContain('écrivez à l’AMAP</a>. </p> <ExtraPaymentsList payments={memberPayments(order)} /> <div className="extra-order-recap">');
-    expect(page).toContain("import '../../../styles/public/compte.css';");
+    expect(page).toContain("import '../../../../styles/public/compte.css';");
   });
 });

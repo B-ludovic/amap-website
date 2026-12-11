@@ -1,14 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useAuth } from '../../../contexts/AuthContext';
-import { useModal } from '../../../contexts/ModalContext';
-import api from '../../../lib/api';
-import { CONTACT_EMAIL } from '../../../constants/association';
-import { CONTACT_PHRASE, producerLines, rejectedNote } from '../../../lib/extraContracts';
-import { count, deliveryDay, euroCents, groupByFamily } from '../../../lib/extraContractSeasons';
+import { useAuth } from '../../../../contexts/AuthContext';
+import { useModal } from '../../../../contexts/ModalContext';
+import api from '../../../../lib/api';
+import { CONTACT_EMAIL } from '../../../../constants/association';
+import { CONTACT_PHRASE, producerLines, rejectedNote } from '../../../../lib/extraContracts';
+import { count, deliveryDay, euroCents, groupByFamily } from '../../../../lib/extraContractSeasons';
 import {
   cellKey,
   cellsTotal,
@@ -21,30 +21,32 @@ import {
   paymentTerms,
   quantitiesFromOrder,
   shortDay,
-} from '../../../lib/extraContractOrder';
-import { dayMonthYearLong } from '../../../lib/format';
-import ExtraOrderDetail from '../../../components/account/ExtraOrderDetail';
-import ExtraPaymentsList from '../../../components/account/ExtraPaymentsList';
-import '../../../styles/public/compte.css';
-import '../../../styles/public/subscription-request.css';
-import '../../../styles/public/extra-contract-order.css';
+} from '../../../../lib/extraContractOrder';
+import { dayMonthYearLong } from '../../../../lib/format';
+import ExtraOrderDetail from '../../../../components/account/ExtraOrderDetail';
+import ExtraPaymentsList from '../../../../components/account/ExtraPaymentsList';
+import '../../../../styles/public/compte.css';
+import '../../../../styles/public/subscription-request.css';
+import '../../../../styles/public/extra-contract-order.css';
 
-const SLUG = 'epicerie';
 const FORM_ID = 'extra-order-form';
-const mailto = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Contrat épicerie')}`;
+const mailtoFor = (label) => `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(label)}`;
 const METHODS = { CHEQUE: 'Chèque', TRANSFER: 'Virement' };
 const NO_METHOD = 'Choisissez un moyen de règlement.';
 
-async function readAll() {
+async function readAll(slug) {
   const [season, contracts] = await Promise.all([
-    api.extraContracts.getOpenSeason(SLUG),
+    api.extraContracts.getOpenSeason(slug),
     api.extraContracts.getMine(),
   ]);
   return {
     season: season.data.season,
-    contract: contracts.data.find((contract) => contract.slug === SLUG) ?? null,
+    contract: contracts.data.find((contract) => contract.slug === slug) ?? null,
   };
 }
+
+// Adresse inconnue ou contrat éteint : le serveur répond 404.
+const failureOf = (error) => (error.status === 404 ? 'MISSING' : 'READ');
 
 function Panel({ eyebrow, title, children, action = null }) {
   return (
@@ -64,13 +66,14 @@ function Panel({ eyebrow, title, children, action = null }) {
   );
 }
 
-export default function ContratEpiceriePage() {
+export default function ContratPage() {
+  const { slug } = useParams();
   const router = useRouter();
   const { user, loading, isAuthenticated } = useAuth();
   const { showConfirm } = useModal();
 
   const [data, setData] = useState(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState(null);
   const [quantities, setQuantities] = useState({});
   const [paymentMethod, setPaymentMethod] = useState(null);
   const [paymentCount, setPaymentCount] = useState(1);
@@ -87,21 +90,21 @@ export default function ContratEpiceriePage() {
   useEffect(() => {
     if (!isAuthenticated) return undefined;
     let cancelled = false;
-    readAll()
+    readAll(slug)
       .then((next) => { if (!cancelled) setData(next); })
-      .catch(() => { if (!cancelled) setFailed(true); });
+      .catch((error) => { if (!cancelled) setFailure(failureOf(error)); });
     return () => { cancelled = true; };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, slug]);
 
   const reload = useCallback(async () => {
     try {
-      setData(await readAll());
-    } catch {
-      setFailed(true);
+      setData(await readAll(slug));
+    } catch (error) {
+      setFailure(failureOf(error));
     }
-  }, []);
+  }, [slug]);
 
-  if (loading || !user || (!data && !failed)) {
+  if (loading || !user || (!data && !failure)) {
     return (
       <div className="subrequest-page">
         <div className="container"><p className="subrequest-lede">Chargement…</p></div>
@@ -109,15 +112,25 @@ export default function ContratEpiceriePage() {
     );
   }
 
-  if (failed) {
+  if (failure === 'READ') {
     return (
-      <Panel eyebrow="Contrat épicerie" title="Lecture impossible.">
+      <Panel eyebrow="Contrat" title="Lecture impossible.">
         <p className="subrequest-lede">Le contrat n’a pas pu être chargé. Réessayez dans un instant.</p>
       </Panel>
     );
   }
 
+  if (failure === 'MISSING' || !data.contract) {
+    return (
+      <Panel eyebrow="Contrat" title="Contrat introuvable.">
+        <p className="subrequest-lede">Ce contrat n’existe pas ou n’est plus proposé aux adhérents.</p>
+      </Panel>
+    );
+  }
+
   const { season } = data;
+  const contractLabel = data.contract.label;
+  const mailto = mailtoFor(contractLabel);
 
   if (sent) {
     return (
@@ -134,8 +147,8 @@ export default function ContratEpiceriePage() {
 
   if (view.state === 'CLOSED') {
     return (
-      <Panel eyebrow="Contrat épicerie" title="Pas de commande en cours.">
-        <p className="subrequest-lede">Le contrat épicerie n’est pas ouvert aux commandes pour l’instant.</p>
+      <Panel eyebrow={contractLabel} title="Pas de commande en cours.">
+        <p className="subrequest-lede">Ce contrat n’est pas ouvert aux commandes pour l’instant.</p>
       </Panel>
     );
   }
@@ -156,7 +169,7 @@ export default function ContratEpiceriePage() {
     };
     return (
       <Panel
-        eyebrow="Contrat épicerie"
+        eyebrow={contractLabel}
         title={title}
         action={(
           <button type="button" className="btn btn-primary btn-lg" onClick={download} disabled={downloading}>
@@ -199,7 +212,7 @@ export default function ContratEpiceriePage() {
     );
     return (
       <Panel
-        eyebrow="Contrat épicerie"
+        eyebrow={contractLabel}
         title={title}
         action={(
           <button type="button" className="btn btn-primary btn-lg" onClick={withdraw}>
@@ -221,7 +234,7 @@ export default function ContratEpiceriePage() {
 
   if (view.state === 'CONTACT') {
     return (
-      <Panel eyebrow="Contrat épicerie" title={title}>
+      <Panel eyebrow={contractLabel} title={title}>
         <p className="subrequest-lede">{CONTACT_PHRASE} <a href={mailto}>Écrire à l’AMAP</a></p>
       </Panel>
     );
@@ -229,7 +242,7 @@ export default function ContratEpiceriePage() {
 
   if (view.state === 'UNVERIFIED') {
     return (
-      <Panel eyebrow="Contrat épicerie" title={title}>
+      <Panel eyebrow={contractLabel} title={title}>
         <p className="subrequest-lede">
           Confirmez votre adresse email avant de commander : le lien se renvoie depuis votre compte.
         </p>
@@ -239,7 +252,7 @@ export default function ContratEpiceriePage() {
 
   if (view.state === 'NO_DATES') {
     return (
-      <Panel eyebrow="Contrat épicerie" title={title}>
+      <Panel eyebrow={contractLabel} title={title}>
         <p className="subrequest-lede">Toutes les livraisons de cette saison sont passées.</p>
       </Panel>
     );
@@ -267,7 +280,7 @@ export default function ContratEpiceriePage() {
     setSending(true);
     setFeedback('');
     try {
-      const response = await api.extraContracts.createOrder(SLUG, {
+      const response = await api.extraContracts.createOrder(slug, {
         seasonId: season.id,
         paymentMethod,
         paymentCount: plan.count,
@@ -289,7 +302,7 @@ export default function ContratEpiceriePage() {
     <div className="subrequest-page">
       <div className="container">
         <div className="subrequest-head">
-          <p className="eyebrow">Contrat épicerie · {season.producer.name}</p>
+          <p className="eyebrow">{contractLabel} · {season.producer.name}</p>
           <h1 className="subrequest-title">{title}</h1>
           <p className="subrequest-lede">
             Indiquez une quantité par produit et par livraison ; elle peut changer d’une livraison

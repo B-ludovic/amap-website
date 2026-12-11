@@ -112,20 +112,20 @@ describe('Entrée depuis /compte', () => {
   });
   const ouverte = { id: 's1', label: 'Contrat épicerie 2027' };
 
-  it('une saison épicerie ouverte remplace l\'intérêt par le formulaire ; les œufs n\'en ont pas encore', () => {
+  it('une saison ouverte remplace l\'intérêt par le formulaire, chaque contrat à son adresse', () => {
     const vue = extraContractsView([
       contrat('oeufs', 'Contrat œufs', { season: { id: 's2', label: 'Œufs 2027' } }),
       contrat('epicerie', 'Contrat épicerie', { season: ouverte, myRequest: { status: 'PENDING', createdAt: '2026-12-01' } }),
     ], 'contact@auxptitspois.test');
 
-    expect(vue.items[0].action).toBe('INTEREST');
+    expect(vue.items[0]).toMatchObject({ action: 'ORDER', href: '/compte/contrats/oeufs' });
     expect(vue.items[1]).toEqual({
       slug: 'epicerie',
       label: 'Contrat épicerie',
       availability: 'Commandes ouvertes',
       action: 'ORDER',
       text: 'Contrat épicerie 2027',
-      href: '/compte/contrat-epicerie',
+      href: '/compte/contrats/epicerie',
     });
   });
 

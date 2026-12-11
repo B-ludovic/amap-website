@@ -1,8 +1,9 @@
 /* Le parcours d'un contrat épicerie, de la commande à la remise à la ferme :
    l'adhérent commande, l'équipe accepte au nom de la ferme puis pointe les
    règlements, l'adhérent en lit l'état dans son espace. Une fois en chèques,
-   jusqu'à la remise et au contrat PDF ; une fois en virement. Les sessions sont
-   posées en cookie : l'écran de connexion est éprouvé par les autres parcours. */
+   jusqu'à la remise et au contrat PDF ; une fois en virement. L'ancienne adresse
+   de la page mène à la nouvelle. Les sessions sont posées en cookie : l'écran de
+   connexion est éprouvé par les autres parcours. */
 
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -78,7 +79,7 @@ async function ouvrir(browser, compte) {
 
 // 2 miels à la première livraison, 3 confitures à la seconde : 43,50 €.
 async function commander(adherent, { moyen, fois }) {
-  await adherent.goto('/compte/contrat-epicerie');
+  await adherent.goto('/compte/contrats/epicerie');
   await adherent.locator('summary', { hasText: 'Miels' }).click();
   await adherent.getByRole('textbox', { name: 'Miel de test, quantité' }).first().fill('2');
   await adherent.locator('summary', { hasText: 'Confitures' }).click();
@@ -108,7 +109,7 @@ async function ouvrirFiche(equipe, nom, numero) {
   return equipe.getByRole('dialog', { name: `Adèle ${nom} · ${numero}` });
 }
 
-const carteEpicerie = (adherent) => adherent.locator('.account-card', { has: adherent.getByRole('heading', { name: 'Œufs et épicerie' }) });
+const carteContrats = (adherent) => adherent.locator('.account-card', { has: adherent.getByRole('heading', { name: 'Autres contrats' }) });
 
 test('chèques : la commande en 2 fois devient un contrat dont les chèques sont remis à la ferme', async ({ browser }) => {
   const nom = 'Parcours Chèques';
@@ -154,7 +155,7 @@ test('chèques : la commande en 2 fois devient un contrat dont les chèques sont
 
   // L'adhérent lit l'état de ses chèques et télécharge son contrat.
   await adherent.goto('/compte');
-  const carte = carteEpicerie(adherent);
+  const carte = carteContrats(adherent);
   await expect(carte).toContainText(`2 chèques à l’ordre de « ${BENEFICIAIRE} »`);
   await expect(carte).toContainText('Vos chèques');
   const lignes = carte.locator('.account-cheques-item');
@@ -203,7 +204,7 @@ test('virement : la commande en 1 fois devient un contrat dont le virement est p
 
   // L'adhérent lit son virement reçu, avec le libellé, sur sa carte et sur la page du contrat.
   await adherent.goto('/compte');
-  const carte = carteEpicerie(adherent);
+  const carte = carteContrats(adherent);
   await expect(carte).toContainText(`1 virement sur le compte de « ${BENEFICIAIRE} »`);
   await expect(carte).toContainText('Vos virements');
   const lignes = carte.locator('.account-cheques-item');
@@ -213,6 +214,7 @@ test('virement : la commande en 1 fois devient un contrat dont le virement est p
   await expect(carte).toContainText(`Libellé à indiquer sur chaque virement : ${commande.number}.`);
 
   await adherent.goto('/compte/contrat-epicerie');
+  await adherent.waitForURL('**/compte/contrats/epicerie');
   await expect(adherent.getByText(`réglé en 1 virement sur le compte de « ${BENEFICIAIRE} »`)).toBeVisible();
 
   await adherent.context().close();

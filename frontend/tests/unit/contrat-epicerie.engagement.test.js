@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const page = readFileSync(
-  fileURLToPath(new URL('../../src/app/compte/contrat-epicerie/page.js', import.meta.url)),
+  fileURLToPath(new URL('../../src/app/compte/contrats/[slug]/page.js', import.meta.url)),
   'utf8'
 ).replace(/\s+/g, ' ');
 

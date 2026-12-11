@@ -4,14 +4,13 @@ import { memberPayments, paymentTerms } from './extraContractOrder';
 
 const SOON = 'Bientôt disponible';
 
-// Les contrats qui ont leur formulaire ; les œufs attendent le leur.
-export const ORDER_PAGES = { epicerie: '/compte/contrat-epicerie' };
+export const orderPage = (slug) => `/compte/contrats/${slug}`;
 
 const mailto = (email, subject) => `mailto:${email}?subject=${encodeURIComponent(subject)}`;
 
 export const CONTACT_PHRASE = 'Pour ce contrat, l’équipe fait le point avec vous : écrivez-nous.';
 export const SUPPORT_NOTE = 'Vous êtes accompagné·e par le Secours Catholique ? Ne passez pas par ces boutons : écrivez-nous, l’équipe fait le point avec vous.';
-export const LOAD_ERROR = 'Les contrats œufs et épicerie n’ont pas pu être chargés. Réessayez dans un instant.';
+export const LOAD_ERROR = 'Les autres contrats n’ont pas pu être chargés. Réessayez dans un instant.';
 export const ARCHIVED_NOTE = 'L’équipe a clos le suivi de votre intérêt. Vous pouvez le redire à tout moment.';
 
 const LIVE = ['PENDING', 'ACCEPTED'];
@@ -43,8 +42,7 @@ function itemView({ slug, label, contactRequired, myRequest, season, myOrder }, 
       action: myOrder.status,
       text: myOrder.season.label,
       order: { summary: orderSummary(myOrder), lines: myOrder.lines, ...(payments && { payments }) },
-      ...(!accepted && ORDER_PAGES[slug] && { href: ORDER_PAGES[slug] }),
-      ...(accepted && ORDER_PAGES[slug] && { contract: { id: myOrder.id, number: myOrder.number } }),
+      ...(accepted ? { contract: { id: myOrder.id, number: myOrder.number } } : { href: orderPage(slug) }),
     };
   }
   if (contactRequired) {
@@ -55,13 +53,13 @@ function itemView({ slug, label, contactRequired, myRequest, season, myOrder }, 
       mailto: mailto(contactEmail, label),
     };
   }
-  if (season && ORDER_PAGES[slug]) {
+  if (season) {
     return {
       ...view,
       availability: 'Commandes ouvertes',
       action: 'ORDER',
       text: season.label,
-      href: ORDER_PAGES[slug],
+      href: orderPage(slug),
       ...(myOrder?.status === 'REJECTED' && { rejected: rejectedNote(myOrder) }),
     };
   }
@@ -82,7 +80,7 @@ export function extraContractsView(contracts, contactEmail) {
   const items = contracts.map((contract) => itemView(contract, contactEmail));
   const recognized = items.some((item) => item.action === 'CONTACT');
 
-  const support = recognized ? null : { text: SUPPORT_NOTE, mailto: mailto(contactEmail, 'Contrats œufs et épicerie') };
+  const support = recognized ? null : { text: SUPPORT_NOTE, mailto: mailto(contactEmail, 'Autres contrats') };
 
   return { failed: false, message: null, items, support };
 }

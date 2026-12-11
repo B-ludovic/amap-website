@@ -1,12 +1,16 @@
 /* L'écran « Contrats » de l'équipe : un contrat créé éteint, son adresse
    proposée depuis le nom, une saison qui prend sa ferme, puis le contrat montré,
-   que l'adhérent découvre alors dans son espace. L'ancienne adresse de l'écran
-   redirige vers la nouvelle. */
+   que l'adhérent découvre alors dans son espace : introuvable tant qu'il est
+   éteint, il a ensuite sa page à son nom, se commande quand la saison s'ouvre et
+   donne son contrat PDF une fois la commande acceptée. L'ancienne adresse de
+   l'écran redirige vers la nouvelle. */
 
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { prisma } from '../helpers/base.js';
 import { creerCompte, ouvrirSession } from '../helpers/comptes.js';
+import { parisIsoDay, parisMidnight } from '../../backend/src/utils/parisDate.js';
 
 const MARQUE = `parcours-contrats-${randomUUID()}`;
 const COURT = MARQUE.slice(-6);
@@ -15,6 +19,7 @@ const comptes = { email: { startsWith: MARQUE } };
 const PREFIXE = [...MARQUE.slice(-3)].map((c) => String.fromCharCode(65 + (parseInt(c, 16) % 26))).join('');
 const NOM = `Contrat pommes ${COURT}`;
 const ADRESSE = `pommes-${COURT}`;
+const dansJours = (jours) => parisMidnight(parisIsoDay(new Date(Date.now() + jours * 24 * 60 * 60 * 1000)));
 
 let admin;
 let adherente;
@@ -27,6 +32,9 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  await prisma.extraContractPayment.deleteMany({ where: { order: { user: comptes } } });
+  await prisma.extraContractOrderLine.deleteMany({ where: { order: { user: comptes } } });
+  await prisma.extraContractOrder.deleteMany({ where: { user: comptes } });
   const contrat = await prisma.extraContract.findUnique({ where: { slug: ADRESSE } });
   if (contrat) {
     await prisma.extraContractRequest.deleteMany({ where: { contractId: contrat.id } });
@@ -35,6 +43,7 @@ test.afterAll(async () => {
   }
   if (ferme) await prisma.producer.delete({ where: { id: ferme.id } });
   if (admin) await prisma.auditLog.deleteMany({ where: { adminId: admin.id } });
+  await prisma.emailLog.deleteMany({ where: { to: { startsWith: MARQUE } } });
   await prisma.user.deleteMany({ where: comptes });
   await prisma.$disconnect();
 });
@@ -52,7 +61,7 @@ async function confirmer(page, titre) {
   await succes.getByRole('button', { name: 'OK' }).click();
 }
 
-test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ; l\'adhérente le voit alors', async ({ browser }) => {
+test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ; l\'adhérente le voit alors, le commande et télécharge son contrat', async ({ browser }) => {
   const equipe = await ouvrir(browser, admin);
   const lou = await ouvrir(browser, adherente);
 
@@ -74,6 +83,8 @@ test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ;
   await lou.goto('/compte');
   await expect(lou.getByText('Contrat épicerie', { exact: true })).toBeVisible();
   await expect(lou.getByText(NOM, { exact: true })).toHaveCount(0);
+  await lou.goto(`/compte/contrats/${ADRESSE}`);
+  await expect(lou.getByRole('heading', { name: 'Contrat introuvable.' })).toBeVisible();
 
   await equipe.getByRole('button', { name: 'Nouvelle saison' }).click();
   const saison = equipe.getByRole('dialog', { name: 'Nouvelle saison' });
@@ -89,7 +100,51 @@ test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ;
   await expect(equipe.getByText('Montré aux adhérents', { exact: true })).toBeVisible();
 
   await lou.reload();
+  await expect(lou.getByRole('heading', { name: 'Pas de commande en cours.' })).toBeVisible();
   await expect(lou.getByText(NOM, { exact: true })).toBeVisible();
+  await lou.goto('/compte');
+  const ligne = lou.locator('.account-extra', { hasText: NOM });
+  await expect(ligne).toContainText('Bientôt disponible');
+
+  // Dates et produits posés en base, comme dans le parcours épicerie.
+  const saisonPommes = await prisma.extraContractSeason.findFirstOrThrow({ where: { contract: { slug: ADRESSE } } });
+  await prisma.extraContractSeason.update({
+    where: { id: saisonPommes.id },
+    data: {
+      status: 'OPEN',
+      dates: { create: [{ date: dansJours(20) }] },
+      products: { create: [{ family: 'Pommes', label: 'Pommes de test', unitPriceCents: 450, position: 0 }] },
+    },
+  });
+
+  await lou.reload();
+  await expect(ligne).toContainText('Commandes ouvertes');
+  await ligne.getByRole('link', { name: `Remplir le contrat — ${NOM}` }).click();
+  await lou.waitForURL(`**/compte/contrats/${ADRESSE}`);
+  await expect(lou.getByText(`${NOM} · ${ferme.name}`, { exact: true })).toBeVisible();
+  await lou.locator('summary', { hasText: 'Pommes' }).click();
+  await lou.getByRole('textbox', { name: 'Pommes de test, quantité' }).fill('2');
+  await lou.getByRole('button', { name: 'Chèque', exact: true }).click();
+  await lou.getByRole('button', { name: 'M’engager à payer cette commande' }).click();
+  await expect(lou.getByRole('heading', { name: 'C’est envoyé.' })).toBeVisible();
+
+  await equipe.goto(`/admin/contrats/saisons/${saisonPommes.id}/commandes`);
+  await equipe.getByRole('button', { name: 'Traiter — Lou Contrats' }).click();
+  await equipe.getByRole('dialog', { name: 'Lou Contrats' }).getByRole('button', { name: 'Accepter', exact: true }).click();
+  await equipe.getByRole('dialog', { name: 'Accepter cette commande ?' }).getByRole('button', { name: 'OK' }).click();
+  const acceptee = equipe.getByRole('dialog', { name: 'Commande mise à jour' });
+  await expect(acceptee).toBeVisible();
+  await acceptee.getByRole('button', { name: 'OK' }).click();
+
+  await lou.goto('/compte');
+  await expect(ligne).toContainText('Contrat accepté');
+  const [telechargement] = await Promise.all([
+    lou.waitForEvent('download'),
+    ligne.getByRole('button', { name: `Télécharger mon contrat — ${NOM}` }).click(),
+  ]);
+  expect(telechargement.suggestedFilename()).toMatch(new RegExp(`^contrat-${PREFIXE}-\\d{4}-001\\.pdf$`));
+  const pdf = await readFile(await telechargement.path());
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
 
   await equipe.goto('/admin/contrats-oeufs-epicerie');
   await equipe.waitForURL('**/admin/contrats');
