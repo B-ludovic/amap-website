@@ -10,7 +10,8 @@ const bcrypt = createRequire(new URL('../../backend/package.json', import.meta.u
 export const MOT_DE_PASSE = 'Parcours-2026-sans-valeur';
 const empreinte = bcrypt.hashSync(MOT_DE_PASSE, 8);
 
-export function creerCompte({ email, prenom, nom, role = 'MEMBER' }) {
+// cgu: false donne un compte d'avant la version en vigueur des CGU.
+export function creerCompte({ email, prenom, nom, role = 'MEMBER', cgu = true }) {
   return prisma.user.create({
     data: {
       email,
@@ -19,16 +20,21 @@ export function creerCompte({ email, prenom, nom, role = 'MEMBER' }) {
       lastName: nom,
       role,
       emailVerified: true,
-      cguAcceptances: { create: { version: CGU_VERSION } },
+      ...(cgu && { cguAcceptances: { create: { version: CGU_VERSION } } }),
     },
   });
+}
+
+// Remplit et envoie l'écran de connexion déjà ouvert, sans présumer de la réponse.
+export async function envoyerConnexion(page, email) {
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(MOT_DE_PASSE);
+  await page.getByRole('button', { name: 'Se connecter' }).click();
 }
 
 // Ouvre une session par l'écran de connexion, puis attend la page `vers`.
 export async function seConnecter(page, email, vers) {
   await page.goto(`/auth/login?redirect=${encodeURIComponent(vers)}`);
-  await page.getByLabel('Email', { exact: true }).fill(email);
-  await page.getByLabel('Mot de passe', { exact: true }).fill(MOT_DE_PASSE);
-  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await envoyerConnexion(page, email);
   await page.waitForURL(`**${vers}`);
 }
