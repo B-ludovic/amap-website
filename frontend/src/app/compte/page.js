@@ -745,7 +745,8 @@ export default function ComptePage() {
                 ) : (
                   <div className="account-danger-panel">
                     <p className="account-danger-text">
-                      Action irréversible. Toutes vos données seront supprimées.
+                      Action irréversible. Vos données seront supprimées, sauf la preuve de vos
+                      contrats, gardée cinq ans.
                     </p>
                     <div className="field account-danger-field">
                       <label htmlFor="account-delete-password" className="field-label">

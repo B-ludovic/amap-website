@@ -38,7 +38,7 @@ export default function CguPage() {
         <div className="eyebrow">Informations légales</div>
         <h1 className="legal-title">Conditions générales d&apos;utilisation</h1>
         <p className="legal-date">
-          Version {CGU_VERSION} · Dernière mise à jour : 15 août 2026
+          Version {CGU_VERSION} · Dernière mise à jour : {CGU_EFFECTIVE_DATE}
         </p>
       </section>
 
@@ -361,11 +361,14 @@ export default function CguPage() {
               <div className="def-row">
                 <dt className="def-label-strong">À l&apos;initiative de l&apos;adhérent</dt>
                 <dd className="def-value">
-                  L&apos;utilisateur peut supprimer son compte depuis son profil. Cette
-                  suppression met fin à l&apos;accès à l&apos;espace adhérent ; elle n&apos;éteint
-                  pas les obligations financières et contractuelles en cours issues d&apos;un
-                  contrat d&apos;engagement AMAP signé pour la saison, ni l&apos;engagement
-                  associatif jusqu&apos;à son terme.
+                  L&apos;utilisateur peut supprimer son compte depuis son profil, sauf pendant
+                  un contrat en cours : abonnement aux paniers de légumes en attente de
+                  règlement ou en cours, ou commande d&apos;un autre contrat acceptée dont une
+                  livraison reste à venir. La demande passe alors par l&apos;équipe, qui règle
+                  la fin du contrat avec le producteur. La suppression met fin à l&apos;accès à
+                  l&apos;espace adhérent ; elle n&apos;éteint pas les obligations financières et
+                  contractuelles en cours issues d&apos;un contrat d&apos;engagement AMAP signé
+                  pour la saison, ni l&apos;engagement associatif jusqu&apos;à son terme.
                 </dd>
               </div>
               <div className="def-row">
@@ -403,9 +406,10 @@ export default function CguPage() {
               évolutions de la plateforme ou de la réglementation. Toute modification
               substantielle est portée à la connaissance des adhérents par affichage sur le site
               et notification électronique, au moins quinze (15) jours avant son entrée en
-              vigueur. L&apos;adhérent qui refuse les nouvelles CGU peut supprimer son compte dans
-              ce délai, sans que cela n&apos;affecte les engagements pris au titre du contrat
-              d&apos;engagement AMAP en cours. La version applicable est celle en vigueur à la
+              vigueur. L&apos;adhérent qui refuse les nouvelles CGU peut, dans ce délai,
+              supprimer son compte selon les conditions de l&apos;article 8, sans que cela
+              n&apos;affecte les engagements pris au titre du contrat d&apos;engagement AMAP en
+              cours. La version applicable est celle en vigueur à la
               date d&apos;utilisation du site ; les versions successives sont datées et
               numérotées.
             </p>

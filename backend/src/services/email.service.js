@@ -413,7 +413,8 @@ class EmailService {
               : ''}
             <div class="info-box">
               <h3>Ce que deviennent vos données</h3>
-              <p>Vos contrats, règlements, retraits de panier et demandes d'abonnement seront <strong>effacés définitivement le ${parisLongDate(effaceLe)}</strong>.</p>
+              <p>Vos données, dont vos retraits de panier et demandes d'abonnement, seront <strong>effacées définitivement le ${parisLongDate(effaceLe)}</strong>.</p>
+              <p>Si vous avez eu un contrat, une preuve en est gardée à part pendant cinq ans après la suppression de votre compte ou la fin de votre dernier contrat : vos nom et courriel, les CGU acceptées, vos contrats et vos règlements. Aucune page du site ne l'affiche.</p>
               <p>Les recettes et lettres d'information que vous avez rédigées pour l'association restent en ligne : elles appartiennent à l'AMAP, et ne portent plus votre nom.</p>
             </div>
             <div class="warning">Cette suppression n'est pas ce que vous vouliez ? Écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a> avant cette date : passé ce délai, plus rien ne pourra être rétabli.</div>

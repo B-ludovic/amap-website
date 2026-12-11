@@ -60,7 +60,7 @@ async function prefixeLibre(numberPrefix, saufId = null) {
 // Course entre deux enregistrements : la contrainte unique tranche.
 const doublon = (erreur) => {
   if (erreur?.code !== 'P2002') throw erreur;
-  throw new HttpConflictError('Adresse ou préfixe déjà pris par un autre contrat');
+  throw new HttpConflictError('Nom ou préfixe déjà pris par un autre contrat');
 };
 
 /* Ce que les commandes figent : la ferme dès la première, le type de produits
@@ -78,7 +78,7 @@ export const createContract = asyncHandler(async (req, res) => {
   if (data.producerId) await fermeExistante(data.producerId);
 
   const adresse = await prisma.extraContract.findUnique({ where: { slug: data.slug }, select: { label: true } });
-  if (adresse) throw new HttpConflictError(`L'adresse « ${data.slug} » est déjà celle du « ${adresse.label} »`);
+  if (adresse) throw new HttpConflictError(`« ${adresse.label} » a déjà cette page : changez le nom, par exemple en y ajoutant la ferme`);
   await prefixeLibre(data.numberPrefix);
 
   const contrat = await prisma.extraContract.create({ data, select: FICHE }).catch(doublon);

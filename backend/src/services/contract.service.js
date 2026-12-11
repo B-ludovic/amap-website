@@ -225,8 +225,8 @@ class ContractService {
        annoncé la saison précédente à un adhérent qui signe la suivante. */
     const contractYear = parisYear(subscription.startDate);
 
-    // Nombre de permanences (exemple: 2 permanences par défaut, à adapter selon vos règles)
-    const permanences = subscription.type === 'ANNUAL' ? '2 à 3' : '1';
+    // En lettres, comme son contrat.
+    const permanences = subscription.type === 'ANNUAL' ? 'quatre permanences' : 'une permanence';
 
     // Champ manquant : ligne laissée vide pour rester remplissable à la main sur le papier
     const address = user.address || '';

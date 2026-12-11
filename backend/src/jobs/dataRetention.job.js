@@ -1,6 +1,7 @@
 import { prisma } from '../config/database.js';
 import { logAudit } from '../services/audit.service.js';
 import { safeMessage } from '../utils/safeMessage.js';
+import { ACCOUNT_ARCHIVE_RETENTION_YEARS, ARCHIVE_SELECT, HAS_CONTRACT, buildAccountArchive } from '../services/accountArchive.service.js';
 
 /* Exportée : l'accusé de suppression annonce cette date à l'adhérent, et deux
    exemplaires de ce nombre finiraient par diverger. */
@@ -64,17 +65,47 @@ const daysAgo = (days) => {
    restauré (deletedAt remis à null) entre la lecture et la suppression échappe
    à la purge au lieu d'être emporté avec toutes ses données. */
 async function purgeUsersMatching(userWhere) {
-  const results = await prisma.$transaction([
+  /* Lue hors transaction : dans une transaction interactive, Prisma charge ces
+     relations en parallèle sur une seule connexion, ce que pg 9 refusera. */
+  const withContract = await prisma.user.findMany({
+    where: { AND: [userWhere, HAS_CONTRACT] },
+    select: { id: true, ...ARCHIVE_SELECT },
+  });
+  const ids = withContract.map(({ id }) => id);
+  // Un compte à contrat absent de cette lecture attend le passage suivant : aucun ne part sans fiche.
+  const purgeable = { AND: [userWhere, { OR: [{ id: { in: ids } }, { NOT: HAS_CONTRACT }] }] };
+
+  return prisma.$transaction(async (tx) => {
+    const count = await deleteUsersMatching(tx, purgeable);
+
+    // Un compte restauré pendant la purge reste en base : il n'a pas de fiche.
+    const stillThere = new Set((await tx.user.findMany({
+      where: { id: { in: ids } },
+      select: { id: true },
+    })).map(({ id }) => id));
+    const now = new Date();
+    const archives = withContract
+      .filter(({ id }) => !stillThere.has(id))
+      .map(({ id, deletedAt, ...user }) => buildAccountArchive({ ...user, deletedAt: deletedAt ?? now }));
+    if (archives.length) await tx.accountArchive.createMany({ data: archives });
+
+    return { count, archived: archives.length };
+  }, { timeout: 60_000 });
+}
+
+async function deleteUsersMatching(tx, userWhere) {
+  // Séquentiel : les instructions d'une transaction interactive passent une à une sur la même connexion.
+  const steps = [
     // Données liées aux abonnements
-    prisma.weeklyPickup.deleteMany({ where: { subscription: { user: userWhere } } }),
-    prisma.subscriptionPause.deleteMany({ where: { subscription: { user: userWhere } } }),
-    prisma.payment.deleteMany({ where: { subscription: { user: userWhere } } }),
-    prisma.subscription.deleteMany({ where: { user: userWhere } }),
-    prisma.subscriptionRequest.deleteMany({ where: { user: userWhere } }),
-    prisma.extraContractRequest.deleteMany({ where: { user: userWhere } }),
-    prisma.extraContractPayment.deleteMany({ where: { order: { user: userWhere } } }),
-    prisma.extraContractOrderLine.deleteMany({ where: { order: { user: userWhere } } }),
-    prisma.extraContractOrder.deleteMany({ where: { user: userWhere } }),
+    () => tx.weeklyPickup.deleteMany({ where: { subscription: { user: userWhere } } }),
+    () => tx.subscriptionPause.deleteMany({ where: { subscription: { user: userWhere } } }),
+    () => tx.payment.deleteMany({ where: { subscription: { user: userWhere } } }),
+    () => tx.subscription.deleteMany({ where: { user: userWhere } }),
+    () => tx.subscriptionRequest.deleteMany({ where: { user: userWhere } }),
+    () => tx.extraContractRequest.deleteMany({ where: { user: userWhere } }),
+    () => tx.extraContractPayment.deleteMany({ where: { order: { user: userWhere } } }),
+    () => tx.extraContractOrderLine.deleteMany({ where: { order: { user: userWhere } } }),
+    () => tx.extraContractOrder.deleteMany({ where: { user: userWhere } }),
 
     /* Le contenu associatif survit à son auteur. Une recette et une newsletter
        ne sont pas les données personnelles d'un adhérent : ce sont les pages
@@ -89,22 +120,35 @@ async function purgeUsersMatching(userWhere) {
        chemin de suppression d'un compte. Elles restent parce qu'elles disent
        l'intention à l'endroit où on la lit : ce job est celui qui détruit, il
        doit énoncer ce qu'il choisit de ne pas détruire. */
-    prisma.newsletter.updateMany({ where: { author: userWhere }, data: { createdBy: null } }),
-    prisma.recipe.updateMany({ where: { author: userWhere }, data: { authorId: null } }),
+    () => tx.newsletter.updateMany({ where: { author: userWhere }, data: { createdBy: null } }),
+    () => tx.recipe.updateMany({ where: { author: userWhere }, data: { authorId: null } }),
 
-    prisma.user.deleteMany({ where: userWhere }),
-  ]);
+    () => tx.user.deleteMany({ where: userWhere }),
+  ];
 
-  return results[results.length - 1].count;
+  let result;
+  for (const step of steps) result = await step();
+
+  return result.count;
 }
 
 async function purgeDeletedAccounts() {
   const cutoff = daysAgo(DELETED_ACCOUNT_RETENTION_DAYS);
 
-  const count = await purgeUsersMatching({ deletedAt: { not: null, lte: cutoff } });
+  const { count, archived } = await purgeUsersMatching({ deletedAt: { not: null, lte: cutoff } });
   if (count > 0) {
-    await logAudit(null, 'PURGE_USER_DATA', 'CRITICAL', { type: 'USER', label: 'Comptes supprimés depuis plus de 90 jours' }, { count, retentionDays: DELETED_ACCOUNT_RETENTION_DAYS });
-    console.log(`[RetentionJob] ${count} compte(s) supprimé(s) définitivement (>90j)`);
+    await logAudit(null, 'PURGE_USER_DATA', 'CRITICAL', { type: 'USER', label: 'Comptes supprimés depuis plus de 90 jours' }, { count, archived, retentionDays: DELETED_ACCOUNT_RETENTION_DAYS });
+    console.log(`[RetentionJob] ${count} compte(s) supprimé(s) définitivement (>90j), ${archived} archivé(s)`);
+  }
+
+  return count;
+}
+
+async function purgeExpiredArchives() {
+  const { count } = await prisma.accountArchive.deleteMany({ where: { eraseAfter: { lte: new Date() } } });
+  if (count > 0) {
+    await logAudit(null, 'PURGE_USER_DATA', 'IMPORTANT', { type: 'ACCOUNT_ARCHIVE', label: 'Archives de comptes échues' }, { count, retentionYears: ACCOUNT_ARCHIVE_RETENTION_YEARS });
+    console.log(`[RetentionJob] ${count} archive(s) de compte effacée(s) (>${ACCOUNT_ARCHIVE_RETENTION_YEARS} ans)`);
   }
 
   return count;
@@ -113,7 +157,7 @@ async function purgeDeletedAccounts() {
 async function purgeUnverifiedAccounts() {
   const cutoff = daysAgo(UNVERIFIED_ACCOUNT_RETENTION_DAYS);
 
-  const count = await purgeUsersMatching({
+  const { count } = await purgeUsersMatching({
     emailVerified: false,
     deletedAt: null,
     createdAt: { lte: cutoff },
@@ -289,7 +333,7 @@ async function purgeAuditLogs() {
 }
 
 /* Le passage laisse une trace même quand il n'a rien trouvé à purger, et c'est
-   tout l'intérêt de cette ligne : les huit purges ci-dessus ne journalisent que
+   tout l'intérêt de cette ligne : les neuf purges ci-dessus ne journalisent que
    sous « count > 0 », si bien qu'un journal muet ne disait pas si le job avait
    tourné à vide ou n'avait pas tourné du tout. Or les deux se ressemblent
    exactement, et l'un des deux est une panne.
@@ -304,6 +348,7 @@ export async function runRetentionJob() {
     // Séquentiel, comme avant : l'ordre des clés est celui des appels.
     const counts = {
       deletedAccounts: await purgeDeletedAccounts(),
+      expiredArchives: await purgeExpiredArchives(),
       unverifiedAccounts: await purgeUnverifiedAccounts(),
       contactMessages: await purgeContactMessages(),
       producerInquiries: await purgeProducerInquiries(),

@@ -24,7 +24,7 @@ export default function MentionsLegalesPage() {
       <section className="legal-hero">
         <div className="eyebrow">Informations légales</div>
         <h1 className="legal-title">Mentions légales</h1>
-        <p className="legal-date">Dernière mise à jour : 30 mars 2026</p>
+        <p className="legal-date">Dernière mise à jour : 12 décembre 2026</p>
       </section>
 
       <section className="legal-body">
@@ -158,6 +158,10 @@ export default function MentionsLegalesPage() {
                 </a>
               </div>
             </div>
+            <p className="legal-text">
+              Les serveurs de Vercel et de Render sont à Francfort (Allemagne). Ces deux
+              sociétés sont établies aux États-Unis et peuvent y traiter les données du site.
+            </p>
           </section>
 
           {/* Cookies */}
@@ -343,8 +347,8 @@ export default function MentionsLegalesPage() {
             <h2 className="legal-h2">Données personnelles</h2>
             <p className="legal-text legal-text-loose">
               Les informations collectées sur ce site servent à gérer votre compte, vos
-              contrats (paniers, œufs, épicerie) et leurs règlements, les distributions et les
-              permanences, à vous écrire au sujet de ces contrats et, si vous l&apos;avez
+              contrats (paniers de légumes et produits des autres fermes partenaires) et leurs
+              règlements, les distributions et les permanences, à vous écrire au sujet de ces contrats et, si vous l&apos;avez
               demandé, à vous envoyer la lettre d&apos;information. En dehors du producteur, qui
               reçoit le contrat qui le concerne, et des prestataires nommés sur cette page,
               elles ne sont transmises à personne.
@@ -358,6 +362,14 @@ export default function MentionsLegalesPage() {
               <div className="split-row">
                 <dt className="split-label">Compte supprimé</dt>
                 <dd className="split-value">90 jours</dd>
+              </div>
+              <div className="split-row">
+                <dt className="split-label">
+                  Preuve des contrats d&apos;un compte supprimé (nom, courriel, CGU acceptées,
+                  contrats et règlements), comptée depuis la suppression ou la fin du dernier
+                  contrat si elle est plus tardive
+                </dt>
+                <dd className="split-value">5 ans</dd>
               </div>
               <div className="split-row">
                 <dt className="split-label">Inscription jamais confirmée</dt>
@@ -404,8 +416,8 @@ export default function MentionsLegalesPage() {
               </div>
             </dl>
             <p className="legal-text legal-text-loose">
-              Les données liées à un abonnement en cours sont conservées le temps de la
-              relation contractuelle, puis suivent le délai applicable au compte.
+              Les données liées à un contrat en cours sont conservées le temps de la
+              relation contractuelle, puis suivent les délais ci-dessus.
             </p>
 
             <p className="legal-text legal-text-spaced">

@@ -22,15 +22,41 @@ describe('Mentions légales', () => {
 
   it('donnent toutes les finalités et nomment le producteur parmi les destinataires', () => {
     expect(page).toContain(
-      'servent à gérer votre compte, vos contrats (paniers, œufs, épicerie) et leurs règlements, les distributions et les permanences'
+      'servent à gérer votre compte, vos contrats (paniers de légumes et produits des autres fermes partenaires) et leurs règlements, les distributions et les permanences'
     );
     expect(page).toContain('En dehors du producteur, qui reçoit le contrat qui le concerne, et des prestataires nommés sur cette page');
     expect(page).not.toMatch(/jamais transmises|destinées uniquement/);
   });
 
+  it('datent leur dernière mise à jour du 12 décembre 2026', () => {
+    expect(page).toContain('<p className="legal-date">Dernière mise à jour : 12 décembre 2026</p>');
+  });
+
+  it('disent où sont les serveurs des hébergeurs et que ces sociétés peuvent traiter les données aux États-Unis', () => {
+    expect(page).toContain(
+      'Les serveurs de Vercel et de Render sont à Francfort (Allemagne). Ces deux sociétés sont établies aux États-Unis et peuvent y traiter les données du site.'
+    );
+  });
+
   it('nomment Cloudflare parmi les services tiers', () => {
     expect(page).toContain('<dt className="def-label-strong">Cloudflare</dt>');
     expect(page).toContain('passent par les serveurs de Cloudflare, Inc.');
+  });
+
+  it('gardent cinq ans la preuve des contrats d\'un compte supprimé', () => {
+    const texte = page.replace(/&apos;/g, '\'');
+    expect(texte).toContain(
+      'Preuve des contrats d\'un compte supprimé (nom, courriel, CGU acceptées, contrats et règlements), '
+      + 'comptée depuis la suppression ou la fin du dernier contrat si elle est plus tardive </dt> '
+      + '<dd className="split-value">5 ans</dd>'
+    );
+    expect(texte).toContain('<dt className="split-label">Compte supprimé</dt> <dd className="split-value">90 jours</dd>');
+  });
+
+  it('font suivre aux données d\'un contrat en cours les délais de la liste', () => {
+    expect(page).toContain(
+      'Les données liées à un contrat en cours sont conservées le temps de la relation contractuelle, puis suivent les délais ci-dessus.'
+    );
   });
 
   it('ne promettent un an qu\'aux messages de contact lus', () => {

@@ -1,6 +1,6 @@
 /* Trace de passage du job de rétention.
 
-   Les huit purges ne journalisent que sous « count > 0 ». Un registre muet ne
+   Les neuf purges ne journalisent que sous « count > 0 ». Un registre muet ne
    disait donc pas si le job avait tourné sans rien trouver ou n'avait pas tourné
    du tout — deux situations indiscernables dont l'une est une panne. Ce que ces
    tests protègent, c'est la ligne de fin de passage, celle qui est écrite quoi
@@ -16,46 +16,66 @@ const { base } = vi.hoisted(() => ({ base: {} }));
 vi.mock('../../src/config/database.js', () => {
   const efface = (table) => async () => ({ count: base[table] ?? 0 });
 
-  return {
-    prisma: {
-      $transaction: async (operations) => {
-        if (base.transactionThrows) throw new Error('transaction interrompue');
+  const prisma = {
+    $transaction: async (travail) => {
+      if (base.transactionThrows) throw new Error('transaction interrompue');
 
-        return Promise.all(operations);
+      return travail(prisma);
+    },
+    /* purgeUsersMatching ne retient que le décompte de la DERNIÈRE opération
+       de sa transaction, celle qui supprime les comptes. Les autres lignes
+       effacent des données liées et ne pèsent pas dans le résultat. */
+    accountArchive: {
+      createMany: async ({ data }) => {
+        (base.fiches ??= []).push(...data);
+        return { count: data.length };
       },
-      /* purgeUsersMatching ne retient que le décompte de la DERNIÈRE opération
-         de sa transaction, celle qui supprime les comptes. Les autres lignes
-         effacent des données liées et ne pèsent pas dans le résultat. */
-      weeklyPickup: { deleteMany: efface('rien') },
-      subscriptionPause: { deleteMany: efface('rien') },
-      payment: { deleteMany: efface('rien') },
-      subscription: { deleteMany: efface('rien') },
-      subscriptionRequest: { deleteMany: efface('orphanRequests'), count: async () => 0 },
-      extraContractRequest: { deleteMany: efface('rien') },
-      extraContractPayment: { deleteMany: efface('rien') },
-      extraContractOrderLine: { deleteMany: efface('rien') },
-      extraContractOrder: { deleteMany: efface('rien') },
-      newsletter: { updateMany: efface('rien') },
-      recipe: { updateMany: efface('rien') },
-      user: { deleteMany: efface('users') },
-      contactMessage: { deleteMany: efface('contactMessages'), count: async () => 0 },
-      producerInquiry: { deleteMany: efface('producerInquiries'), count: async () => 0 },
-      emailLog: { deleteMany: efface('emailLogs') },
-      emailSuppression: { deleteMany: efface('emailSuppressions') },
-      auditLog: {
-        deleteMany: async ({ where }) => {
-          base.filtreAudit = where;
-          return { count: base.auditLogs ?? 0 };
-        },
+      deleteMany: efface('archives'),
+    },
+    weeklyPickup: { deleteMany: efface('rien') },
+    subscriptionPause: { deleteMany: efface('rien') },
+    payment: { deleteMany: efface('rien') },
+    subscription: { deleteMany: efface('rien') },
+    subscriptionRequest: { deleteMany: efface('orphanRequests'), count: async () => 0 },
+    extraContractRequest: { deleteMany: efface('rien') },
+    extraContractPayment: { deleteMany: efface('rien') },
+    extraContractOrderLine: { deleteMany: efface('rien') },
+    extraContractOrder: { deleteMany: efface('rien') },
+    newsletter: { updateMany: efface('rien') },
+    recipe: { updateMany: efface('rien') },
+    user: {
+      deleteMany: async ({ where }) => {
+        (base.filtresComptes ??= []).push(where);
+        return { count: base.users ?? 0 };
+      },
+      // Servis une seule fois : au passage des comptes supprimés, pas à celui des non vérifiés.
+      findMany: async ({ where }) => {
+        const cle = where.AND ? 'candidats' : 'restants';
+        const lignes = base[cle] ?? [];
+        base[cle] = [];
+        return lignes;
+      },
+    },
+    contactMessage: { deleteMany: efface('contactMessages'), count: async () => 0 },
+    producerInquiry: { deleteMany: efface('producerInquiries'), count: async () => 0 },
+    emailLog: { deleteMany: efface('emailLogs') },
+    emailSuppression: { deleteMany: efface('emailSuppressions') },
+    auditLog: {
+      deleteMany: async ({ where }) => {
+        base.filtreAudit = where;
+        return { count: base.auditLogs ?? 0 };
       },
     },
   };
+
+  return { prisma };
 });
 
 const { logAudit } = vi.hoisted(() => ({ logAudit: vi.fn() }));
 vi.mock('../../src/services/audit.service.js', () => ({ logAudit }));
 
 const { runRetentionJob } = await import('../../src/jobs/dataRetention.job.js');
+const { HAS_CONTRACT } = await import('../../src/services/accountArchive.service.js');
 
 // Les lignes écrites par le job, hors celles des purges individuelles.
 const passages = () => logAudit.mock.calls.filter(([, action]) => action.startsWith('RETENTION_JOB'));
@@ -107,6 +127,7 @@ describe('Le décompte rapporté est celui des suppressions réelles', () => {
       emailLogs: 40,
       emailSuppressions: 4,
       auditLogs: 6,
+      archives: 7,
     });
 
     await runRetentionJob();
@@ -121,7 +142,8 @@ describe('Le décompte rapporté est celui des suppressions réelles', () => {
     expect(details.emailLogs).toBe(40);
     expect(details.emailSuppressions).toBe(4);
     expect(details.auditLogs).toBe(6);
-    expect(details.total).toBe(63);
+    expect(details.expiredArchives).toBe(7);
+    expect(details.total).toBe(70);
   });
 });
 
@@ -169,5 +191,37 @@ describe('Un passage interrompu se distingue d\'un passage à vide', () => {
     base.transactionThrows = true;
 
     await expect(runRetentionJob()).rejects.toThrow('transaction interrompue');
+  });
+});
+
+describe('La fiche suit les comptes réellement effacés', () => {
+  const candidat = (id) => ({
+    id,
+    firstName: 'Archive',
+    lastName: id,
+    email: `${id}@example.invalid`,
+    deletedAt: new Date('2026-01-01T00:00:00Z'),
+    cguAcceptances: [],
+    subscriptions: [{ endDate: new Date('2026-06-30T00:00:00Z') }],
+    extraContractOrders: [],
+  });
+
+  it('n\'écrit pas de fiche pour un compte restauré pendant la purge', async () => {
+    Object.assign(base, { users: 1, candidats: [candidat('efface'), candidat('restaure')], restants: [{ id: 'restaure' }] });
+
+    await runRetentionJob();
+
+    expect(base.fiches.map(({ lastName }) => lastName)).toEqual(['efface']);
+    const purge = logAudit.mock.calls.find(([, action, , target]) => action === 'PURGE_USER_DATA' && target.type === 'USER');
+    expect(purge[4]).toMatchObject({ count: 1, archived: 1 });
+  });
+
+  it('n\'efface un compte à contrat que s\'il figure dans la lecture des fiches', async () => {
+    Object.assign(base, { candidats: [candidat('lu')] });
+
+    await runRetentionJob();
+
+    const [filtre] = base.filtresComptes;
+    expect(filtre.AND[1]).toEqual({ OR: [{ id: { in: ['lu'] } }, { NOT: HAS_CONTRACT }] });
   });
 });

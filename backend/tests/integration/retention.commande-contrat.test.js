@@ -86,6 +86,7 @@ afterAll(async () => {
   await prisma.extraContractOrderLine.deleteMany({ where: { order: { userId: { in: ids } } } });
   await prisma.extraContractOrder.deleteMany({ where: { userId: { in: ids } } });
   await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  await prisma.accountArchive.deleteMany({ where: { email: { startsWith: MARQUE } } });
   if (saison) await prisma.extraContractSeason.delete({ where: { id: saison.id } });
   if (ferme) await prisma.producer.delete({ where: { id: ferme.id } });
   if (debut) {

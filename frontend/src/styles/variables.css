@@ -35,7 +35,7 @@
   /* ---------- TEXTE ---------- */
   --text-primary: #1F2421;      /* noir verdi */
   --text-secondary: #4A5148;
-  --text-light: #8A8B80;
+  --text-light: #6A6B61;        /* AA 4,5:1 jusque sur le fond des étiquettes */
   --white: #ffffff;
 
   /* ---------- FILETS ET BORDURES ---------- */
@@ -140,7 +140,7 @@
   --input-transition: border-color 150ms;
 
   --field-bg: #FDFBF7;            /* crème plus clair que la page */
-  --field-placeholder: #B3B0A4;
+  --field-placeholder: #757267;   /* AA 4,5:1 jusque sur la crème des recherches */
   --field-focus-ring: rgba(181, 72, 31, 0.15);
   /* Assez rouge pour ne pas se confondre avec le terracotta. */
   --error-text: #AE2924;
