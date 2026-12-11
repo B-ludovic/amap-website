@@ -82,6 +82,9 @@ export const ProducerSchema = z.object({
   farmDetail:      z.string().max(200, 'Détail : 200 caractères maximum').optional().or(z.literal('')),
   partnerSince:    emptyToUndefined(z.coerce.number().int().min(1900, 'Année invalide').max(2200, 'Année invalide')),
   address:         z.string().trim().max(200, 'Adresse : 200 caractères maximum').optional().or(z.literal('')),
+  representative:  z.string().trim().max(120, 'Exploitant·e : 120 caractères maximum').optional().or(z.literal('')),
+  // Saisi groupé ou non, enregistré sans espaces.
+  siret:           z.string().transform((v) => v.replace(/\s/g, '')).pipe(z.string().regex(/^(\d{14})?$/, 'SIRET : 14 chiffres')).optional(),
 });
 
 export const UpdateProducerSchema = ProducerSchema.partial().extend({

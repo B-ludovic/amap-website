@@ -418,6 +418,9 @@ model Producer {
 
   // Rue de la ferme : imprimée sur les contrats annexes, absente de la page publique.
   address         String?
+  // Exploitant·e et SIRET : imprimés sur les autres contrats, absents de la page publique.
+  representative  String?
+  siret           String?   // 14 chiffres, sans espaces
 
   products    Product[]
   absences    ProducerAbsence[]

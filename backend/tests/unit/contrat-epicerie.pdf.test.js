@@ -37,7 +37,10 @@ const commande = (champs = {}) => ({
     contract: { productLabel: 'produits d\'épicerie' },
     chequePayee: 'Les trois parcelles',
     maxPaymentCount: 2,
-    producer: { name: 'Ferme du test', address: '3 chemin du Test', postalCode: '45300', city: 'Testville', email: 'ferme@example.fr', phone: null },
+    producer: {
+      name: 'Ferme du test', address: '3 chemin du Test', postalCode: '45300', city: 'Testville', email: 'ferme@example.fr', phone: null,
+      representative: null, siret: null, certification: 'ORGANIC',
+    },
     dates: DATES,
   },
   // Dans le désordre : le tableau suit le rang du catalogue, pas l'ordre des lignes.
@@ -199,5 +202,33 @@ describe('Un autre contrat, sur le même texte', () => {
 
     expect(texte).toContain('CONTRAT D\'ENGAGEMENT PRODUITS DE L’ABEILLE 2027');
     expect(texte).toContain('La distribution des produits de l’abeille se déroulera');
+  });
+});
+
+describe('La ferme du contrat : exploitant·e, SIRET et mention bio', () => {
+  const deLaFerme = (champs) => commande({ season: { ...commande().season, producer: { ...commande().season.producer, ...champs } } });
+  const texteAvec = (champs) => texteDe(renderExtraContractHtml(deLaFerme(champs)));
+
+  it('imprime l\'exploitant·e et le SIRET comme le contrat légumes : sous l\'adresse en tête, avec la ferme et sous le courriel à la signature', () => {
+    const texte = texteAvec({ representative: 'Camille Exemple', siret: '12345678900012' });
+
+    expect(texte).toContain('PRODUCTEUR Ferme du test 3 chemin du Test 45300 Testville Représenté par Camille Exemple ferme@example.fr ADHERENT');
+    expect(texte).toContain('Signature du producteur : Ferme du test / Camille Exemple 3 chemin du Test 45300 Testville ferme@example.fr Siret 123 456 789 000 12');
+  });
+
+  it('n\'imprime ni « Représenté par » ni « Siret » pour une ferme qui ne les a pas', () => {
+    const texte = texteAvec({});
+
+    expect(texte).toContain('Signature du producteur : Ferme du test 3 chemin du Test 45300 Testville ferme@example.fr');
+    expect(texte).not.toMatch(/Représenté par|Siret|Ferme du test \//);
+  });
+
+  it('dit « certifiés BIO » pour une ferme certifiée AB, « en conversion bio » pour une ferme en conversion, rien pour les autres', () => {
+    const engagement = (certification) => texteAvec({ certification }).match(/Livrer aux dates définies des produits [^,]*(, [^,]*)?, frais/)[0];
+
+    expect(engagement('ORGANIC')).toBe('Livrer aux dates définies des produits certifiés BIO, de qualité, frais');
+    expect(engagement('CONVERSION')).toBe('Livrer aux dates définies des produits en conversion bio, de qualité, frais');
+    expect(engagement('NONE')).toBe('Livrer aux dates définies des produits de qualité, frais');
+    expect(texteAvec({ certification: 'NONE' })).not.toMatch(/BIO|bio/);
   });
 });

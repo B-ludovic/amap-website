@@ -28,7 +28,12 @@ export const COMMANDE_PDF = {
       contract: { select: { productLabel: true } },
       chequePayee: true,
       maxPaymentCount: true,
-      producer: { select: { name: true, address: true, postalCode: true, city: true, email: true, phone: true } },
+      producer: {
+        select: {
+          name: true, address: true, postalCode: true, city: true, email: true, phone: true,
+          representative: true, siret: true, certification: true,
+        },
+      },
       dates: { select: { id: true, date: true }, orderBy: { date: 'asc' } },
     },
   },
@@ -49,6 +54,12 @@ const jourMois = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', da
 const jourMoisChiffres = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit' });
 
 const euros = (cents) => euroAmount(cents / 100);
+
+// « des produits certifiés BIO » du texte de la cliente, selon la fiche de la ferme.
+const MENTION_BIO = { ORGANIC: 'certifiés BIO', CONVERSION: 'en conversion bio', NONE: '' };
+
+// Groupé comme sur le contrat légumes de la cliente : 123 456 789 000 12.
+const siretImprime = (siret) => siret?.replace(/^(\d{3})(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1 $2 $3 $4 $5') ?? '';
 
 /* Les produits commandés, dans l'ordre du catalogue, groupés par famille : un
    groupe ne se coupe pas entre deux pages. Un produit sans famille ouvre un
@@ -105,7 +116,10 @@ export function prepareExtraContractData(order) {
       cityLine: [ferme.postalCode, ferme.city].filter(Boolean).join(' '),
       email: ferme.email,
       phone: ferme.phone ?? '',
+      representative: ferme.representative ?? '',
+      siret: siretImprime(ferme.siret),
     },
+    organicMention: MENTION_BIO[ferme.certification] ?? '',
 
     // Champ manquant : ligne laissée vide, comme sur le contrat légumes.
     member: {

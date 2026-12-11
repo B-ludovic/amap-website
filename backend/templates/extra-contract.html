@@ -316,6 +316,7 @@
     <div class="amap-name">{{producer.name}}</div>
     {{#if producer.address}}<div>{{producer.address}}</div>{{/if}}
     {{#if producer.cityLine}}<div>{{producer.cityLine}}</div>{{/if}}
+    {{#if producer.representative}}<div>Représenté par {{producer.representative}}</div>{{/if}}
     <div>{{producer.email}}</div>
   </div>
 
@@ -365,7 +366,7 @@
 
   <h2>Engagement du producteur partenaire</h2>
   <p>
-    Livrer aux dates définies des produits certifiés BIO, de qualité, frais, issus de sa production, informer les
+    Livrer aux dates définies des produits {{#if organicMention}}{{organicMention}}, {{/if}}de qualité, frais, issus de sa production, informer les
     adhérents sur ses savoir-faire, pratiques, contraintes économiques, écologiques et sociales, être transparent sur
     la gestion de son exploitation et accueillir les adhérents sur son exploitation lors des chantiers AMAP dont toutes
     les dates sont annoncées en début d’année.
@@ -487,10 +488,11 @@
         <div style="font-weight: bold; margin-bottom: 0.3cm;">Signature du producteur :</div>
         <div style="height: 2cm; margin-top: 1cm;"></div>
         <div class="farmer-signature">
-          <strong>{{producer.name}}</strong><br>
+          <strong>{{producer.name}}{{#if producer.representative}} / {{producer.representative}}{{/if}}</strong><br>
           {{#if producer.address}}{{producer.address}} {{/if}}{{producer.cityLine}}<br>
           {{#if producer.phone}}{{producer.phone}}<br>{{/if}}
-          {{producer.email}}
+          {{producer.email}}{{#if producer.siret}}<br>
+          Siret {{producer.siret}}{{/if}}
         </div>
       </div>
     </div>

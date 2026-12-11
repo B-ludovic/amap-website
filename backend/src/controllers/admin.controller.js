@@ -32,6 +32,8 @@ const farmFields = (data) => ({
   farmDetail: data.farmDetail || null,
   partnerSince: data.partnerSince ?? null,
   address: data.address || null,
+  representative: data.representative || null,
+  siret: data.siret || null,
 });
 
 
