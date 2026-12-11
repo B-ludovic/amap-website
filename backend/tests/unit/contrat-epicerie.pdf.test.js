@@ -27,6 +27,7 @@ const commande = (champs = {}) => ({
   number: 'EPI-2027-001',
   status: 'ACCEPTED',
   paymentCount: 2,
+  paymentMethod: 'CHEQUE',
   notes: null,
   totalCents: 6400,
   processedAt: new Date('2027-05-12T10:00:00Z'),
@@ -103,6 +104,19 @@ describe('Contrat épicerie — données du gabarit', () => {
     const unSeul = prepareExtraContractData(commande({ paymentCount: 1, season: { ...commande().season, maxPaymentCount: 1 } }));
     expect(unSeul.chequeRange).toBe('1');
     expect(unSeul.chequeOptions).toEqual([{ label: '1 chèque', checked: true }]);
+  });
+
+  it('ne coche aucune case pour un virement, sans toucher à la phrase des chèques', () => {
+    const virement = commande({ paymentMethod: 'TRANSFER' });
+    const donnees = prepareExtraContractData(virement);
+
+    expect(donnees.chequeRange).toBe('1 à 2');
+    expect(donnees.chequeOptions).toEqual([
+      { label: '1 chèque', checked: false },
+      { label: '2 chèques', checked: false },
+    ]);
+    expect(renderExtraContractHtml(virement)).not.toMatch(/class="checkbox checked"/);
+    expect(renderExtraContractHtml(commande())).toMatch(/class="checkbox checked"/);
   });
 
   it('remplit l\'adhérent, la ville tirée de l\'adresse, et date le contrat de son acceptation', () => {

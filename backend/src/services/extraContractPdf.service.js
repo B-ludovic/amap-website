@@ -20,6 +20,7 @@ export const COMMANDE_PDF = {
   number: true,
   status: true,
   paymentCount: true,
+  paymentMethod: true,
   notes: true,
   totalCents: true,
   processedAt: true,
@@ -121,7 +122,8 @@ export function prepareExtraContractData(order) {
     chequeRange: season.maxPaymentCount > 1 ? `1 à ${season.maxPaymentCount}` : '1',
     chequeOptions: Array.from({ length: Math.max(season.maxPaymentCount, order.paymentCount) }, (_, rang) => ({
       label: `${rang + 1} chèque${rang ? 's' : ''}`,
-      checked: rang + 1 === order.paymentCount,
+      // Un virement ne coche aucune case : le texte de la cliente ne parle que de chèques.
+      checked: order.paymentMethod === 'CHEQUE' && rang + 1 === order.paymentCount,
     })),
 
     dateHeaders: dates.map(({ date }) => jourMoisChiffres.format(date)),

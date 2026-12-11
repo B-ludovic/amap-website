@@ -6,7 +6,7 @@ import { useModal } from '../../contexts/ModalContext';
 import AdminModal from './AdminModal';
 import ExtraPaymentCorrectionModal from './ExtraPaymentCorrectionModal';
 import { dayMonthYear, phone } from '../../lib/format';
-import { ORDER_STATUS, count, deliveryDay, euroCents } from '../../lib/extraContractSeasons';
+import { ORDER_STATUS, deliveryDay, euroCents } from '../../lib/extraContractSeasons';
 import {
   firstDeliveryDay,
   inSecondPaymentWindow,
@@ -14,6 +14,7 @@ import {
   nextPaymentState,
   paymentLine,
   paymentState,
+  paymentTerms,
   secondPaymentHint,
   secondPaymentWindow,
 } from '../../lib/extraContractOrder';
@@ -109,7 +110,7 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
           <div>
             <span className="admin-field-label">Règlement</span>
             <div className="admin-fact-value">
-              {count(order.paymentCount, 'chèque', 'chèques')} à l’ordre de « {season.chequePayee} »
+              {paymentTerms(order, season.chequePayee)}
             </div>
           </div>
           <div>

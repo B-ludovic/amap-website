@@ -1,4 +1,4 @@
-import { MONTHS_SHORT, dayMonth, dayMonthYearLong, euro, euroRound, inputDate, toDate } from './format';
+import { MONTHS_SHORT, dayMonth, dayMonthYearLong, euro, euroRound, inputDate, plural, toDate } from './format';
 
 const LIVE = ['PENDING', 'ACCEPTED'];
 
@@ -115,6 +115,13 @@ export function paymentSentence(method, plan, payee) {
   return second
     ? `2 virements sur le compte de ${quoted(payee)}\u00a0: ${amount(first.cents)}, attendu pour votre première livraison, le ${dayMonth(first.date)}, puis ${amount(second.cents)}, attendu 1 à 2 mois plus tard, à la date que l’équipe vous indique en acceptant votre commande.`
     : `1 virement de ${amount(first.cents)} sur le compte de ${quoted(payee)}, attendu pour votre première livraison, le ${dayMonth(first.date)}.`;
+}
+
+// « 2 chèques à l’ordre de « … » », « 1 virement sur le compte de « … » ».
+export function paymentTerms({ paymentCount, paymentMethod }, payee) {
+  const transfer = paymentMethod === 'TRANSFER';
+  const word = plural(paymentCount, transfer ? 'virement' : 'chèque', transfer ? 'virements' : 'chèques');
+  return `${paymentCount} ${word} ${transfer ? 'sur le compte de' : 'à l’ordre de'} « ${payee} »`;
 }
 
 export const quantitiesFromOrder = (order) => Object.fromEntries(

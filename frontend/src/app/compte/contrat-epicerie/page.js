@@ -17,6 +17,7 @@ import {
   orderPageState,
   paymentPlan,
   paymentSentence,
+  paymentTerms,
   quantitiesFromOrder,
   shortDay,
 } from '../../../lib/extraContractOrder';
@@ -162,8 +163,8 @@ export default function ContratEpiceriePage() {
       >
         <p className="subrequest-lede">
           Votre commande {order.number} de {euroCents(order.totalCents)} est acceptée au nom de la ferme :
-          c’est votre contrat avec elle, réglé en {count(order.paymentCount, 'chèque', 'chèques')} à l’ordre
-          de « {order.season.chequePayee} ». Pour la modifier, <a href={mailto}>écrivez à l’AMAP</a>.
+          c’est votre contrat avec elle, réglé en {paymentTerms(order, order.season.chequePayee)}.
+          Pour la modifier, <a href={mailto}>écrivez à l’AMAP</a>.
         </p>
         <div className="extra-order-recap">
           <ExtraOrderDetail lines={order.lines} headingLevel={2} />

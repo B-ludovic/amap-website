@@ -1,5 +1,6 @@
 import { dayMonthYearLong } from './format';
-import { count, euroCents } from './extraContractSeasons';
+import { euroCents } from './extraContractSeasons';
+import { paymentTerms } from './extraContractOrder';
 
 const AVAILABILITY = { SOON: 'Bientôt disponible' };
 
@@ -18,7 +19,7 @@ const LIVE = ['PENDING', 'ACCEPTED'];
 function orderSummary(order) {
   const total = euroCents(order.totalCents);
   if (order.status === 'ACCEPTED') {
-    return `Contrat n° ${order.number} · ${total} · ${count(order.paymentCount, 'chèque', 'chèques')} à l’ordre de « ${order.season.chequePayee} »`;
+    return `Contrat n° ${order.number} · ${total} · ${paymentTerms(order, order.season.chequePayee)}`;
   }
   return `Commande du ${dayMonthYearLong(order.createdAt)} · ${total} · attend l’équipe`;
 }
