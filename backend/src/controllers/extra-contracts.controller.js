@@ -58,12 +58,13 @@ const aplatir = ({ lines, payments = [], ...commande }) => ({
     .map(({ date, dueDate, ...reglement }) => ({ ...reglement, dueDate: date?.date ?? dueDate })),
 });
 
+// Un contrat éteint n'existe pas pour l'adhérent.
 async function contratDemande(req) {
   const contrat = await prisma.extraContract.findUnique({
     where: { slug: req.params.slug },
-    select: { id: true, legacyKind: true },
+    select: { id: true, legacyKind: true, isVisible: true },
   });
-  if (!contrat) throw new HttpNotFoundError('Contrat introuvable');
+  if (!contrat?.isVisible) throw new HttpNotFoundError('Contrat introuvable');
   return contrat;
 }
 
@@ -84,17 +85,19 @@ export const getMyExtraContracts = asyncHandler(async (req, res) => {
   const now = new Date();
   const [contactRequired, contrats, demandes, saisons, commandes] = await Promise.all([
     needsContact(req.user.id, now),
-    prisma.extraContract.findMany({ orderBy: CONTRATS_DANS_L_ORDRE, select: { id: true, slug: true, label: true } }),
+    prisma.extraContract.findMany({ orderBy: CONTRATS_DANS_L_ORDRE, select: { id: true, slug: true, label: true, isVisible: true } }),
     prisma.extraContractRequest.findMany({ where: { userId: req.user.id }, select: { contractId: true, ...MA_DEMANDE } }),
     prisma.extraContractSeason.findMany({ where: { status: 'OPEN' }, select: { id: true, contractId: true, label: true } }),
     prisma.extraContractOrder.findMany({ where: { userId: req.user.id }, orderBy: { createdAt: 'desc' }, select: MA_COMMANDE }),
   ]);
   const debutDuJour = parisMidnight(parisIsoDay(now));
 
-  const data = contrats.map(({ id, slug, label }) => {
+  // Un contrat éteint reste sous les yeux de qui y a une commande qui compte.
+  const data = contrats.flatMap(({ id, slug, label, isVisible }) => {
     const demande = demandes.find((d) => d.contractId === id);
     const saison = saisons.find((s) => s.contractId === id);
     const commande = commandeQuiCompte(commandes, id, saison, debutDuJour);
+    if (!isVisible && !commande) return [];
     return {
       slug,
       label,

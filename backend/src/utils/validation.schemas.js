@@ -328,6 +328,28 @@ export const ExtraContractStatusSchema = z.object({
   adminNotes: texteFacultatif(2000, 'Notes'),
 });
 
+// CONTRATS (ADMIN)
+
+// `me` mènerait aux routes /me de l'adhérent.
+const ADRESSES_RESERVEES = ['me'];
+
+export const ExtraContractSchema = z.object({
+  label:        texteRequis(80, 'Nom requis', 'Nom'),
+  productLabel: texteRequis(80, 'Type de produits requis', 'Type de produits'),
+  slug: z.string({ error: 'Adresse requise' }).trim().toLowerCase()
+    .min(1, 'Adresse requise')
+    .max(40, 'Adresse : 40 caractères maximum')
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Adresse : lettres sans accent, chiffres et tirets')
+    .refine((adresse) => !ADRESSES_RESERVEES.includes(adresse), 'Adresse réservée'),
+  numberPrefix: z.string({ error: 'Préfixe requis' }).trim().toUpperCase()
+    .regex(/^[A-Z]{3}$/, 'Préfixe : 3 lettres sans accent'),
+  producerId: identifiant('Ferme invalide').optional(),
+  isVisible:  z.boolean({ error: 'Visibilité invalide' }).optional(),
+});
+
+// L'adresse ne change plus après la création.
+export const UpdateExtraContractSchema = ExtraContractSchema.omit({ slug: true }).partial();
+
 // SAISONS DES CONTRATS ŒUFS ET ÉPICERIE (ADMIN)
 
 const videEnNull = (max, libelle) => texteEffacable(max, libelle).transform((v) => (v === '' ? null : v));
@@ -341,7 +363,6 @@ const entier = (requis, min, max, libelle) => z
 export const ExtraContractSeasonSchema = z.object({
   contractId:      identifiant('Choisissez le contrat'),
   label:           texteRequis(120, 'Libellé requis', 'Libellé'),
-  producerId:      identifiant('Choisissez la ferme'),
   maxPaymentCount: entier('Nombre de règlements requis', 1, 2, 'Nombre de règlements'),
   chequePayee:     texteRequis(120, 'Bénéficiaire des règlements requis', 'Bénéficiaire des règlements'),
 });

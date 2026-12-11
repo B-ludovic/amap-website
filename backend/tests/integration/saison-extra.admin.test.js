@@ -26,6 +26,7 @@ let cookieMembre;
 let ferme;
 let epicerie;
 let oeufs;
+let fermesAvant;
 const s = {};
 
 async function appel(methode, chemin, body, cookie = cookieAdmin) {
@@ -64,7 +65,6 @@ const journal = (action) => prisma.auditLog.findMany({ where: { adminId: admin.i
 const saisonValide = (label, contractId = epicerie) => ({
   contractId,
   label,
-  producerId: ferme.id,
   maxPaymentCount: 2,
   chequePayee: 'Ferme du test',
 });
@@ -77,6 +77,9 @@ beforeAll(async () => {
   ferme = await prisma.producer.create({ data: { name: `Ferme ${MARQUE}`, email: `${MARQUE}-ferme@example.invalid` } });
   epicerie = await contratDe('GROCERY');
   oeufs = await contratDe('EGGS');
+  // Une saison prend la ferme de son contrat : le test prête la sienne, et rend ensuite celle d'avant.
+  fermesAvant = await prisma.extraContract.findMany({ where: { id: { in: [epicerie, oeufs] } }, select: { id: true, producerId: true } });
+  await prisma.extraContract.updateMany({ where: { id: { in: [epicerie, oeufs] } }, data: { producerId: ferme.id } });
 
   const app = express();
   app.use(express.json());
@@ -101,6 +104,9 @@ afterAll(async () => {
   await prisma.extraContractOrder.deleteMany({ where: { userId: { in: users } } });
   if (ferme) {
     await prisma.extraContractSeason.deleteMany({ where: { producerId: ferme.id } });
+    for (const { id, producerId } of fermesAvant ?? []) {
+      await prisma.extraContract.update({ where: { id }, data: { producerId } });
+    }
     await prisma.producer.delete({ where: { id: ferme.id } });
   }
   await prisma.auditLog.deleteMany({ where: { adminId: { in: users } } });
@@ -113,12 +119,9 @@ describe('API admin des saisons œufs et épicerie', () => {
     expect((await appel('GET', '/extra-contract-seasons', null, cookieMembre)).statut).toBe(403);
   });
 
-  it('crée une saison en brouillon, et refuse un champ manquant, un contrat ou une ferme inconnus', async () => {
+  it('crée une saison en brouillon avec la ferme de son contrat, et refuse un champ manquant ou un contrat inconnu', async () => {
     const sansOrdre = await appel('POST', '/extra-contract-seasons', { ...saisonValide('X'), chequePayee: undefined });
     expect(sansOrdre).toMatchObject({ statut: 400, json: { error: { message: 'Bénéficiaire des règlements requis' } } });
-
-    const fermeInconnue = await appel('POST', '/extra-contract-seasons', { ...saisonValide('X'), producerId: randomUUID() });
-    expect(fermeInconnue).toMatchObject({ statut: 400, json: { error: { message: 'Ferme introuvable' } } });
 
     const sansContrat = await appel('POST', '/extra-contract-seasons', { ...saisonValide('X'), contractId: undefined });
     expect(sansContrat).toMatchObject({ statut: 400, json: { error: { message: 'Choisissez le contrat' } } });
@@ -127,7 +130,7 @@ describe('API admin des saisons œufs et épicerie', () => {
 
     const { statut, json } = await appel('POST', '/extra-contract-seasons', saisonValide(`Épicerie ${MARQUE}`));
     expect(statut).toBe(201);
-    expect(json.data).toMatchObject({ status: 'DRAFT', contractId: epicerie, kind: 'GROCERY', maxPaymentCount: 2 });
+    expect(json.data).toMatchObject({ status: 'DRAFT', contractId: epicerie, kind: 'GROCERY', producerId: ferme.id, maxPaymentCount: 2 });
     s.saison = json.data;
 
     const [ligne] = await journal('CREATE_EXTRA_CONTRACT_SEASON');

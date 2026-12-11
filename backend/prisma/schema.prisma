@@ -170,7 +170,7 @@ enum RequestStatus {
 model ExtraContractRequest {
   id          String            @id @default(uuid())
   userId      String
-  kind        ExtraContractKind
+  kind        ExtraContractKind?
   contractId  String?
   status      RequestStatus     @default(PENDING)
   message     String?           @db.Text
@@ -207,8 +207,10 @@ model ExtraContract {
   slug         String             @unique
   // Début des numéros (EPI-2027-001), figé dès la première commande numérotée.
   numberPrefix String             @unique
-  // Exigée pour ouvrir une saison.
+  // Exigée pour créer une saison ; chaque saison en garde une copie.
   producerId   String?
+  // Montré dans l'espace adhérent ; éteint à la création, il retire aussi un contrat sans rien effacer.
+  isVisible    Boolean            @default(false)
   // Pont vers l'ancienne sorte, retiré avec elle.
   legacyKind   ExtraContractKind? @unique
 
@@ -225,7 +227,7 @@ model ExtraContract {
 // Une saison par sorte de contrat et par année, saisie par l'équipe.
 model ExtraContractSeason {
   id              String                    @id @default(uuid())
-  kind            ExtraContractKind
+  kind            ExtraContractKind?
   contractId      String?
   label           String
   producerId      String
@@ -1163,6 +1165,10 @@ enum AuditAction {
   CREATE_PRICING_GRID
   DELETE_PRICING_GRID
   FAILED_PRICING_GRID_WRITE
+  // Contrats : création, fiche, suppression
+  CREATE_EXTRA_CONTRACT
+  UPDATE_EXTRA_CONTRACT
+  DELETE_EXTRA_CONTRACT
   // Saisons des contrats œufs et épicerie : saison, dates, produits et prix
   CREATE_EXTRA_CONTRACT_SEASON
   UPDATE_EXTRA_CONTRACT_SEASON

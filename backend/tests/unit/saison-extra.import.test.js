@@ -8,7 +8,6 @@ import { seasonFromFile } from '../../prisma/import-extra-contract-season.js';
 const CONTRAT = { id: 'contrat-de-test-0001', label: 'Contrat épicerie' };
 
 const fichier = (champs = {}) => ({
-  producer: { name: 'Ferme fictive' },
   dates: ['2026-06-03', '2026-09-02'],
   payment: { chequePayee: 'Ferme fictive', chequeCounts: [1, 2] },
   families: [
@@ -30,7 +29,6 @@ describe('Saison lue dans le fichier local', () => {
       label: 'Contrat épicerie 2027',
       maxPaymentCount: 2,
       chequePayee: 'Ferme fictive',
-      producerName: 'Ferme fictive',
       dates: ['2027-09-01', '2027-06-02'],
     });
   });

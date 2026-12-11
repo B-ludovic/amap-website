@@ -1,34 +1,21 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import api from '../../lib/api';
 import AdminModal from './AdminModal';
 
 // Création sans saison ; modification d'une saison existante, dont le contrat ne change plus.
+// La ferme est celle du contrat.
 export default function ExtraSeasonModal({ season, contracts = [], onClose }) {
   const [form, setForm] = useState({
     contractId: contracts[0]?.id ?? '',
     label: season?.label ?? '',
-    producerId: season?.producerId ?? '',
     maxPaymentCount: season?.maxPaymentCount ?? 1,
     chequePayee: season?.chequePayee ?? '',
   });
-  const [producers, setProducers] = useState([]);
   const [isDirty, setIsDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    let current = true;
-    api.admin.producers.getAll()
-      .then((response) => {
-        if (current) setProducers(response.data);
-      })
-      .catch((err) => {
-        if (current) setError(err.message);
-      });
-    return () => { current = false; };
-  }, []);
 
   const setField = (key) => (event) => {
     setForm((previous) => ({ ...previous, [key]: event.target.value }));
@@ -82,25 +69,6 @@ export default function ExtraSeasonModal({ season, contracts = [], onClose }) {
               value={form.label}
               onChange={setField('label')}
             />
-          </div>
-
-          <div className="admin-form-field">
-            <label htmlFor="season-producer" className="admin-field-label">Ferme *</label>
-            <select
-              id="season-producer"
-              className="admin-select-full"
-              value={form.producerId}
-              onChange={setField('producerId')}
-              aria-describedby="season-producer-hint"
-            >
-              <option value="">Choisir une ferme</option>
-              {producers.map((producer) => (
-                <option key={producer.id} value={producer.id}>{producer.name}</option>
-              ))}
-            </select>
-            <p id="season-producer-hint" className="admin-field-hint">
-              Une ferme absente de la liste se crée d&apos;abord dans l&apos;écran Producteurs.
-            </p>
           </div>
 
           <div className="admin-form-row extra-season-payments-row">

@@ -49,19 +49,17 @@ async function saisonOu404(id, client = prisma) {
   return saison;
 }
 
-// Le pont kind reste écrit tant que la colonne est obligatoire.
 async function contratExistant(contractId) {
-  const contrat = await prisma.extraContract.findUnique({ where: { id: contractId }, select: { id: true, label: true, legacyKind: true } });
+  const contrat = await prisma.extraContract.findUnique({
+    where: { id: contractId },
+    select: { id: true, label: true, legacyKind: true, producerId: true },
+  });
   if (!contrat) throw new HttpBadRequestError('Contrat introuvable');
+  if (!contrat.producerId) throw new HttpBadRequestError('Donnez d\'abord une ferme au contrat');
   return contrat;
 }
 
 const CONTRAT = { select: { id: true, slug: true, label: true } };
-
-async function fermeExistante(producerId) {
-  const ferme = await prisma.producer.findUnique({ where: { id: producerId }, select: { id: true } });
-  if (!ferme) throw new HttpBadRequestError('Ferme introuvable');
-}
 
 const AVEC_LIGNES = { _count: { select: { lines: true } } };
 
@@ -147,10 +145,10 @@ export const getSeason = asyncHandler(async (req, res) => {
 export const createSeason = asyncHandler(async (req, res) => {
   const data = valider(ExtraContractSeasonSchema, req.body);
   const contrat = await contratExistant(data.contractId);
-  await fermeExistante(data.producerId);
 
+  // La saison garde une copie de la ferme du contrat, et l'ancienne sorte s'il en a une.
   const saison = await prisma.extraContractSeason.create({
-    data: { ...data, kind: contrat.legacyKind },
+    data: { ...data, kind: contrat.legacyKind, producerId: contrat.producerId },
   });
 
   await logAudit(req, 'CREATE_EXTRA_CONTRACT_SEASON', 'IMPORTANT', cibleSaison(saison), {
@@ -173,7 +171,6 @@ export const updateSeason = asyncHandler(async (req, res) => {
   if (rienAModifier(envoye)) throw new HttpBadRequestError('Rien à modifier');
 
   const avant = await saisonOu404(req.params.id);
-  if (envoye.producerId) await fermeExistante(envoye.producerId);
 
   const saison = await prisma.extraContractSeason.update({ where: { id: avant.id }, data: envoye });
 
