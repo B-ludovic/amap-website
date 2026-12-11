@@ -36,6 +36,13 @@ describe('Version des CGU', () => {
     expect(page.match(/\{CGU_VERSION\}/g)).toHaveLength(2);
     expect(page).not.toMatch(/Version 1\.0|>1\.0</);
   });
+
+  it('l\'en-tête et l\'entrée en vigueur lisent la même date, aucune n\'est écrite en dur', () => {
+    const page = lire('src/app/cgu/page.js');
+
+    expect(page.match(/\{CGU_EFFECTIVE_DATE\}/g)).toHaveLength(2);
+    expect(page).not.toMatch(/\d{1,2} (janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre) 20\d\d/);
+  });
 });
 
 describe('Inscription', () => {
