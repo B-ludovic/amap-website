@@ -130,6 +130,7 @@ afterAll(async () => {
   if (serveur) await new Promise((resolve) => serveur.close(resolve));
 
   const users = { email: { startsWith: MARQUE } };
+  await prisma.extraContractPayment.deleteMany({ where: { order: { user: users } } });
   await prisma.extraContractOrderLine.deleteMany({ where: { order: { user: users } } });
   await prisma.extraContractOrder.deleteMany({ where: { user: users } });
   if (ferme) {
@@ -472,5 +473,24 @@ describe('La commande qui compte, lue avec les contrats de l\'adhérent', () => 
 
     const plusRecente = await commandeEn(suivante, 'ACCEPTED', new Date(tot.getTime() + 3000));
     expect((await maCommande(theo, 'EGGS')).id).toBe(plusRecente.id);
+  });
+
+  it('donne les règlements d\'une commande acceptée dans l\'ordre du contrat, sans rien de l\'équipe', async () => {
+    const mia = await adherent();
+    const envoi = await commander(mia, commandeValide({ paymentMethod: 'TRANSFER', paymentCount: 2 }));
+    const id = envoi.corps.data.id;
+    expect((await maCommande(mia, 'GROCERY')).payments).toEqual([]);
+
+    await prisma.extraContractOrder.update({ where: { id }, data: { status: 'ACCEPTED', number: `EPI-${MARQUE}` } });
+    const echeance = new Date(s.mars.date.getTime() + 40 * JOUR);
+    await prisma.extraContractPayment.create({ data: { orderId: id, dueDate: echeance, amountCents: 800, reminderSentAt: new Date() } });
+    await prisma.extraContractPayment.create({
+      data: { orderId: id, dateId: s.mars.id, amountCents: 1000, status: 'RECEIVED', receivedAt: new Date(), checkNumber: '1234567' },
+    });
+
+    expect((await maCommande(mia, 'GROCERY')).payments.map(({ id: _id, ...reglement }) => reglement)).toEqual([
+      { amountCents: 1000, status: 'RECEIVED', dueDate: s.mars.date.toISOString() },
+      { amountCents: 800, status: 'EXPECTED', dueDate: echeance.toISOString() },
+    ]);
   });
 });

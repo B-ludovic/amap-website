@@ -13,15 +13,19 @@ import {
   cellKey,
   cellsTotal,
   cleanQuantity,
+  memberPayments,
   orderLines,
   orderPageState,
   paymentPlan,
   paymentSentence,
+  paymentTerms,
   quantitiesFromOrder,
   shortDay,
 } from '../../../lib/extraContractOrder';
 import { dayMonthYearLong } from '../../../lib/format';
 import ExtraOrderDetail from '../../../components/account/ExtraOrderDetail';
+import ExtraPaymentsList from '../../../components/account/ExtraPaymentsList';
+import '../../../styles/public/compte.css';
 import '../../../styles/public/subscription-request.css';
 import '../../../styles/public/extra-contract-order.css';
 
@@ -162,9 +166,10 @@ export default function ContratEpiceriePage() {
       >
         <p className="subrequest-lede">
           Votre commande {order.number} de {euroCents(order.totalCents)} est acceptée au nom de la ferme :
-          c’est votre contrat avec elle, réglé en {count(order.paymentCount, 'chèque', 'chèques')} à l’ordre
-          de « {order.season.chequePayee} ». Pour la modifier, <a href={mailto}>écrivez à l’AMAP</a>.
+          c’est votre contrat avec elle, réglé en {paymentTerms(order, order.season.chequePayee)}.
+          Pour la modifier, <a href={mailto}>écrivez à l’AMAP</a>.
         </p>
+        <ExtraPaymentsList payments={memberPayments(order)} />
         <div className="extra-order-recap">
           <ExtraOrderDetail lines={order.lines} headingLevel={2} />
         </div>

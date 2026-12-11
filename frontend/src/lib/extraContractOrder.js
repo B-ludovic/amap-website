@@ -1,4 +1,4 @@
-import { MONTHS_SHORT, dayMonth, dayMonthYearLong, euro, euroRound, inputDate, toDate } from './format';
+import { MONTHS_SHORT, dayMonth, dayMonthYearLong, euro, euroRound, inputDate, plural, toDate } from './format';
 
 const LIVE = ['PENDING', 'ACCEPTED'];
 
@@ -115,6 +115,46 @@ export function paymentSentence(method, plan, payee) {
   return second
     ? `2 virements sur le compte de ${quoted(payee)}\u00a0: ${amount(first.cents)}, attendu pour votre première livraison, le ${dayMonth(first.date)}, puis ${amount(second.cents)}, attendu 1 à 2 mois plus tard, à la date que l’équipe vous indique en acceptant votre commande.`
     : `1 virement de ${amount(first.cents)} sur le compte de ${quoted(payee)}, attendu pour votre première livraison, le ${dayMonth(first.date)}.`;
+}
+
+// « 2 chèques à l’ordre de « … » », « 1 virement sur le compte de « … » ».
+export function paymentTerms({ paymentCount, paymentMethod }, payee) {
+  const transfer = paymentMethod === 'TRANSFER';
+  const word = plural(paymentCount, transfer ? 'virement' : 'chèque', transfer ? 'virements' : 'chèques');
+  return `${paymentCount} ${word} ${transfer ? 'sur le compte de' : 'à l’ordre de'} « ${payee} »`;
+}
+
+/* Les règlements d'une commande acceptée, dits à l'adhérent : la phrase des
+   légumes de /compte, au jour près. */
+const MEMBER_PHRASE = {
+  CHEQUE: {
+    EXPECTED: (date) => `à remettre à votre première livraison, encaissement le ${date}`,
+    RECEIVED: (date) => `encaissement par la ferme le ${date}`,
+    REMITTED: (date) => `remis à la ferme, encaissement le ${date}`,
+    FAILED: () => 'rejeté par la banque — contactez-nous',
+    RETURNED: () => 'rendu',
+  },
+  TRANSFER: {
+    EXPECTED: (date) => `virement attendu le ${date}`,
+    RECEIVED: (date) => `virement du ${date}, reçu par la ferme`,
+    FAILED: () => 'virement manquant — contactez-nous',
+    RETURNED: () => 'annulé',
+  },
+};
+
+export function memberPayments(order) {
+  if (!order?.payments?.length) return null;
+  const transfer = order.paymentMethod === 'TRANSFER';
+  const phrases = MEMBER_PHRASE[transfer ? 'TRANSFER' : 'CHEQUE'];
+  return {
+    title: transfer ? 'Vos virements' : 'Vos chèques',
+    rows: order.payments.map((payment) => ({
+      id: payment.id,
+      amount: euro(payment.amountCents / 100),
+      phrase: (phrases[payment.status] ?? (() => payment.status))(dayMonthYearLong(payment.dueDate)),
+    })),
+    reference: transfer ? order.number : null,
+  };
 }
 
 export const quantitiesFromOrder = (order) => Object.fromEntries(

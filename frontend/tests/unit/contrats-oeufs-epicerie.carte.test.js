@@ -93,6 +93,7 @@ describe('Carte des contrats œufs et épicerie', () => {
       number: status === 'ACCEPTED' ? 'EPI-2027-001' : null,
       status,
       paymentCount: 2,
+      paymentMethod: 'CHEQUE',
       totalCents: 1805,
       createdAt: '2026-12-08T10:00:00.000Z',
       season: { id: 's1', kind: 'GROCERY', label: 'Contrat épicerie 2027', chequePayee: 'Ferme du test' },
@@ -144,6 +145,15 @@ describe('Carte des contrats œufs et épicerie', () => {
       const [oeufs] = extraContractsView([contrat('EGGS', 'Contrat œufs', { myOrder: oeufsAcceptee })], EMAIL).items;
       expect(oeufs).toMatchObject({ action: 'ACCEPTED' });
       expect(oeufs).not.toHaveProperty('contract');
+    });
+
+    it('acceptée en virement : le résumé nomme le compte de la ferme, pas l\'ordre d\'un chèque', () => {
+      const [epicerie] = extraContractsView(
+        [contrat('GROCERY', 'Contrat épicerie', { myOrder: commande('ACCEPTED', { paymentMethod: 'TRANSFER', paymentCount: 1 }) })],
+        EMAIL,
+      ).items;
+
+      expect(epicerie.order.summary).toBe(`Contrat n° EPI-2027-001 · ${euroCents(1805)} · 1 virement sur le compte de « Ferme du test »`);
     });
 
     it('refusée, saison ouverte : annoncée au-dessus du formulaire ; le contact requis l\'emporte, sans annonce', () => {

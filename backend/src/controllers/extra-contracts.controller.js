@@ -44,11 +44,18 @@ const MA_COMMANDE = {
     },
     orderBy: [{ date: { date: 'asc' } }, { product: { position: 'asc' } }],
   },
+  payments: {
+    select: { id: true, amountCents: true, status: true, dueDate: true, date: { select: { date: true } } },
+  },
 };
 
-const aplatir = ({ lines, ...commande }) => ({
+// Règlements dans l'ordre du contrat : celui de la première livraison, puis celui à date propre.
+const aplatir = ({ lines, payments = [], ...commande }) => ({
   ...commande,
   lines: lines.map(({ product, date, ...ligne }) => ({ ...ligne, date: date.date, family: product.family, label: product.label })),
+  payments: [...payments]
+    .sort((a, b) => Number(Boolean(b.date)) - Number(Boolean(a.date)))
+    .map(({ date, dueDate, ...reglement }) => ({ ...reglement, dueDate: date?.date ?? dueDate })),
 });
 
 const sorteDemandee = (req) => {
@@ -237,9 +244,10 @@ export const createExtraContractOrder = asyncHandler(async (req, res) => {
       throw new HttpBadRequestError('Commande trop petite pour un règlement en 2 fois.');
     }
 
+    // Une commande neuve n'a pas de règlement ; deux relations lues en parallèle dans la transaction font avertir pg.
     return tx.extraContractOrder.create({
       data: { userId, seasonId, paymentMethod, paymentCount, notes, totalCents, lines: { create: lignes } },
-      select: MA_COMMANDE,
+      select: { ...MA_COMMANDE, payments: false },
     });
   }).catch((erreur) => {
     // Date ou produit retiré par l'équipe pendant l'envoi.

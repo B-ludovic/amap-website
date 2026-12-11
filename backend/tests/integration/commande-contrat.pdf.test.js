@@ -168,6 +168,15 @@ describe('Contrat PDF d\'une commande épicerie', () => {
     expect(texte).toContain('12/05/2091');
   });
 
+  it('coche la case du nombre de chèques lu en base, aucune pour un virement', async () => {
+    const camille = await compte();
+    const parCheques = await commande(camille);
+    const parVirements = await commande(camille, { paymentMethod: 'TRANSFER' });
+
+    expect((await parAdherent(parCheques, camille)).html).toMatch(/class="checkbox checked"><\/span>2 chèques/);
+    expect((await parAdherent(parVirements, camille)).html).not.toMatch(/class="checkbox checked"/);
+  });
+
   it('reste fermé à un autre adhérent, sans dire que la commande existe', async () => {
     const proprietaire = await compte();
     const curieux = await compte();

@@ -1,6 +1,6 @@
-/* Quatre endroits posent un drapeau avant d'envoyer et le relâchent en cas
+/* Six endroits posent un drapeau avant d'envoyer et le relâchent en cas
    d'échec : rappel de renouvellement, avis de chèque, avis de virement,
-   newsletter. Un processus
+   avis de livraison et de règlement épicerie, newsletter. Un processus
    mort entre les deux laisse le drapeau levé pour toujours.
 
    Le critère est « aucune ligne SENT dans EmailLog », et non « aucune ligne » :
@@ -52,6 +52,25 @@ async function relacherDrapeauxSimples({ modele, champ, kind, intitule, filtre =
   });
 
   console.warn(`[OrphanFlags] ${count} ${intitule} relâché(s) : l'envoi n'avait jamais eu lieu, une nouvelle tentative partira au prochain passage`);
+}
+
+// L'avis de livraison est gardé par une ligne et non par un champ : on l'efface.
+async function effacerAvisDeLivraisonOrphelins() {
+  const candidats = await prisma.extraContractDeliveryReminder.findMany({
+    where: { sentAt: { lte: ilYA(GRACE_MS), gte: ilYA(FENETRE_MS) } },
+    select: { id: true },
+  });
+
+  if (candidats.length === 0) return;
+
+  const servis = await refsRellementServis('EXTRA_CONTRACT_DELIVERY_NOTICE', candidats.map((c) => c.id));
+  const orphelins = candidats.filter((c) => !servis.has(c.id)).map((c) => c.id);
+
+  if (orphelins.length === 0) return;
+
+  const { count } = await prisma.extraContractDeliveryReminder.deleteMany({ where: { id: { in: orphelins } } });
+
+  console.warn(`[OrphanFlags] ${count} avis de livraison épicerie relâché(s) : l'envoi n'avait jamais eu lieu, une nouvelle tentative partira au prochain passage`);
 }
 
 /* Une newsletter s'adresse à une liste : le processus a pu mourir au milieu.
@@ -115,6 +134,15 @@ export async function releaseOrphanFlags() {
     intitule: 'avis de virement',
     filtre: { method: 'TRANSFER' },
   });
+
+  await relacherDrapeauxSimples({
+    modele: 'extraContractPayment',
+    champ: 'reminderSentAt',
+    kind: 'EXTRA_CONTRACT_PAYMENT_NOTICE',
+    intitule: 'avis de règlement épicerie',
+  });
+
+  await effacerAvisDeLivraisonOrphelins();
 
   await refermerNewslettersBloquees();
 }

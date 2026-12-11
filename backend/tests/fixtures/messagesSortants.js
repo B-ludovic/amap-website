@@ -178,5 +178,20 @@ export function messagesSortants(emails) {
       nom: 'commande épicerie refusée', methode: 'sendExtraContractOrderRejected', kind: 'EXTRA_CONTRACT_ORDER_REJECTED', public: 'adherent',
       envoyer: () => emails.sendExtraContractOrderRejected({ ...commandeEpicerie, number: null, status: 'REJECTED' }),
     },
+    {
+      nom: 'avis de livraison épicerie', methode: 'sendExtraContractDeliveryNotice', kind: 'EXTRA_CONTRACT_DELIVERY_NOTICE', public: 'adherent',
+      envoyer: () => emails.sendExtraContractDeliveryNotice({
+        order: commandeEpicerie,
+        date: commandeEpicerie.lines[0].date,
+        lignes: [commandeEpicerie.lines[0]],
+        premier: commandeEpicerie.payments[0],
+        second: commandeEpicerie.payments[1],
+        ref: 'avis-de-test-0001',
+      }),
+    },
+    {
+      nom: 'avis de règlement épicerie', methode: 'sendExtraContractPaymentNotice', kind: 'EXTRA_CONTRACT_PAYMENT_NOTICE', public: 'adherent',
+      envoyer: () => emails.sendExtraContractPaymentNotice({ order: commandeEpicerie, payment: commandeEpicerie.payments[1] }),
+    },
   ];
 }

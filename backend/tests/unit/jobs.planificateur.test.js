@@ -69,6 +69,7 @@ vi.mock('../../src/jobs/weeklyBasketGeneration.job.js', () => ({ generateNextWee
 vi.mock('../../src/jobs/weeklyBasketNotify.job.js', () => ({ reprendreNotificationsPaniers: tache('reprise-annonce-panier') }));
 vi.mock('../../src/jobs/orphanFlags.job.js', () => ({ releaseOrphanFlags: tache('drapeaux-orphelins') }));
 vi.mock('../../src/jobs/chequeReminder.job.js', () => ({ checkChequeReminders: tache('rappels-cheques') }));
+vi.mock('../../src/jobs/extraContractReminder.job.js', () => ({ checkExtraContractReminders: tache('rappels-epicerie') }));
 vi.mock('../../src/jobs/renewalReminder.job.js', () => ({ checkRenewalReminders: tache('rappels-renouvellement') }));
 vi.mock('../../src/jobs/subscriptionExpiry.job.js', () => ({ expireEndedSubscriptions: tache('cloture-abonnements') }));
 vi.mock('../../src/jobs/dataRetention.job.js', () => ({ runRetentionJob: tache('retention-rgpd') }));
@@ -123,6 +124,10 @@ describe('Le cahier de bord décide de ce qui est dû', () => {
 
     expect(lances).toEqual(TOUS.filter((nom) => nom !== 'retention-rgpd'));
     expect(appels).toEqual(lances);
+  });
+
+  it('les avis épicerie passent une fois par jour', () => {
+    expect(JOBS.find(({ nom }) => nom === 'rappels-epicerie')?.toutesLes).toBe(JOUR);
   });
 
   it('un réveil cinq minutes plus tard ne relance rien', async () => {

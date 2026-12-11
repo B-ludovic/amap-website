@@ -1,5 +1,6 @@
 import { dayMonthYearLong } from './format';
-import { count, euroCents } from './extraContractSeasons';
+import { euroCents } from './extraContractSeasons';
+import { memberPayments, paymentTerms } from './extraContractOrder';
 
 const AVAILABILITY = { SOON: 'Bientôt disponible' };
 
@@ -18,7 +19,7 @@ const LIVE = ['PENDING', 'ACCEPTED'];
 function orderSummary(order) {
   const total = euroCents(order.totalCents);
   if (order.status === 'ACCEPTED') {
-    return `Contrat n° ${order.number} · ${total} · ${count(order.paymentCount, 'chèque', 'chèques')} à l’ordre de « ${order.season.chequePayee} »`;
+    return `Contrat n° ${order.number} · ${total} · ${paymentTerms(order, order.season.chequePayee)}`;
   }
   return `Commande du ${dayMonthYearLong(order.createdAt)} · ${total} · attend l’équipe`;
 }
@@ -35,12 +36,13 @@ function itemView({ kind, label, status, contactRequired, myRequest, season, myO
   // Une commande vivante passe avant tout, comme sur la page du contrat.
   if (myOrder && LIVE.includes(myOrder.status)) {
     const accepted = myOrder.status === 'ACCEPTED';
+    const payments = accepted ? memberPayments(myOrder) : null;
     return {
       ...view,
       availability: accepted ? 'Contrat accepté' : 'Commande envoyée',
       action: myOrder.status,
       text: myOrder.season.label,
-      order: { summary: orderSummary(myOrder), lines: myOrder.lines },
+      order: { summary: orderSummary(myOrder), lines: myOrder.lines, ...(payments && { payments }) },
       ...(!accepted && ORDER_PAGES[kind] && { href: ORDER_PAGES[kind] }),
       ...(accepted && ORDER_PAGES[kind] && { contract: { id: myOrder.id, number: myOrder.number } }),
     };

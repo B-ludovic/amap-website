@@ -43,6 +43,22 @@ vi.mock('../../src/config/database.js', () => {
           return { count: cibles.length };
         },
       },
+      extraContractPayment: {
+        findMany: async ({ where }) => filtrerParDrapeau(base.extraPayments, 'reminderSentAt', where.reminderSentAt).map(({ id }) => ({ id })),
+        updateMany: async ({ where, data }) => {
+          const cibles = base.extraPayments.filter((p) => where.id.in.includes(p.id) && p.reminderSentAt !== null);
+          cibles.forEach((p) => Object.assign(p, data));
+          return { count: cibles.length };
+        },
+      },
+      extraContractDeliveryReminder: {
+        findMany: async ({ where }) => filtrerParDrapeau(base.deliveryReminders, 'sentAt', where.sentAt).map(({ id }) => ({ id })),
+        deleteMany: async ({ where }) => {
+          const avant = base.deliveryReminders.length;
+          base.deliveryReminders = base.deliveryReminders.filter((r) => !where.id.in.includes(r.id));
+          return { count: avant - base.deliveryReminders.length };
+        },
+      },
       newsletter: {
         findMany: async ({ where }) => base.newsletters
           .filter((n) => n.status === where.status && dansLIntervalle(n.sentAt, where.sentAt))
@@ -75,9 +91,11 @@ const MINUTES = 60 * 1000;
 const HEURES = 60 * MINUTES;
 const JOURS = 24 * HEURES;
 
-function poserBase({ subscriptions = [], payments = [], newsletters = [], emailLogs = [] } = {}) {
+function poserBase({ subscriptions = [], payments = [], extraPayments = [], deliveryReminders = [], newsletters = [], emailLogs = [] } = {}) {
   base.subscriptions = subscriptions;
   base.payments = payments;
+  base.extraPayments = extraPayments;
+  base.deliveryReminders = deliveryReminders;
   base.newsletters = newsletters;
   base.emailLogs = emailLogs;
 }
@@ -189,6 +207,47 @@ describe('Les avis de chèque et de virement partagent leur drapeau', () => {
     await releaseOrphanFlags();
 
     expect(base.payments.map((p) => p.reminderSentAt)).toEqual([pose, pose]);
+  });
+});
+
+describe('Les avis épicerie', () => {
+  it('relâche l\'avis d\'un 2e règlement sans trace d\'envoi, garde celui qui est parti', async () => {
+    const pose = ilYA(3 * HEURES);
+    poserBase({
+      extraPayments: [
+        { id: 'reglement-orphelin', reminderSentAt: pose },
+        { id: 'reglement-servi', reminderSentAt: pose },
+      ],
+      emailLogs: [
+        { kind: 'EXTRA_CONTRACT_PAYMENT_NOTICE', status: 'SENT', ref: 'reglement-servi' },
+        { kind: 'EXTRA_CONTRACT_DELIVERY_NOTICE', status: 'SENT', ref: 'reglement-orphelin' },
+      ],
+    });
+
+    await releaseOrphanFlags();
+
+    expect(base.extraPayments.map((p) => p.reminderSentAt)).toEqual([null, pose]);
+    expect(journal.join('\n')).toContain('1 avis de règlement épicerie relâché(s)');
+  });
+
+  it('efface la ligne d\'un avis de livraison sans trace d\'envoi, garde celle qui est partie', async () => {
+    poserBase({
+      deliveryReminders: [
+        { id: 'livraison-orpheline', sentAt: ilYA(3 * HEURES) },
+        { id: 'livraison-servie', sentAt: ilYA(3 * HEURES) },
+        { id: 'livraison-en-cours', sentAt: ilYA(10 * MINUTES) },
+        { id: 'livraison-ancienne', sentAt: ilYA(8 * JOURS) },
+      ],
+      emailLogs: [
+        { kind: 'EXTRA_CONTRACT_DELIVERY_NOTICE', status: 'SENT', ref: 'livraison-servie' },
+        { kind: 'EXTRA_CONTRACT_PAYMENT_NOTICE', status: 'SENT', ref: 'livraison-orpheline' },
+      ],
+    });
+
+    await releaseOrphanFlags();
+
+    expect(base.deliveryReminders.map((r) => r.id)).toEqual(['livraison-servie', 'livraison-en-cours', 'livraison-ancienne']);
+    expect(journal.join('\n')).toContain('1 avis de livraison épicerie relâché(s)');
   });
 });
 

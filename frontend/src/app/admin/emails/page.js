@@ -60,6 +60,8 @@ const KIND_LABELS = {
   CONTACT_MESSAGE:                  'Message de contact',
   EXTRA_CONTRACT_ORDER_ACCEPTED:    'Commande acceptée (œufs, épicerie)',
   EXTRA_CONTRACT_ORDER_REJECTED:    'Commande refusée (œufs, épicerie)',
+  EXTRA_CONTRACT_DELIVERY_NOTICE:   'Avis de livraison (œufs, épicerie)',
+  EXTRA_CONTRACT_PAYMENT_NOTICE:    'Avis de règlement (œufs, épicerie)',
 };
 
 /* Le vocabulaire du relais, traduit. « Rejet définitif » plutôt que

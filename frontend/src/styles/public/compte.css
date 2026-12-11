@@ -1121,6 +1121,11 @@
   margin-bottom: 26px;
 }
 
+/* Épicerie : la liste suit une phrase, pas les chiffres de l'abonnement. */
+.account-cheques--extra {
+  margin: 18px 0 0;
+}
+
 .account-cheques-list {
   list-style: none;
   margin: 12px 0 0;

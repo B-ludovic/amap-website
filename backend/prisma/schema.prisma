@@ -227,9 +227,10 @@ model ExtraContractDate {
   seasonId String
   date     DateTime
 
-  season   ExtraContractSeason      @relation(fields: [seasonId], references: [id], onDelete: Cascade)
-  lines    ExtraContractOrderLine[]
-  payments ExtraContractPayment[]
+  season    ExtraContractSeason             @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  lines     ExtraContractOrderLine[]
+  payments  ExtraContractPayment[]
+  reminders ExtraContractDeliveryReminder[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -276,10 +277,11 @@ model ExtraContractOrder {
   processedAt   DateTime?
   processedBy   String?
 
-  user     User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
-  season   ExtraContractSeason      @relation(fields: [seasonId], references: [id], onDelete: Restrict)
-  lines    ExtraContractOrderLine[]
-  payments ExtraContractPayment[]
+  user      User                            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  season    ExtraContractSeason             @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  lines     ExtraContractOrderLine[]
+  payments  ExtraContractPayment[]
+  reminders ExtraContractDeliveryReminder[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -328,7 +330,7 @@ model ExtraContractPayment {
   checkNumber    String?
   receivedAt     DateTime?
   remittedAt     DateTime?
-  // Garde anti-doublon du courriel envoyé avant l'échéance.
+  // Garde anti-doublon de l'avis du 2e règlement ; le 1er est annoncé avec sa livraison.
   reminderSentAt DateTime?
 
   order ExtraContractOrder  @relation(fields: [orderId], references: [id], onDelete: Restrict)
@@ -340,6 +342,20 @@ model ExtraContractPayment {
   @@unique([orderId, dateId])
   @@index([dateId])
   @@index([status])
+}
+
+// Avis envoyé 30 jours avant une livraison : la ligne posée avant l'envoi empêche le doublon.
+model ExtraContractDeliveryReminder {
+  id      String   @id @default(uuid())
+  orderId String
+  dateId  String
+  sentAt  DateTime @default(now())
+
+  order ExtraContractOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  date  ExtraContractDate  @relation(fields: [dateId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, dateId])
+  @@index([dateId])
 }
 
 
@@ -1298,6 +1314,8 @@ enum EmailKind {
   CONTACT_MESSAGE
   EXTRA_CONTRACT_ORDER_ACCEPTED
   EXTRA_CONTRACT_ORDER_REJECTED
+  EXTRA_CONTRACT_DELIVERY_NOTICE
+  EXTRA_CONTRACT_PAYMENT_NOTICE
 }
 
 

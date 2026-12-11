@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import { adresseBaseDeTest } from './backend/tests/helpers/baseDeTest.js';
+import { SECRET_DES_JETONS } from './tests/helpers/secrets.js';
 
 const API = 'http://localhost:4001';
 const SITE = 'http://localhost:3001';
@@ -37,7 +38,7 @@ export default defineConfig({
         DATABASE_URL: adresseBaseDeTest(),
         FRONTEND_URL: SITE,
         PUBLIC_API_URL: `${API}/api`,
-        JWT_SECRET: 'jeton-de-bout-en-bout-sans-valeur-hors-de-cette-suite',
+        JWT_SECRET: SECRET_DES_JETONS,
         CONTACT_EMAIL: 'contact@auxptitspois.test',
         SMTP_HOST: '127.0.0.1',
         SMTP_PORT: '1025',
