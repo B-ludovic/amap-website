@@ -22,10 +22,14 @@ describe('Mentions légales', () => {
 
   it('donnent toutes les finalités et nomment le producteur parmi les destinataires', () => {
     expect(page).toContain(
-      'servent à gérer votre compte, vos contrats (paniers, œufs, épicerie) et leurs règlements, les distributions et les permanences'
+      'servent à gérer votre compte, vos contrats (paniers de légumes et produits des autres fermes partenaires) et leurs règlements, les distributions et les permanences'
     );
     expect(page).toContain('En dehors du producteur, qui reçoit le contrat qui le concerne, et des prestataires nommés sur cette page');
     expect(page).not.toMatch(/jamais transmises|destinées uniquement/);
+  });
+
+  it('datent leur dernière mise à jour du 12 décembre 2026', () => {
+    expect(page).toContain('<p className="legal-date">Dernière mise à jour : 12 décembre 2026</p>');
   });
 
   it('nomment Cloudflare parmi les services tiers', () => {

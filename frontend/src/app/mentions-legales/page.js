@@ -24,7 +24,7 @@ export default function MentionsLegalesPage() {
       <section className="legal-hero">
         <div className="eyebrow">Informations légales</div>
         <h1 className="legal-title">Mentions légales</h1>
-        <p className="legal-date">Dernière mise à jour : 30 mars 2026</p>
+        <p className="legal-date">Dernière mise à jour : 12 décembre 2026</p>
       </section>
 
       <section className="legal-body">
@@ -343,8 +343,8 @@ export default function MentionsLegalesPage() {
             <h2 className="legal-h2">Données personnelles</h2>
             <p className="legal-text legal-text-loose">
               Les informations collectées sur ce site servent à gérer votre compte, vos
-              contrats (paniers, œufs, épicerie) et leurs règlements, les distributions et les
-              permanences, à vous écrire au sujet de ces contrats et, si vous l&apos;avez
+              contrats (paniers de légumes et produits des autres fermes partenaires) et leurs
+              règlements, les distributions et les permanences, à vous écrire au sujet de ces contrats et, si vous l&apos;avez
               demandé, à vous envoyer la lettre d&apos;information. En dehors du producteur, qui
               reçoit le contrat qui le concerne, et des prestataires nommés sur cette page,
               elles ne sont transmises à personne.
