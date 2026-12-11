@@ -13,9 +13,9 @@ describe('Aide : carte Contrats', () => {
   });
 
   it('dit comment créer, montrer, modifier et supprimer un contrat', () => {
-    expect(aide).toContain('Créer un contrat : son nom, le type de produits qu’imprime le contrat, son adresse, le préfixe de ses numéros et sa ferme. Il naît éteint');
+    expect(aide).toContain('Créer un contrat : son nom, le type de produits qu’imprime le contrat, le lien de sa page, le préfixe de ses numéros et sa ferme. Il naît éteint');
     expect(aide).toContain('Un contrat dont une saison est ouverte ne s’éteint pas : fermez-la d’abord.');
-    expect(aide).toContain('la ferme dès la première commande, le type de produits et le préfixe dès le premier contrat numéroté. L’adresse ne change plus après la création.');
+    expect(aide).toContain('la ferme dès la première commande, le type de produits et le préfixe dès le premier contrat numéroté. Le lien de la page ne change plus après la création.');
     expect(aide).toContain('Supprimer un contrat qui n’a encore aucune saison.');
   });
 
@@ -25,7 +25,7 @@ describe('Aide : carte Contrats', () => {
   });
 
   it('chaque contrat a sa page chez l’adhérent et son propre préfixe', () => {
-    expect(aide).toContain('Chaque contrat montré a sa page dans l’espace adhérent, à son adresse');
+    expect(aide).toContain('Chaque contrat montré a sa page dans l’espace adhérent, au lien choisi à sa création');
     expect(aide).toContain('le préfixe du contrat suivi de l’année de la première livraison de la saison (EPI-2027-001 pour l’épicerie)');
     expect(aide).not.toMatch(/Seul le contrat épicerie|une saison œufs ouverte|numéro, EPI- suivi/);
   });
