@@ -2,10 +2,10 @@ import { dayMonthYearLong } from './format';
 import { euroCents } from './extraContractSeasons';
 import { memberPayments, paymentTerms } from './extraContractOrder';
 
-const AVAILABILITY = { SOON: 'Bientôt disponible' };
+const SOON = 'Bientôt disponible';
 
-// Les contrats qui ont leur formulaire et leur PDF ; les œufs attendent les leurs.
-export const ORDER_PAGES = { GROCERY: '/compte/contrat-epicerie' };
+// Les contrats qui ont leur formulaire ; les œufs attendent le leur.
+export const ORDER_PAGES = { epicerie: '/compte/contrat-epicerie' };
 
 const mailto = (email, subject) => `mailto:${email}?subject=${encodeURIComponent(subject)}`;
 
@@ -30,8 +30,8 @@ export const producerLines = ({ name, address, postalCode, city, email }) =>
 
 export const rejectedNote = (order) => `Votre commande du ${dayMonthYearLong(order.createdAt)} n’a pas été retenue.`;
 
-function itemView({ kind, label, status, contactRequired, myRequest, season, myOrder }, contactEmail) {
-  const view = { kind, label, availability: AVAILABILITY[status] ?? status };
+function itemView({ slug, label, contactRequired, myRequest, season, myOrder }, contactEmail) {
+  const view = { slug, label, availability: SOON };
 
   // Une commande vivante passe avant tout, comme sur la page du contrat.
   if (myOrder && LIVE.includes(myOrder.status)) {
@@ -43,8 +43,8 @@ function itemView({ kind, label, status, contactRequired, myRequest, season, myO
       action: myOrder.status,
       text: myOrder.season.label,
       order: { summary: orderSummary(myOrder), lines: myOrder.lines, ...(payments && { payments }) },
-      ...(!accepted && ORDER_PAGES[kind] && { href: ORDER_PAGES[kind] }),
-      ...(accepted && ORDER_PAGES[kind] && { contract: { id: myOrder.id, number: myOrder.number } }),
+      ...(!accepted && ORDER_PAGES[slug] && { href: ORDER_PAGES[slug] }),
+      ...(accepted && ORDER_PAGES[slug] && { contract: { id: myOrder.id, number: myOrder.number } }),
     };
   }
   if (contactRequired) {
@@ -55,13 +55,13 @@ function itemView({ kind, label, status, contactRequired, myRequest, season, myO
       mailto: mailto(contactEmail, label),
     };
   }
-  if (season && ORDER_PAGES[kind]) {
+  if (season && ORDER_PAGES[slug]) {
     return {
       ...view,
       availability: 'Commandes ouvertes',
       action: 'ORDER',
       text: season.label,
-      href: ORDER_PAGES[kind],
+      href: ORDER_PAGES[slug],
       ...(myOrder?.status === 'REJECTED' && { rejected: rejectedNote(myOrder) }),
     };
   }

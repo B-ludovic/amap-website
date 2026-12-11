@@ -14,6 +14,7 @@ import { errorHandler } from '../../src/middlewares/error.middleware.js';
 import extraContractsRoutes from '../../src/routes/extra-contracts.routes.js';
 import { parisIsoDay, parisMidnight } from '../../src/utils/parisDate.js';
 
+import { contratDe } from '../helpers/contrats.js';
 const MARQUE = `commande-adherent-${randomUUID()}`;
 const JOUR = 24 * 60 * 60 * 1000;
 
@@ -64,7 +65,7 @@ const commandeValide = (champs = {}) => ({
   ...champs,
 });
 
-const commander = (user, body = commandeValide()) => appel('POST', '/extra-contracts/GROCERY/orders', { cookie: user.cookie, body });
+const commander = (user, body = commandeValide()) => appel('POST', '/extra-contracts/epicerie/orders', { cookie: user.cookie, body });
 
 beforeAll(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -100,6 +101,7 @@ beforeAll(async () => {
   s.saison = await prisma.extraContractSeason.create({
     data: {
       kind: 'GROCERY',
+      contractId: await contratDe('GROCERY'),
       label: `Épicerie ${MARQUE}`,
       producerId: ferme.id,
       maxPaymentCount: 2,
@@ -118,7 +120,7 @@ beforeAll(async () => {
   s.confiture = await produit('Confiture de test', 'Confitures', 450, 0);
 
   s.autre = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', label: `Brouillon ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test' },
+    data: { kind: 'GROCERY', contractId: await contratDe('GROCERY'), label: `Brouillon ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test' },
   });
   s.autreDate = await prisma.extraContractDate.create({ data: { seasonId: s.autre.id, date: new Date(maintenant + 60 * JOUR) } });
   s.autreProduit = await prisma.extraContractProduct.create({
@@ -145,14 +147,14 @@ afterAll(async () => {
 
 describe('Saison ouverte vue par l\'adhérent', () => {
   it('refuse un visiteur sans session', async () => {
-    expect((await appel('GET', '/extra-contracts/GROCERY/season')).statut).toBe(401);
-    expect((await appel('POST', '/extra-contracts/GROCERY/orders', { body: {} })).statut).toBe(401);
+    expect((await appel('GET', '/extra-contracts/epicerie/season')).statut).toBe(401);
+    expect((await appel('POST', '/extra-contracts/epicerie/orders', { body: {} })).statut).toBe(401);
     expect((await appel('GET', '/extra-contracts/me/orders')).statut).toBe(401);
   });
 
-  it('annonce la saison ouverte, montre ses seules livraisons à venir et ses produits dans l\'ordre de l\'équipe, rien pour une sorte sans saison', async () => {
+  it('annonce la saison ouverte, montre ses seules livraisons à venir et ses produits dans l\'ordre de l\'équipe, rien pour un contrat sans saison', async () => {
     const lea = await adherent();
-    const { statut, corps } = await appel('GET', '/extra-contracts/GROCERY/season', { cookie: lea.cookie });
+    const { statut, corps } = await appel('GET', '/extra-contracts/epicerie/season', { cookie: lea.cookie });
 
     expect(statut).toBe(200);
     expect(corps.data.season).toMatchObject({ id: s.saison.id, maxPaymentCount: 2 });
@@ -164,14 +166,14 @@ describe('Saison ouverte vue par l\'adhérent', () => {
     expect(corps.data.season.products.map((p) => p.id)).toEqual([s.confiture.id, s.miel.id]);
 
     const contrats = await appel('GET', '/extra-contracts/me', { cookie: lea.cookie });
-    expect(contrats.corps.data.map((c) => [c.kind, c.season])).toEqual([
-      ['EGGS', null],
-      ['GROCERY', { id: s.saison.id, label: s.saison.label }],
+    expect(contrats.corps.data.map((c) => [c.slug, c.season])).toEqual([
+      ['epicerie', { id: s.saison.id, label: s.saison.label }],
+      ['oeufs', null],
     ]);
 
-    const oeufs = await appel('GET', '/extra-contracts/EGGS/season', { cookie: lea.cookie });
+    const oeufs = await appel('GET', '/extra-contracts/oeufs/season', { cookie: lea.cookie });
     expect(oeufs).toMatchObject({ statut: 200, corps: { data: { season: null } } });
-    expect((await appel('GET', '/extra-contracts/VIN/season', { cookie: lea.cookie })).statut).toBe(400);
+    expect((await appel('GET', '/extra-contracts/vin/season', { cookie: lea.cookie })).statut).toBe(404);
   });
 });
 
@@ -263,6 +265,16 @@ describe('Envoi d\'une commande', () => {
     const passee = await commander(eli, cas[0]);
     expect(passee.corps.error.message).toMatch(/^La livraison du .+ ne se commande plus/);
     expect(await prisma.extraContractOrder.count({ where: { userId: eli.id } })).toBe(0);
+  });
+
+  it('renvoie au formulaire la saison d\'un autre contrat que celui de l\'adresse', async () => {
+    const ugo = await adherent();
+
+    const { statut, corps } = await appel('POST', '/extra-contracts/oeufs/orders', { cookie: ugo.cookie, body: commandeValide() });
+
+    expect(statut).toBe(409);
+    expect(corps.error.code).toBe('SEASON_CHANGED');
+    expect(await prisma.extraContractOrder.count({ where: { userId: ugo.id } })).toBe(0);
   });
 
   it('refuse les champs invalides : moyen absent ou inconnu, plus de 2 règlements, quantité nulle, ligne en double, aucune ligne', async () => {
@@ -384,7 +396,7 @@ describe('Mes commandes et leur retrait', () => {
       [seconde.corps.data.id, 'PENDING'],
       [premiere.corps.data.id, 'WITHDRAWN'],
     ]);
-    expect(corps.data[0].season).toMatchObject({ id: s.saison.id, kind: 'GROCERY' });
+    expect(corps.data[0].season).toMatchObject({ id: s.saison.id, contractId: await contratDe('GROCERY') });
   });
 
   it('retire une seule fois, refuse une commande acceptée ou refusée, ignore celle d\'un autre', async () => {
@@ -411,16 +423,16 @@ describe('Mes commandes et leur retrait', () => {
 });
 
 describe('La commande qui compte, lue avec les contrats de l\'adhérent', () => {
-  const maCommande = async (user, kind) => {
+  const maCommande = async (user, slug) => {
     const { corps } = await appel('GET', '/extra-contracts/me', { cookie: user.cookie });
-    return corps.data.find((contrat) => contrat.kind === kind).myOrder;
+    return corps.data.find((contrat) => contrat.slug === slug).myOrder;
   };
 
   it('saison ouverte : montre la commande en attente avec son détail, plus rien une fois retirée, la refusée ensuite', async () => {
     const lou = await adherent();
     const envoi = await commander(lou);
 
-    const enAttente = await maCommande(lou, 'GROCERY');
+    const enAttente = await maCommande(lou, 'epicerie');
     expect(enAttente).toMatchObject({ id: envoi.corps.data.id, status: 'PENDING', totalCents: 1800, season: { id: s.saison.id } });
     expect(enAttente.lines.map((l) => [l.label, l.family, l.date, l.quantity])).toEqual([
       ['Confiture de test', 'Confitures', s.mars.date.toISOString(), 2],
@@ -428,11 +440,20 @@ describe('La commande qui compte, lue avec les contrats de l\'adhérent', () => 
     ]);
 
     await appel('POST', `/extra-contracts/me/orders/${envoi.corps.data.id}/withdraw`, { cookie: lou.cookie });
-    expect(await maCommande(lou, 'GROCERY')).toBeNull();
+    expect(await maCommande(lou, 'epicerie')).toBeNull();
 
     const seconde = await commander(lou);
     await prisma.extraContractOrder.update({ where: { id: seconde.corps.data.id }, data: { status: 'REJECTED' } });
-    expect(await maCommande(lou, 'GROCERY')).toMatchObject({ id: seconde.corps.data.id, status: 'REJECTED' });
+    expect(await maCommande(lou, 'epicerie')).toMatchObject({ id: seconde.corps.data.id, status: 'REJECTED' });
+  });
+
+  it('ne montre une commande que sur son contrat', async () => {
+    const zoe = await adherent();
+    const envoi = await commander(zoe);
+    await prisma.extraContractOrder.update({ where: { id: envoi.corps.data.id }, data: { status: 'ACCEPTED' } });
+
+    expect(await maCommande(zoe, 'epicerie')).toMatchObject({ id: envoi.corps.data.id });
+    expect(await maCommande(zoe, 'oeufs')).toBeNull();
   });
 
   it('sans saison ouverte : seule la dernière commande acceptée dont une livraison reste à venir, celle du jour comprise', async () => {
@@ -440,7 +461,7 @@ describe('La commande qui compte, lue avec les contrats de l\'adhérent', () => 
     const aujourdHui = parisMidnight(parisIsoDay());
     const saisonFermee = async (nom, jours) => {
       const saison = await prisma.extraContractSeason.create({
-        data: { kind: 'EGGS', label: `${nom} ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test', status: 'CLOSED' },
+        data: { kind: 'EGGS', contractId: await contratDe('EGGS'), label: `${nom} ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test', status: 'CLOSED' },
       });
       const dates = await Promise.all(jours.map((jour) => prisma.extraContractDate.create({ data: { seasonId: saison.id, date: jour } })));
       const produit = await prisma.extraContractProduct.create({ data: { seasonId: saison.id, label: `Œufs ${nom}`, unitPriceCents: 300 } });
@@ -464,22 +485,22 @@ describe('La commande qui compte, lue avec les contrats de l\'adhérent', () => 
 
     const tot = new Date(Date.now() - 3 * JOUR);
     await commandeEn(finie, 'ACCEPTED', new Date(Date.now() - JOUR));
-    expect(await maCommande(theo, 'EGGS')).toBeNull();
+    expect(await maCommande(theo, 'oeufs')).toBeNull();
 
     const acceptee = await commandeEn(enCours, 'ACCEPTED', tot);
     await commandeEn(suivante, 'PENDING', new Date(tot.getTime() + 1000));
     await commandeEn(suivante, 'REJECTED', new Date(tot.getTime() + 2000));
-    expect(await maCommande(theo, 'EGGS')).toMatchObject({ id: acceptee.id, status: 'ACCEPTED', season: { id: enCours.saison.id } });
+    expect(await maCommande(theo, 'oeufs')).toMatchObject({ id: acceptee.id, status: 'ACCEPTED', season: { id: enCours.saison.id } });
 
     const plusRecente = await commandeEn(suivante, 'ACCEPTED', new Date(tot.getTime() + 3000));
-    expect((await maCommande(theo, 'EGGS')).id).toBe(plusRecente.id);
+    expect((await maCommande(theo, 'oeufs')).id).toBe(plusRecente.id);
   });
 
   it('donne les règlements d\'une commande acceptée dans l\'ordre du contrat, sans rien de l\'équipe', async () => {
     const mia = await adherent();
     const envoi = await commander(mia, commandeValide({ paymentMethod: 'TRANSFER', paymentCount: 2 }));
     const id = envoi.corps.data.id;
-    expect((await maCommande(mia, 'GROCERY')).payments).toEqual([]);
+    expect((await maCommande(mia, 'epicerie')).payments).toEqual([]);
 
     await prisma.extraContractOrder.update({ where: { id }, data: { status: 'ACCEPTED', number: `EPI-${MARQUE}` } });
     const echeance = new Date(s.mars.date.getTime() + 40 * JOUR);
@@ -488,7 +509,7 @@ describe('La commande qui compte, lue avec les contrats de l\'adhérent', () => 
       data: { orderId: id, dateId: s.mars.id, amountCents: 1000, status: 'RECEIVED', receivedAt: new Date(), checkNumber: '1234567' },
     });
 
-    expect((await maCommande(mia, 'GROCERY')).payments.map(({ id: _id, ...reglement }) => reglement)).toEqual([
+    expect((await maCommande(mia, 'epicerie')).payments.map(({ id: _id, ...reglement }) => reglement)).toEqual([
       { amountCents: 1000, status: 'RECEIVED', dueDate: s.mars.date.toISOString() },
       { amountCents: 800, status: 'EXPECTED', dueDate: echeance.toISOString() },
     ]);

@@ -7,6 +7,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vites
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../src/config/database.js';
 
+import { contratDe } from '../helpers/contrats.js';
 const { courriels } = vi.hoisted(() => ({
   courriels: {
     livraison: vi.fn(),
@@ -47,7 +48,7 @@ const compte = async (champs = {}) => {
 
 const saison = async (jours, kind = 'GROCERY') => {
   const creee = await prisma.extraContractSeason.create({
-    data: { kind, label: `Épicerie ${MARQUE}-${rang}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { kind, contractId: await contratDe(kind), label: `Épicerie ${MARQUE}-${rang}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   const dates = [];
   for (const jour of jours) {

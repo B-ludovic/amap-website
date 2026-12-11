@@ -35,9 +35,11 @@ test.beforeAll(async () => {
     data: { name: `Ferme ${MARQUE}`, email: `${MARQUE}-ferme@example.invalid`, address: '3 chemin du Parcours', postalCode: '45300', city: 'Testville' },
   });
   livraisons = [dansJours(20), dansJours(60)];
+  const contrat = await prisma.extraContract.findUniqueOrThrow({ where: { legacyKind: 'GROCERY' }, select: { id: true } });
   saison = await prisma.extraContractSeason.create({
     data: {
       kind: 'GROCERY',
+      contractId: contrat.id,
       label: 'Épicerie du parcours',
       producerId: ferme.id,
       maxPaymentCount: 2,

@@ -10,6 +10,7 @@ import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../../src/config/database.js';
 
+import { contratDe } from '../helpers/contrats.js';
 const rendus = vi.hoisted(() => []);
 vi.mock('../../src/services/contract.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -118,10 +119,10 @@ beforeAll(async () => {
     },
   });
   saison = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', label: `Épicerie ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { kind: 'GROCERY', contractId: await contratDe('GROCERY'), label: `Épicerie ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   autreSaison = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', label: `Autre ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 1, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { kind: 'GROCERY', contractId: await contratDe('GROCERY'), label: `Autre ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 1, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   dates = [
     await prisma.extraContractDate.create({ data: { seasonId: saison.id, date: new Date('2091-06-05T22:00:00Z') } }),

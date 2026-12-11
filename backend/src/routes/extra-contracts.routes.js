@@ -19,13 +19,13 @@ const router = express.Router();
 
 // Contrats œufs et épicerie, depuis l'espace adhérent
 router.get('/me', authMiddleware, getMyExtraContracts);
-router.post('/:kind/interest', authMiddleware, expressInterest);
-router.delete('/:kind/interest', authMiddleware, withdrawInterest);
+router.post('/:slug/interest', authMiddleware, expressInterest);
+router.delete('/:slug/interest', authMiddleware, withdrawInterest);
 router.get('/me/orders', authMiddleware, getMyExtraContractOrders);
 router.post('/me/orders/:id/withdraw', authMiddleware, withdrawExtraContractOrder);
 router.get('/me/orders/:id/contract', authMiddleware, downloadMyExtraContract);
-router.get('/:kind/season', authMiddleware, getOpenSeason);
-router.post('/:kind/orders', authMiddleware, createExtraContractOrder);
+router.get('/:slug/season', authMiddleware, getOpenSeason);
+router.post('/:slug/orders', authMiddleware, createExtraContractOrder);
 
 // Routes admin
 router.get('/', authMiddleware, adminOnly, adminLimiter, getAllExtraContractRequests);

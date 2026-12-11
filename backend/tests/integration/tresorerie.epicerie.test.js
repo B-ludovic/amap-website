@@ -11,6 +11,7 @@ import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../../src/config/database.js';
 
+import { contratDe } from '../helpers/contrats.js';
 vi.mock('../../src/services/email.service.js', () => ({ default: {} }));
 
 const { errorHandler } = await import('../../src/middlewares/error.middleware.js');
@@ -46,7 +47,7 @@ const compte = async (role = 'MEMBER', champs = {}) => {
 
 const saison = async (label) => {
   const creee = await prisma.extraContractSeason.create({
-    data: { kind: 'GROCERY', label: `${label} ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
+    data: { kind: 'GROCERY', contractId: await contratDe('GROCERY'), label: `${label} ${MARQUE}`, producerId: ferme.id, maxPaymentCount: 2, chequePayee: 'Ferme du test', status: 'CLOSED' },
   });
   const date = await prisma.extraContractDate.create({ data: { seasonId: creee.id, date: LIVRAISON } });
   return { ...creee, date };

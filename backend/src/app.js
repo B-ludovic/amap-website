@@ -281,7 +281,7 @@ app.use('/api/producer-absences', producerAbsencesRoutes);
 app.post('/api/producer-access-requests', producerAccessLimiter);
 app.use('/api/producer-access-requests', producerAccessRequestsRoutes);
 // Écritures seules (POST et DELETE) ; compteur partagé avec les formulaires publics.
-app.use('/api/extra-contracts/:kind/interest', publicLimiter);
+app.use('/api/extra-contracts/:slug/interest', publicLimiter);
 app.use('/api/extra-contracts/me/orders/:id/contract', pdfLimiter);
 app.use('/api/extra-contracts', extraContractsRoutes);
 app.use('/api/extra-contract-seasons/:id/orders/:orderId/contract', pdfLimiter);

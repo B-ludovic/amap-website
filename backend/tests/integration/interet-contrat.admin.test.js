@@ -10,6 +10,7 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../../src/config/database.js';
 import { errorHandler } from '../../src/middlewares/error.middleware.js';
 import extraContractsRoutes from '../../src/routes/extra-contracts.routes.js';
+import { contratDe } from '../helpers/contrats.js';
 
 const MARQUE = `interet-admin-${randomUUID()}`;
 const JOUR = 24 * 60 * 60 * 1000;
@@ -40,7 +41,7 @@ const compte = async (champs = {}) => {
   return { ...user, cookie: `authToken=${jeton}` };
 };
 
-const interet = (user, kind, champs = {}) => prisma.extraContractRequest.create({ data: { userId: user.id, kind, ...champs } });
+const interet = async (user, kind, champs = {}) => prisma.extraContractRequest.create({ data: { userId: user.id, kind, contractId: await contratDe(kind), ...champs } });
 
 async function appel(methode, chemin, { cookie, body } = {}) {
   const res = await fetch(`${base}${chemin}`, {

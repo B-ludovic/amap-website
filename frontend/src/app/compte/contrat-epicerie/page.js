@@ -29,7 +29,7 @@ import '../../../styles/public/compte.css';
 import '../../../styles/public/subscription-request.css';
 import '../../../styles/public/extra-contract-order.css';
 
-const KIND = 'GROCERY';
+const SLUG = 'epicerie';
 const FORM_ID = 'extra-order-form';
 const mailto = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Contrat épicerie')}`;
 const METHODS = { CHEQUE: 'Chèque', TRANSFER: 'Virement' };
@@ -37,12 +37,12 @@ const NO_METHOD = 'Choisissez un moyen de règlement.';
 
 async function readAll() {
   const [season, contracts] = await Promise.all([
-    api.extraContracts.getOpenSeason(KIND),
+    api.extraContracts.getOpenSeason(SLUG),
     api.extraContracts.getMine(),
   ]);
   return {
     season: season.data.season,
-    contract: contracts.data.find((contract) => contract.kind === KIND) ?? null,
+    contract: contracts.data.find((contract) => contract.slug === SLUG) ?? null,
   };
 }
 
@@ -267,7 +267,7 @@ export default function ContratEpiceriePage() {
     setSending(true);
     setFeedback('');
     try {
-      const response = await api.extraContracts.createOrder(KIND, {
+      const response = await api.extraContracts.createOrder(SLUG, {
         seasonId: season.id,
         paymentMethod,
         paymentCount: plan.count,
