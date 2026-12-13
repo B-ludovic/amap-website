@@ -1,15 +1,15 @@
+import { readFileSync } from 'node:fs';
 import translate from 'google-translate-api-x';
 import { safeMessage } from '../utils/safeMessage.js';
+import { HttpNotFoundError } from '../utils/httpErrors.js';
+
+const RECIPES = JSON.parse(readFileSync(new URL('../data/recettes.json', import.meta.url), 'utf8'));
+const RECIPES_BY_ID = new Map(RECIPES.map(recipe => [recipe.id, recipe]));
 
 const THEMEALDB_BASE_URL = 'https://www.themealdb.com/api/json/v1/1';
 
 // Un appel TheMealDB par tentative : six couvrent un mot d'ingrédient de dix lettres.
 const MAX_SUFFIX_ATTEMPTS = 6;
-
-// Une fiche coûte une trentaine de traductions. Le plafond dépasse le nombre de
-// recettes de TheMealDB : le cache peut toutes les tenir.
-const DETAILS_TTL_MS = 24 * 60 * 60 * 1000;
-const DETAILS_MAX_ENTRIES = 1000;
 
 // Dictionnaire de secours pour les faux amis courants (légumes, fruits, etc.)
 const TRANSLATION_OVERRIDES = {
@@ -129,108 +129,17 @@ const MEAL_AREA_FR = {
 
 const VEGETARIAN_CATEGORIES = ['Vegetarian', 'Vegan'];
 
-// Les quantités de TheMealDB ne sont pas traduites : seules les unités et les
-// mentions courantes le sont, mot à mot. Le reste passe tel quel.
-const MEASURE_WORDS_FR = [
-    [/\btablespoons?\b|\btblsp\b|\btbsp\b|\btbs\b/gi, 'c. à s.'],
-    [/\bteaspoons?\b|\btsp\b|\btspn\b/gi, 'c. à c.'],
-    [/\bcups?\b/gi, 'tasse'],
-    [/\bcloves?\b/gi, 'gousse'],
-    [/\bslices?\b/gi, 'tranche'],
-    [/\bsliced\b/gi, 'émincé'],
-    [/\bpeeled\b/gi, 'épluché'],
-    [/\bdiced\b|\bcubed\b/gi, 'en dés'],
-    [/\bcrushed\b/gi, 'écrasé'],
-    [/\bground\b/gi, 'moulu'],
-    [/\bfresh\b/gi, 'frais'],
-    [/\bdried\b/gi, 'séché'],
-    [/\bboneless\b/gi, 'désossé'],
-    [/\bskinless\b/gi, 'sans peau'],
-    [/\bpinch(es)?\b/gi, 'pincée'],
-    [/\bdash(es)?\b/gi, 'trait'],
-    [/\bhandfuls?\b/gi, 'poignée'],
-    [/\bbunch(es)?\b/gi, 'botte'],
-    [/\bsprigs?\b/gi, 'brin'],
-    [/\bcans?\b|\btins?\b/gi, 'boîte'],
-    [/\bjars?\b/gi, 'bocal'],
-    [/\bpackets?\b|\bpacks?\b|\bbags?\b/gi, 'sachet'],
-    [/\bbottles?\b/gi, 'bouteille'],
-    [/\bsheets?\b/gi, 'feuille'],
-    [/\bpounds?\b|\blbs?\b/gi, 'livre'],
-    [/\bto taste\b|\bto serve\b|\bas required\b|\bas needed\b/gi, 'q.s.'],
-    [/\bzest of\b/gi, 'zeste de'],
-    [/\bjuice of\b/gi, 'jus de'],
-    [/\bzest\b/gi, 'zeste'],
-    [/\bfinely\b/gi, 'finement'],
-    [/\broughly\b/gi, 'grossièrement'],
-    [/\blarge\b/gi, 'grand'],
-    [/\bmedium\b/gi, 'moyen'],
-    [/\bsmall\b/gi, 'petit'],
-    [/\bwhole\b/gi, 'entier'],
-    [/\bchopped\b|\bfinely chopped\b/gi, 'haché'],
-    [/\bgrated\b/gi, 'râpé'],
-    [/\bminced\b/gi, 'émincé'],
-    [/\bbeaten\b/gi, 'battu'],
-    [/\bmelted\b/gi, 'fondu'],
-    [/\btopping\b/gi, 'garniture'],
-    [/\bgarnish\b/gi, 'décoration'],
-    [/\bdrizzle\b/gi, 'filet'],
-    [/\bsprinkling\b/gi, 'saupoudrage'],
-    [/\bfor frying\b|\bfor deep frying\b/gi, 'pour la friture'],
-    [/\bfor dusting\b/gi, 'pour saupoudrer'],
-];
-
 class RecipeService {
-    #detailsCache = new Map();
-
     // Métadonnées affichables d'un plat : catégorie et origine traduites
-    mealMeta(meal) {
+    mealMeta({ category, area }) {
         return {
-            category: meal.strCategory || null,
-            categoryLabel: MEAL_CATEGORY_FR[meal.strCategory] || meal.strCategory || null,
-            area: meal.strArea || null,
-            areaLabel: MEAL_AREA_FR[meal.strArea] || null,
-            isVegetarian: VEGETARIAN_CATEGORIES.includes(meal.strCategory),
-            isVegan: meal.strCategory === 'Vegan',
+            category: category || null,
+            categoryLabel: MEAL_CATEGORY_FR[category] || category || null,
+            area: area || null,
+            areaLabel: MEAL_AREA_FR[area] || null,
+            isVegetarian: VEGETARIAN_CATEGORIES.includes(category),
+            isVegan: category === 'Vegan',
         };
-    }
-
-    // « 2 tblsp » → « 2 c. à s. » ; ce qui n'est pas reconnu reste intact
-    localizeMeasure(measure) {
-        if (!measure) return '';
-        return MEASURE_WORDS_FR
-            .reduce((acc, [pattern, fr]) => acc.replace(pattern, fr), measure)
-            .replace(/\s+/g, ' ')
-            .trim();
-    }
-
-    /* Les instructions arrivent en un seul champ, découpé par des sauts de ligne
-       — mais pas toujours : certaines fiches tiennent en un bloc. On découpe donc
-       AVANT traduction (le traducteur écrase les sauts de ligne), avec un repli
-       par phrases groupées pour les fiches d'un seul tenant. */
-    splitInstructions(raw) {
-        if (!raw) return [];
-
-        // « STEP 1 », « 1. », « 2) » en tête de ligne : notre numérotation les remplace
-        const lines = raw
-            .replace(/\r\n|\r/g, '\n')
-            .split(/\n+/)
-            .map(line => line.trim().replace(/^(step\s*\d+\s*[:.)-]?\s*|\d+\s*[.)]\s*)/i, '').trim())
-            .filter(Boolean);
-
-        if (lines.length > 1) return lines;
-
-        const single = lines[0] || raw.trim();
-        if (single.length < 400) return single ? [single] : [];
-
-        // Un pavé unique : regroupé trois phrases par étape, faute de mieux
-        const sentences = single.match(/[^.!?]+[.!?]+(\s|$)/g) || [single];
-        const steps = [];
-        for (let i = 0; i < sentences.length; i += 3) {
-            const chunk = sentences.slice(i, i + 3).join('').trim();
-            if (chunk) steps.push(chunk);
-        }
-        return steps;
     }
 
     // Liste des ingrédients bruts (anglais) d'un plat, en minuscules
@@ -332,23 +241,6 @@ class RecipeService {
         return ingredients;
     }
 
-    /* Ingrédients de la recette cités dans le texte d'une étape. La comparaison
-       se fait sur des mots entiers, sans accent : « ail » ne doit pas se
-       reconnaître dans « travail », mais « tomate » doit l'être dans « tomates ». */
-    citedIngredients(text, ingredients) {
-        const haystack = ` ${this.deburr(text)} `;
-        const found = [];
-
-        ingredients.forEach(({ name }) => {
-            const term = this.deburr(name);
-            if (term.length < 3) return;
-            const pattern = new RegExp(`(^|[^a-z0-9])${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?([^a-z0-9]|$)`);
-            if (pattern.test(haystack) && !found.includes(name)) found.push(name);
-        });
-
-        return found;
-    }
-
     deburr(value) {
         return String(value)
             .toLowerCase()
@@ -368,33 +260,6 @@ class RecipeService {
 
         const lastSpace = cut.lastIndexOf(' ');
         return `${cut.slice(0, lastSpace > 0 ? lastSpace : max)}…`;
-    }
-
-    // Extraire et traduire les ingrédients d'une recette
-
-    async extractAndTranslateIngredients(meal, onFailure) {
-        const ingredients = [];
-        for (let i = 1; i <= 20; i++) {
-            const ingredient = meal[`strIngredient${i}`];
-            const measure = meal[`strMeasure${i}`];
-
-            if (ingredient && ingredient.trim()) {
-                ingredients.push({
-                    name: ingredient,
-                    measure: measure || ''
-                });
-            }
-        }
-
-        // Traduire tous les ingrédients en parallèle
-        const translatedIngredients = await Promise.all(
-            ingredients.map(async (ing) => ({
-                name: await this.translateToFrench(ing.name, onFailure),
-                measure: this.localizeMeasure(ing.measure)
-            }))
-        );
-
-        return translatedIngredients;
     }
 
     // Recherche de recettes avec traduction
@@ -463,7 +328,7 @@ class RecipeService {
                         image: meal.strMealThumb,
                         readyInMinutes: 30,
                         servings: 4,
-                        ...this.mealMeta(meal)
+                        ...this.mealMeta({ category: meal.strCategory, area: meal.strArea })
                     };
                 })
             );
@@ -475,88 +340,26 @@ class RecipeService {
         }
     }
 
-    // Récupérer les détails d'une recette avec traduction, gardés en cache par identifiant
-
+    // Fiche complète : instructions, résumé, libellés et badges se calculent à la lecture
     getRecipeDetails(recipeId) {
-        const cached = this.#detailsCache.get(recipeId);
-        if (cached && cached.expiresAt > Date.now()) return cached.promise;
+        const recipe = RECIPES_BY_ID.get(recipeId);
+        if (!recipe) throw new HttpNotFoundError('Recette introuvable');
 
-        // En cache dès le départ : deux visites simultanées ne traduisent qu'une fois.
-        const promise = this.buildRecipeDetails(recipeId).then(({ recipe, complete }) => {
-            if (!complete) this.#forgetDetails(recipeId, promise);
-            return recipe;
-        });
-        promise.catch(() => this.#forgetDetails(recipeId, promise));
+        const instructions = recipe.steps.map(step => step.text).join('\n\n');
 
-        this.#detailsCache.delete(recipeId);
-        if (this.#detailsCache.size >= DETAILS_MAX_ENTRIES) {
-            this.#detailsCache.delete(this.#detailsCache.keys().next().value);
-        }
-        this.#detailsCache.set(recipeId, { promise, expiresAt: Date.now() + DETAILS_TTL_MS });
-
-        return promise;
-    }
-
-    // Une fiche restée en anglais faute de traduction ne doit pas se figer un jour entier.
-    #forgetDetails(recipeId, promise) {
-        if (this.#detailsCache.get(recipeId)?.promise === promise) {
-            this.#detailsCache.delete(recipeId);
-        }
-    }
-
-    async buildRecipeDetails(recipeId) {
-        let complete = true;
-        const onFailure = () => { complete = false; };
-
-        try {
-            const response = await fetch(
-                `${THEMEALDB_BASE_URL}/lookup.php?i=${encodeURIComponent(recipeId)}`
-            );
-
-            if (!response.ok) {
-                throw new Error(`TheMealDB API error: ${response.status}`);
-            }
-
-            const data = await response.json();
-
-            if (!data.meals || data.meals.length === 0) {
-                throw new Error('Recipe not found');
-            }
-
-            const meal = data.meals[0];
-            const rawSteps = this.splitInstructions(meal.strInstructions);
-
-            const [translatedTitle, translatedSteps, translatedIngredients] = await Promise.all([
-                this.translateToFrench(meal.strMeal, onFailure),
-                Promise.all(rawSteps.map(step => this.translateToFrench(step, onFailure))),
-                this.extractAndTranslateIngredients(meal, onFailure)
-            ]);
-
-            const instructions = translatedSteps.join('\n\n');
-
-            const recipe = {
-                id: meal.idMeal,
-                title: translatedTitle,
-                image: meal.strMealThumb,
-                readyInMinutes: 30,
-                servings: 4,
-                instructions,
-                // Chaque étape porte les ingrédients de la recette qu'elle cite
-                steps: translatedSteps.map(text => ({
-                    text,
-                    ingredients: this.citedIngredients(text, translatedIngredients)
-                })),
-                extendedIngredients: translatedIngredients,
-                sourceUrl: meal.strSource,
-                summary: this.buildSummary(instructions),
-                ...this.mealMeta(meal)
-            };
-
-            return { recipe, complete };
-        } catch (error) {
-            console.error(`Erreur getRecipeDetails : ${safeMessage(error)}`);
-            throw error;
-        }
+        return {
+            id: recipe.id,
+            title: recipe.title,
+            image: recipe.image,
+            readyInMinutes: recipe.readyInMinutes,
+            servings: recipe.servings,
+            instructions,
+            steps: recipe.steps,
+            extendedIngredients: recipe.extendedIngredients,
+            sourceUrl: recipe.sourceUrl,
+            summary: this.buildSummary(instructions),
+            ...this.mealMeta(recipe)
+        };
     }
 
     // Chercher des recettes par ingrédient principal (recettes françaises en priorité)
@@ -615,7 +418,7 @@ class RecipeService {
                 prioritized.map(async (meal, index) => {
                     const full = lookups[index];
                     const translatedTitle = await this.translateToFrench(meal.strMeal);
-                    const meta = full ? this.mealMeta(full) : {};
+                    const meta = full ? this.mealMeta({ category: full.strCategory, area: full.strArea }) : {};
                     const names = full ? this.rawIngredientNames(full) : [];
 
                     return {
