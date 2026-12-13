@@ -64,8 +64,8 @@ export default function AdminDashboard() {
   const pendingTotal = stats.pendingRequests + stats.producerInquiries;
 
   /* Les tâches à compteur nul disparaissent : une liste qui annonce « traiter 0
-     demande » donne du travail à lire pour rien. La composition du panier reste
-     en permanence : il y en a une chaque semaine. */
+     demande » donne du travail à lire pour rien. Le panier à venir y reste tant
+     qu'il est en brouillon. */
   const todos = [
     stats.pendingRequests > 0 && {
       key: 'requests',
@@ -82,9 +82,9 @@ export default function AdminDashboard() {
       href: '/admin/demandes-producteurs',
       label: `Étudier ${stats.producerInquiries} ${plural(stats.producerInquiries, 'candidature producteur', 'candidatures producteurs')}`
     },
-    nextDistribution && {
+    nextDistribution && !nextDistribution.isPublished && {
       key: 'basket',
-      href: '/admin/panier-hebdomadaire',
+      href: `/admin/panier-hebdomadaire/${nextDistribution.id}`,
       label: `Composer et publier le panier de la semaine ${nextDistribution.weekNumber}`
     }
   ].filter(Boolean);
