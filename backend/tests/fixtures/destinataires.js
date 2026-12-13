@@ -115,6 +115,13 @@ export const commandeEpicerie = {
   ],
 };
 
+// La même, signée par l'adhérente : validée à la signature, 2e chèque un mois après la 1re livraison.
+export const contratSigne = {
+  ...commandeEpicerie,
+  signedAt: new Date('2026-12-13T20:05:00.000Z'),
+  payments: [commandeEpicerie.payments[0], { ...commandeEpicerie.payments[1], dueDate: new Date('2027-07-01T22:00:00.000Z') }],
+};
+
 // Une demande pour un autre contrat, acceptée pendant une saison ouverte.
 export const demandeContrat = {
   id: 'demande-contrat-de-test-0001',

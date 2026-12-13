@@ -18,7 +18,8 @@ import { needsContact, usersNeedingContact } from '../services/extraContract.ser
 import { logAudit } from '../services/audit.service.js';
 import emailService from '../services/email.service.js';
 import { loadContractOrder, sendExtraContractPdf } from '../services/extraContractPdf.service.js';
-import { canPayInTwo } from '../utils/extraContractPayments.js';
+import { acceptWithNumber, orderNumberPrefix } from '../services/extraContractNumber.service.js';
+import { addMonths, canPayInTwo, splitInTwo } from '../utils/extraContractPayments.js';
 
 const MA_DEMANDE = { status: true, createdAt: true };
 const DEMANDES_EN_COURS = ['PENDING', 'IN_PROGRESS'];
@@ -37,6 +38,7 @@ const MA_COMMANDE = {
   totalCents: true,
   createdAt: true,
   processedAt: true,
+  signedAt: true,
   season: { select: { id: true, contractId: true, label: true, chequePayee: true } },
   lines: {
     select: {
@@ -232,6 +234,35 @@ export const getOpenSeason = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { season: saison } });
 });
 
+// Ce que disent les deux courriels de la signature : l'adhérent, la ferme, le contrat.
+const COMMANDE_SIGNEE = {
+  ...MA_COMMANDE,
+  user: { select: { firstName: true, lastName: true, email: true } },
+  season: {
+    select: {
+      id: true,
+      contractId: true,
+      label: true,
+      chequePayee: true,
+      contract: { select: { label: true } },
+      producer: { select: { name: true, address: true, postalCode: true, city: true, email: true } },
+    },
+  },
+};
+
+/* 1er règlement à la première livraison commandée ; en 2 fois, le 2e un mois
+   plus tard, même quantième. */
+function reglementsALaSignature({ paymentCount, totalCents }, premiereLivraison) {
+  if (paymentCount !== 2) return [{ dateId: premiereLivraison.id, amountCents: totalCents }];
+
+  const [premier, second] = splitInTwo(totalCents);
+  return [
+    { dateId: premiereLivraison.id, amountCents: premier },
+    { dueDate: parisMidnight(addMonths(parisIsoDay(premiereLivraison.date), 1)), amountCents: second },
+  ];
+}
+
+// SIGNATURE : la case cochée valide le contrat, avec son numéro et ses règlements.
 export const createExtraContractOrder = asyncHandler(async (req, res) => {
   const contrat = await contratDemande(req);
   await verifierEngagement(req, 'Confirmez votre adresse email avant de commander.');
@@ -248,7 +279,7 @@ export const createExtraContractOrder = asyncHandler(async (req, res) => {
   const now = new Date();
 
   // Verrou par adhérent : deux envois simultanés ne font pas deux commandes vivantes.
-  const commande = await prisma.$transaction(async (tx) => {
+  const { id } = await acceptWithNumber(async (tx, numberFor) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`extra-contract-order-${userId}`}))`;
 
     const saison = await tx.extraContractSeason.findFirst({
@@ -270,7 +301,7 @@ export const createExtraContractOrder = asyncHandler(async (req, res) => {
     if (vivante) {
       throw new HttpConflictError(vivante.status === 'PENDING'
         ? 'Vous avez déjà une commande en attente pour cette saison : retirez-la pour en envoyer une autre'
-        : 'Votre commande pour cette saison est déjà acceptée');
+        : 'Votre contrat pour cette saison est déjà validé');
     }
 
     const produits = new Map(saison.products.map((produit) => [produit.id, produit]));
@@ -298,10 +329,30 @@ export const createExtraContractOrder = asyncHandler(async (req, res) => {
       throw new HttpBadRequestError('Commande trop petite pour un règlement en 2 fois.');
     }
 
-    // Une commande neuve n'a pas de règlement ; deux relations lues en parallèle dans la transaction font avertir pg.
+    const commandees = saison.dates
+      .filter((date) => lignes.some((ligne) => ligne.dateId === date.id))
+      .sort((a, b) => a.date - b.date);
+    const premiereDeLaSaison = saison.dates.reduce((premiere, date) => (date.date < premiere.date ? date : premiere));
+    const { numberPrefix } = await tx.extraContract.findUnique({ where: { id: contrat.id }, select: { numberPrefix: true } });
+    const signedAt = new Date();
+
+    // processedAt : l'instant où la commande devient le contrat, lu par le PDF et les rappels.
     return tx.extraContractOrder.create({
-      data: { userId, seasonId, paymentMethod, paymentCount, notes, totalCents, lines: { create: lignes } },
-      select: { ...MA_COMMANDE, payments: false },
+      data: {
+        userId,
+        seasonId,
+        paymentMethod,
+        paymentCount,
+        notes,
+        totalCents,
+        status: 'ACCEPTED',
+        number: await numberFor(orderNumberPrefix(numberPrefix, premiereDeLaSaison.date)),
+        signedAt,
+        processedAt: signedAt,
+        lines: { create: lignes },
+        payments: { create: reglementsALaSignature({ paymentCount, totalCents }, commandees[0]) },
+      },
+      select: { id: true },
     });
   }).catch((erreur) => {
     // Date ou produit retiré par l'équipe pendant l'envoi.
@@ -311,10 +362,23 @@ export const createExtraContractOrder = asyncHandler(async (req, res) => {
     throw erreur;
   });
 
+  const signee = aplatir(await prisma.extraContractOrder.findUnique({ where: { id }, select: COMMANDE_SIGNEE }));
+  const { user, season: { contract: _contrat, producer: _ferme, ...season }, ...commande } = signee;
+
+  await logAudit(req, 'SIGN_EXTRA_CONTRACT_ORDER', 'IMPORTANT', { type: 'EXTRA_CONTRACT_ORDER', id, label: user.email }, {
+    number: commande.number,
+    seasonId: season.id,
+    totalCents: commande.totalCents,
+    paymentMethod: commande.paymentMethod,
+    payments: commande.payments.map(({ amountCents, dueDate }) => ({ amountCents, dueDate })),
+  });
+  await emailService.sendExtraContractOrderSigned(signee);
+  await emailService.sendExtraContractOrderNotice(signee);
+
   res.status(httpStatusCodes.CREATED).json({
     success: true,
-    message: 'Commande envoyée : elle devient votre contrat avec la ferme quand l\'équipe l\'accepte en son nom.',
-    data: aplatir(commande),
+    message: `Contrat validé : n° ${commande.number}. Le récapitulatif vous est envoyé par email.`,
+    data: { ...commande, season },
   });
 });
 
@@ -328,7 +392,7 @@ export const getMyExtraContractOrders = asyncHandler(async (req, res) => {
   res.json({ success: true, data: commandes.map(aplatir) });
 });
 
-// Seule une commande en attente se retire : acceptée, elle est devenue le contrat.
+// Seule une commande d'avant la signature, encore en attente, se retire : validée, elle est le contrat.
 export const withdrawExtraContractOrder = asyncHandler(async (req, res) => {
   const where = { id: req.params.id, userId: req.user.id };
 
@@ -341,7 +405,7 @@ export const withdrawExtraContractOrder = asyncHandler(async (req, res) => {
     const commande = await prisma.extraContractOrder.findFirst({ where, select: { status: true } });
     if (!commande) throw new HttpNotFoundError('Commande introuvable');
     if (commande.status === 'ACCEPTED') {
-      throw new HttpConflictError(`Votre commande est acceptée au nom de la ferme : c'est votre contrat avec elle. Pour la modifier, écrivez-nous à ${CONTACT_EMAIL}.`);
+      throw new HttpConflictError(`Votre contrat est validé : pour le modifier, écrivez-nous à ${CONTACT_EMAIL}.`);
     }
     if (commande.status === 'REJECTED') throw new HttpConflictError('Cette commande a été refusée : rien à retirer');
     return res.json({ success: true, message: 'Commande déjà retirée.' });

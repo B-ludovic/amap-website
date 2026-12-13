@@ -66,6 +66,8 @@ const KIND_LABELS = {
   EXTRA_CONTRACT_REQUEST_IN_PROGRESS: 'Demande à l’étude (autres contrats)',
   EXTRA_CONTRACT_REQUEST_APPROVED:  'Demande acceptée (autres contrats)',
   EXTRA_CONTRACT_REQUEST_REJECTED:  'Demande refusée (autres contrats)',
+  EXTRA_CONTRACT_ORDER_SIGNED:      'Contrat validé (autres contrats)',
+  EXTRA_CONTRACT_ORDER_NOTICE:      'Contrat signé, avis à l’AMAP (autres contrats)',
 };
 
 /* Le vocabulaire du relais, traduit. « Rejet définitif » plutôt que

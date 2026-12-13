@@ -19,6 +19,7 @@ describe('Libellés des autres contrats', () => {
     expect(journal).toContain("FAILED_EXTRA_CONTRACT_PAYMENT_REAUTH: 'Mot de passe refusé (règlement, autres contrats)'");
     expect(journal).toContain("ACCEPT_EXTRA_CONTRACT_REQUEST:     'Demande acceptée (autres contrats)'");
     expect(journal).toContain("REJECT_EXTRA_CONTRACT_REQUEST:     'Demande refusée (autres contrats)'");
+    expect(journal).toContain("SIGN_EXTRA_CONTRACT_ORDER:         'Contrat signé (autres contrats)'");
   });
 
   it('à l\'écran des courriels', () => {
@@ -30,6 +31,8 @@ describe('Libellés des autres contrats', () => {
     expect(courriels).toContain("EXTRA_CONTRACT_REQUEST_IN_PROGRESS: 'Demande à l’étude (autres contrats)'");
     expect(courriels).toContain("EXTRA_CONTRACT_REQUEST_APPROVED:  'Demande acceptée (autres contrats)'");
     expect(courriels).toContain("EXTRA_CONTRACT_REQUEST_REJECTED:  'Demande refusée (autres contrats)'");
+    expect(courriels).toContain("EXTRA_CONTRACT_ORDER_SIGNED:      'Contrat validé (autres contrats)'");
+    expect(courriels).toContain("EXTRA_CONTRACT_ORDER_NOTICE:      'Contrat signé, avis à l’AMAP (autres contrats)'");
   });
 
   it('un libellé pour chaque action et chaque courriel du schéma', () => {

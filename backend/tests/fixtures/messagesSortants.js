@@ -19,6 +19,7 @@ import {
   lettreDInformation,
   annonceDeService,
   commandeEpicerie,
+  contratSigne,
   demandeContrat,
 } from './destinataires.js';
 
@@ -162,6 +163,14 @@ export function messagesSortants(emails) {
     {
       nom: 'commande épicerie acceptée', methode: 'sendExtraContractOrderAccepted', kind: 'EXTRA_CONTRACT_ORDER_ACCEPTED', public: 'adherent',
       envoyer: () => emails.sendExtraContractOrderAccepted(commandeEpicerie),
+    },
+    {
+      nom: 'contrat signé, à l\'adhérent', methode: 'sendExtraContractOrderSigned', kind: 'EXTRA_CONTRACT_ORDER_SIGNED', public: 'adherent',
+      envoyer: () => emails.sendExtraContractOrderSigned(contratSigne),
+    },
+    {
+      nom: 'contrat signé, avis à l\'équipe', methode: 'sendExtraContractOrderNotice', kind: 'EXTRA_CONTRACT_ORDER_NOTICE', public: 'interne',
+      envoyer: () => emails.sendExtraContractOrderNotice(contratSigne),
     },
     {
       nom: 'commande épicerie refusée', methode: 'sendExtraContractOrderRejected', kind: 'EXTRA_CONTRACT_ORDER_REJECTED', public: 'adherent',
