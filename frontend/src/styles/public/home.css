@@ -393,6 +393,45 @@
   text-underline-offset: 3px;
 }
 
+.partner-slot {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 28px;
+  border-radius: var(--border-radius-md);
+  border: var(--border-width) solid var(--on-forest-frame);
+  background-color: rgba(239, 234, 224, 0.05);
+  color: var(--on-forest);
+  transition: background-color var(--transition-base), border-color var(--transition-base);
+}
+
+.partner-slot:hover {
+  background-color: rgba(239, 234, 224, 0.09);
+  border-color: var(--on-forest-border);
+  color: var(--on-forest);
+}
+
+.partner-slot-logo {
+  flex-shrink: 0;
+  width: 112px;
+  height: auto;
+}
+
+.partner-slot-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meeting .partner-slot .eyebrow {
+  margin-bottom: 0;
+}
+
+.partner-slot-name {
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+
 .mono-strong {
   font-family: var(--font-mono);
   font-weight: var(--font-weight-medium);
@@ -763,6 +802,15 @@
 
   .hero-visual {
     order: -1;
+  }
+
+  .partner-slot {
+    gap: 20px;
+    padding: 20px;
+  }
+
+  .partner-slot-logo {
+    width: 88px;
   }
 
   .basket-card {

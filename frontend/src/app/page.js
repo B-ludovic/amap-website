@@ -16,6 +16,7 @@ export const metadata = {
 };
 
 const MAPS_URL = 'https://maps.google.com/?q=340+Avenue+du+Général+de+Gaulle,+92140+Clamart';
+const SECOURS_CATHOLIQUE_URL = 'https://www.secours-catholique.org';
 
 /* Repli utilisé quand l'API ne répond pas : les valeurs de la maquette. */
 const FALLBACK_BASKET = {
@@ -203,6 +204,27 @@ export default async function HomePage() {
               allégée du prix ; le reste est pris en charge par le Secours Catholique.
             </p>
           </div>
+
+          <a
+            className="partner-slot"
+            href={SECOURS_CATHOLIQUE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {/* Décoratif : le nom écrit à côté nomme déjà le lien. */}
+            <Image
+              src="/images/logo-sc.png"
+              alt=""
+              width={200}
+              height={207}
+              className="partner-slot-logo"
+            />
+            <span className="partner-slot-body">
+              <span className="eyebrow eyebrow-on-forest">Notre partenaire</span>
+              <span className="partner-slot-name">Secours Catholique – Caritas France</span>
+              <span className="map-slot-hint">secours-catholique.org</span>
+            </span>
+          </a>
         </div>
       </section>
 
