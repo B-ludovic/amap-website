@@ -11,4 +11,4 @@
    perd si elle manque : contact.controller.js enregistre le message en base
    avant de tenter l'envoi, et /admin/messages le montre avec son compteur de
    non-lus. */
-export const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'auxptitspois@gmail.com';
+export const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'contact@auxptitspois.fr';

@@ -10,4 +10,4 @@
    donnée qui bouge une fois tous les cinq ans, et le repli garantit qu'une
    variable absente n'affiche jamais « undefined » sur une page publique.
    Le backend lit la sienne dans config/association.js — même nom, même repli. */
-export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'auxptitspois@gmail.com';
+export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'contact@auxptitspois.fr';
