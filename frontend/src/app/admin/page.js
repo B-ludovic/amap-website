@@ -12,7 +12,6 @@ import '../../styles/admin/dashboard.css';
 const SUBSCRIPTION_STATUS = {
   ACTIVE: { label: 'Actif', tone: 'admin-badge-green' },
   PENDING: { label: 'En attente', tone: 'admin-badge-amber' },
-  PAUSED: { label: 'En pause', tone: 'admin-badge-brown' },
   EXPIRED: { label: 'Expiré', tone: '' },
   CANCELLED: { label: 'Résilié', tone: 'admin-badge-red' }
 };
@@ -114,7 +113,7 @@ export default function AdminDashboard() {
           <span className="admin-tile-label">Abonnements</span>
           <span className="admin-tile-value">{stats.subscriptions}</span>
           <span className="admin-tile-note admin-tile-note-live">
-            {stats.activeSubscriptions} {plural(stats.activeSubscriptions, 'actif', 'actifs')} · {stats.pausedSubscriptions} en pause
+            {stats.activeSubscriptions} {plural(stats.activeSubscriptions, 'actif', 'actifs')}
           </span>
         </Link>
 
@@ -207,10 +206,6 @@ export default function AdminDashboard() {
                 <div className="admin-next-row">
                   <span className="admin-next-row-label">Paniers à préparer</span>
                   <span className="admin-next-row-value">{stats.activeSubscriptions}</span>
-                </div>
-                <div className="admin-next-row">
-                  <span className="admin-next-row-label">Adhérents en pause</span>
-                  <span className="admin-next-row-value">{stats.pausedSubscriptions}</span>
                 </div>
                 <div className="admin-next-row">
                   <span className="admin-next-row-label">Bénévoles inscrits</span>

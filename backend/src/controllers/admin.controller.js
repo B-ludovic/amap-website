@@ -986,10 +986,6 @@ const getStats = asyncHandler(async (req, res) => {
     where: { status: 'ACTIVE' }
   });
 
-  const pausedSubscriptions = await prisma.subscription.count({
-    where: { status: 'PAUSED' }
-  });
-
   const in30Days = new Date();
   in30Days.setDate(in30Days.getDate() + 30);
   const expiringSoon = await prisma.subscription.count({
@@ -1094,7 +1090,6 @@ const getStats = asyncHandler(async (req, res) => {
         products: totalProducts,
         subscriptions: totalSubscriptions,
         activeSubscriptions: activeSubscriptions,
-        pausedSubscriptions: pausedSubscriptions,
         expiringSoon: expiringSoon,
         pendingRequests: pendingRequests,
         producerInquiries: producerInquiries,

@@ -100,7 +100,7 @@ const FAMILIES = [
         path: '/admin/abonnements',
         purpose: 'Tous les contrats, en cours ou terminés.',
         abilities: [
-          'Filtrer par état (actif, en attente, en pause, résilié) et par formule.',
+          'Filtrer par état (actif, en attente, expiré, résilié) et par formule.',
           'Ouvrir une fiche : retraits déjà faits, retraits restants, point de retrait.',
           'Repérer au badge « Solidaire » les contrats au tarif solidaire.',
           'Enregistrer le règlement, en une, deux ou quatre fois : les chèques reçus, ou l’échéancier des virements — le contrat devient alors actif.',

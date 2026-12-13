@@ -1,6 +1,6 @@
-/* La pause des contrats légumes est retirée : aucune page ne la promet, l'espace
-   adhérent n'en tient plus le compte et l'équipe n'a plus de bouton pour la poser.
-   Seul reste le libellé « En pause » d'un ancien contrat gardé en base. */
+/* La pause des contrats légumes est retirée : aucune page ne la promet, ni
+   l'espace adhérent ni l'administration n'en parlent plus, et l'équipe n'a plus
+   de bouton pour la poser. */
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -21,9 +21,27 @@ describe('Retrait de la pause', () => {
     expect(lire(chemin)).not.toMatch(/pause/i);
   });
 
-  it('l’espace adhérent ne garde que le libellé d’un ancien contrat en pause', () => {
-    const compte = lire('app/compte/page.js').replace("PAUSED: { label: 'En pause', tone: ' is-soon' },", '');
-    expect(compte).not.toMatch(/pause/i);
+  it.each([
+    'app/compte/page.js',
+    'app/admin/page.js',
+    'app/admin/abonnements/page.js',
+  ])('%s ne parle plus de pause', (chemin) => {
+    expect(lire(chemin)).not.toMatch(/pause|PAUSED/i);
+  });
+
+  it('l’Aide filtre les abonnements par les états qui existent', () => {
+    expect(lire('app/admin/aide/page.js')).toContain("'Filtrer par état (actif, en attente, expiré, résilié) et par formule.'");
+  });
+
+  it('le tableau de bord compte les actifs seuls, et la distribution n’a plus de ligne de pause', () => {
+    const tableau = lire('app/admin/page.js').replace(/\s+/g, ' ');
+    expect(tableau).toContain("{stats.activeSubscriptions} {plural(stats.activeSubscriptions, 'actif', 'actifs')} </span>");
+    expect(tableau).toContain('<span className="admin-next-row-label">Paniers à préparer</span> <span className="admin-next-row-value">{stats.activeSubscriptions}</span> </div> <div className="admin-next-row"> <span className="admin-next-row-label">Bénévoles inscrits</span>');
+  });
+
+  it('le README annonce le renouvellement aux contrats actifs', () => {
+    const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8');
+    expect(readme).toContain('chaque contrat actif qui finit le 31 décembre reçoit une fois');
   });
 
   it('l’équipe n’a plus de bouton pour mettre en pause ou reprendre', () => {
