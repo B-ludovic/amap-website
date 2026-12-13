@@ -24,11 +24,9 @@ const router = express.Router();
 router.get('/current', getCurrentWeeklyBasket); // Panier de la semaine en cours
 router.get('/previous', getPreviousWeeklyBaskets); // Derniers paniers distribués, pour l'exemple
 
-// Routes authentifiées
-router.get('/', authMiddleware, getAllWeeklyBaskets);
-router.get('/:id', authMiddleware, getWeeklyBasketById);
-
 // Routes admin uniquement
+router.get('/', authMiddleware, adminOnly, adminLimiter, getAllWeeklyBaskets);
+router.get('/:id', authMiddleware, adminOnly, adminLimiter, getWeeklyBasketById);
 router.post('/', authMiddleware, adminOnly, adminLimiter, createWeeklyBasket);
 router.put('/:id', authMiddleware, adminOnly, adminLimiter, updateWeeklyBasket);
 router.delete('/:id', authMiddleware, adminOnly, adminLimiter, deleteWeeklyBasket);

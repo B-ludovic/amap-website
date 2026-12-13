@@ -47,11 +47,12 @@ describe('Plafond de l\'activité admin hors de /api/admin', () => {
       'distribution.routes.js PUT /pickup/:pickupId',
       'distribution.routes.js GET /basket',
       'producer-access-requests.routes.js GET /',
+      'weekly-baskets.routes.js GET /',
+      'weekly-baskets.routes.js GET /:id',
     ]));
     expect(noms(autres)).toEqual(expect.arrayContaining([
       'subscriptions.routes.js GET /me',
       'shifts.routes.js GET /:id',
-      'weekly-baskets.routes.js GET /:id',
       'newsletters.routes.js POST /unsubscribe',
       'producer-access-requests.routes.js GET /me',
     ]));
