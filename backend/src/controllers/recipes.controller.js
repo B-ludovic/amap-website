@@ -96,7 +96,7 @@ export const findRecipesByIngredients = async (req, res, next) => {
       });
     }
 
-    const recipes = await recipeService.findByIngredients(ingredientsList, count, queryEn || null);
+    const recipes = await recipeService.findByIngredients(ingredientsList, count);
 
     res.json({
       success: true,

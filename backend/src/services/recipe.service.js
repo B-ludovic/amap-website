@@ -130,6 +130,8 @@ const MEAL_AREA_FR = {
 const VEGETARIAN_CATEGORIES = ['Vegetarian', 'Vegan'];
 
 class RecipeService {
+    #ingredientKeys = new Set(RECIPES.flatMap(recipe => recipe.extendedIngredients.map(({ name }) => this.ingredientKey(name))));
+
     // Métadonnées affichables d'un plat : catégorie et origine traduites
     mealMeta({ category, area }) {
         return {
@@ -328,85 +330,43 @@ class RecipeService {
         };
     }
 
-    // Chercher des recettes par ingrédient principal (recettes françaises en priorité)
+    // Nom exact s'il figure dans les recettes (« Pomme » ne prend pas « Pomme de terre »), sinon tous ses mots dans un même ingrédient
+    ingredientMatcher(name) {
+        const key = this.ingredientKey(name);
+        if (this.#ingredientKeys.has(key)) return ingredient => this.ingredientKey(ingredient) === key;
 
-    async findByIngredients(ingredients, number = 6, preTranslatedEn = null) {
-        try {
-            const mainIngredient = ingredients[0];
+        const words = this.searchWords(name);
+        if (words.length === 0) return () => false;
+        return ingredient => words.every(word => this.containsWord(ingredient, word));
+    }
 
-            // Traduire l'ingrédient en anglais pour TheMealDB (ou utiliser la valeur pré-traduite)
-            const englishIngredient = preTranslatedEn ?? await this.translateIngredient(mainIngredient);
+    ingredientKey(name) {
+        return this.deburr(name).replace(/\s+/g, ' ').trim();
+    }
 
-            // Double requête en parallèle : par ingrédient ET recettes françaises
-            const [ingredientResponse, frenchResponse] = await Promise.all([
-                fetch(`${THEMEALDB_BASE_URL}/filter.php?i=${encodeURIComponent(englishIngredient)}`),
-                fetch(`${THEMEALDB_BASE_URL}/filter.php?a=French`)
-            ]);
-
-            if (!ingredientResponse.ok) {
-                throw new Error(`TheMealDB API error: ${ingredientResponse.status}`);
+    // Les recettes qui utilisent le plus de produits demandés ; à égalité, l'ordre du fichier
+    findByIngredients(ingredients, number = 6) {
+        const asked = [];
+        for (const name of ingredients.filter(Boolean)) {
+            if (!asked.some(other => this.ingredientKey(other.name) === this.ingredientKey(name))) {
+                asked.push({ name, matches: this.ingredientMatcher(name) });
             }
-
-            const ingredientData = await ingredientResponse.json();
-            const ingredientMeals = ingredientData.meals || [];
-
-            if (ingredientMeals.length === 0) {
-                return [];
-            }
-
-            // Construire le set des IDs français
-            const frenchIds = new Set();
-            if (frenchResponse.ok) {
-                const frenchData = await frenchResponse.json();
-                for (const meal of (frenchData.meals || [])) {
-                    frenchIds.add(meal.idMeal);
-                }
-            }
-
-            // Recettes françaises avec cet ingrédient en premier, puis les autres
-            const frenchMatches = ingredientMeals.filter(m => frenchIds.has(m.idMeal));
-            const otherMatches = ingredientMeals.filter(m => !frenchIds.has(m.idMeal));
-            const prioritized = [...frenchMatches, ...otherMatches].slice(0, number);
-
-            // filter.php ne renvoie que l'id, le titre et la vignette : catégorie,
-            // origine et liste d'ingrédients demandent une fiche complète par recette.
-            const lookups = await Promise.all(
-                prioritized.map(meal => this.lookupMeal(meal.idMeal))
-            );
-
-            // Termes anglais de tous les ingrédients demandés, pour savoir
-            // lesquels apparaissent réellement dans chaque recette
-            const asked = await this.translateAskedIngredients(
-                ingredients, mainIngredient, preTranslatedEn ?? null
-            );
-
-            const recipes = await Promise.all(
-                prioritized.map(async (meal, index) => {
-                    const full = lookups[index];
-                    const translatedTitle = await this.translateToFrench(meal.strMeal);
-                    const meta = full ? this.mealMeta({ category: full.strCategory, area: full.strArea }) : {};
-                    const names = full ? this.rawIngredientNames(full) : [];
-
-                    return {
-                        id: meal.idMeal,
-                        title: translatedTitle,
-                        image: meal.strMealThumb,
-                        usedIngredientCount: 1,
-                        readyInMinutes: 30,
-                        servings: 4,
-                        ...meta,
-                        matchedIngredients: asked
-                            .filter(a => names.some(n => n.includes(a.en)))
-                            .map(a => a.fr)
-                    };
-                })
-            );
-
-            return recipes;
-        } catch (error) {
-            console.error(`Erreur findByIngredients : ${safeMessage(error)}`);
-            throw error;
         }
+
+        return RECIPES
+            .map(recipe => ({
+                recipe,
+                matchedIngredients: asked
+                    .filter(({ matches }) => recipe.extendedIngredients.some(({ name }) => matches(name)))
+                    .map(({ name }) => name),
+            }))
+            .filter(({ matchedIngredients }) => matchedIngredients.length > 0)
+            .sort((a, b) => b.matchedIngredients.length - a.matchedIngredients.length)
+            .slice(0, number)
+            .map(({ recipe, matchedIngredients }) => {
+                const { id, title, image, ...rest } = this.listItem(recipe);
+                return { id, title, image, usedIngredientCount: matchedIngredients.length, ...rest, matchedIngredients };
+            });
     }
 
     // Fiche complète d'un plat ; renvoie null plutôt que d'interrompre la recherche
@@ -437,16 +397,13 @@ class RecipeService {
 
     // Obtenir des suggestions de recettes pour un panier hebdomadaire
 
-    async getSuggestionsForWeeklyBasket(weeklyBasketItems) {
+    getSuggestionsForWeeklyBasket(weeklyBasketItems) {
         // Un item du panier peut être libre (customProductName) et n'avoir aucun produit
         const ingredients = weeklyBasketItems
             .map(item => item.product?.name || item.customProductName)
             .filter(Boolean);
 
-        if (ingredients.length === 0) return [];
-
-        const recipes = await this.findByIngredients(ingredients, 6);
-        return recipes;
+        return this.findByIngredients(ingredients, 6);
     }
 }
 
