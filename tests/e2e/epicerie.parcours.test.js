@@ -60,6 +60,7 @@ test.afterAll(async () => {
   await prisma.extraContractPayment.deleteMany({ where: { order: { user: comptes } } });
   await prisma.extraContractOrderLine.deleteMany({ where: { order: { user: comptes } } });
   await prisma.extraContractOrder.deleteMany({ where: { user: comptes } });
+  await prisma.extraContractRequest.deleteMany({ where: { user: comptes } });
   if (ferme) {
     await prisma.extraContractSeason.deleteMany({ where: { producerId: ferme.id } });
     await prisma.producer.delete({ where: { id: ferme.id } });
@@ -77,6 +78,11 @@ async function ouvrir(browser, compte) {
 }
 
 // 2 miels à la première livraison, 3 confitures à la seconde : 43,50 €.
+// La demande de l'adhérent, acceptée par l'équipe pour la saison du parcours.
+const accorder = (membre) => prisma.extraContractRequest.create({
+  data: { userId: membre.id, contractId: saison.contractId, status: 'APPROVED', seasonId: saison.id },
+});
+
 async function commander(adherent, { moyen, fois }) {
   await adherent.goto('/compte/contrats/epicerie');
   await adherent.locator('summary', { hasText: 'Miels' }).click();
@@ -114,6 +120,7 @@ test('chèques : la commande en 2 fois devient un contrat dont les chèques sont
   const nom = 'Parcours Chèques';
   const email = `${MARQUE}-cheques@example.invalid`;
   const membre = await creerCompte({ email, prenom: 'Adèle', nom });
+  await accorder(membre);
   const adherent = await ouvrir(browser, membre);
   const equipe = await ouvrir(browser, admin);
 
@@ -180,6 +187,7 @@ test('virement : la commande en 1 fois devient un contrat dont le virement est p
   const nom = 'Parcours Virement';
   const email = `${MARQUE}-virement@example.invalid`;
   const membre = await creerCompte({ email, prenom: 'Adèle', nom });
+  await accorder(membre);
   const adherent = await ouvrir(browser, membre);
   const equipe = await ouvrir(browser, admin);
 

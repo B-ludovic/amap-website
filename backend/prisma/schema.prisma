@@ -178,10 +178,10 @@ enum RequestStatus {
   ARCHIVED      // Archivé
 }
 
-/* Autres contrats, tenus à part de Subscription, que tout le site lit
-   comme le contrat légumes. Sans conditions connues, une ligne vaut intérêt :
-   PENDING = reçu, IN_PROGRESS = l'équipe a pris contact, ARCHIVED = l'équipe ne
-   compte plus la personne (raison dans la note) ; l'adhérent peut se redéclarer. */
+/* Demande d'un adhérent pour un autre contrat : PENDING = reçue, IN_PROGRESS = à
+   l'étude, APPROVED et REJECTED = décision définitive de l'équipe. L'accord vaut
+   pour une saison : celle ouverte à l'acceptation, sinon la suivante à ouvrir ;
+   il tombe à sa fermeture. Après un refus ou un accord échu, l'adhérent redemande. */
 model ExtraContractRequest {
   id          String            @id @default(uuid())
   userId      String
@@ -191,16 +191,20 @@ model ExtraContractRequest {
   adminNotes  String?           @db.Text
   processedAt DateTime?
   processedBy String?
+  // Saison de l'accord ; vide pour un accord qui attend l'ouverture de la suivante.
+  seasonId    String?
 
   // Restrict : la purge RGPD retire ces lignes elle-même, avant le compte.
-  user        User              @relation(fields: [userId], references: [id], onDelete: Restrict)
-  contract    ExtraContract     @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  contract    ExtraContract        @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  season      ExtraContractSeason? @relation(fields: [seasonId], references: [id], onDelete: Restrict)
 
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
   @@unique([userId, contractId])
   @@index([contractId, status])
+  @@index([seasonId])
 }
 
 /* Un contrat en plus du contrat légumes, avec sa ferme : épicerie, œufs, pommes…
@@ -245,6 +249,7 @@ model ExtraContractSeason {
   dates    ExtraContractDate[]
   products ExtraContractProduct[]
   orders   ExtraContractOrder[]
+  requests ExtraContractRequest[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1192,6 +1197,9 @@ enum AuditAction {
   // Règlements des contrats œufs et épicerie : pointage, mot de passe refusé
   UPDATE_EXTRA_CONTRACT_PAYMENT
   FAILED_EXTRA_CONTRACT_PAYMENT_REAUTH
+  // Demandes des autres contrats : décision de l'équipe
+  ACCEPT_EXTRA_CONTRACT_REQUEST
+  REJECT_EXTRA_CONTRACT_REQUEST
 }
 
 enum AuditSeverity {

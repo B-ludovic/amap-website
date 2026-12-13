@@ -214,6 +214,13 @@ export const updateSeasonStatus = asyncHandler(async (req, res) => {
     }
 
     const saison = await tx.extraContractSeason.update({ where: { id: avant.id }, data: { status } });
+    if (status === 'OPEN') {
+      // Les accords donnés hors saison valent pour celle qui ouvre.
+      await tx.extraContractRequest.updateMany({
+        where: { contractId, status: 'APPROVED', seasonId: null },
+        data: { seasonId: saison.id },
+      });
+    }
     return { saison, avant };
   });
 

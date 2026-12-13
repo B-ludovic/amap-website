@@ -116,6 +116,9 @@ test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ;
       products: { create: [{ family: 'Pommes', label: 'Pommes de test', unitPriceCents: 450, position: 0 }] },
     },
   });
+  await prisma.extraContractRequest.create({
+    data: { userId: adherente.id, contractId: saisonPommes.contractId, status: 'APPROVED', seasonId: saisonPommes.id },
+  });
 
   await lou.reload();
   await expect(ligne).toContainText('Commandes ouvertes');
