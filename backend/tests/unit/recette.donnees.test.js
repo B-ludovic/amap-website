@@ -56,8 +56,8 @@ describe('Fichier des recettes', () => {
     expect(tries).toEqual(recettes.map((_, i) => i + 1));
   });
 
-  it('l\'image suit le modèle /images/recettes/{id}.webp', () => {
-    expect(fautives(r => r.image === `/images/recettes/${r.id}.webp`)).toEqual([]);
+  it('l\'image vaut null tant que la photo manque, sinon suit le modèle /images/recettes/{id}.webp', () => {
+    expect(fautives(r => r.image === null || r.image === `/images/recettes/${r.id}.webp`)).toEqual([]);
   });
 
   it('la durée et le nombre de parts sont des entiers positifs', () => {

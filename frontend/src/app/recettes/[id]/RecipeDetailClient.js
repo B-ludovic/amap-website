@@ -8,6 +8,7 @@ import api from '../../../lib/api';
 import logger from '../../../lib/logger';
 import { SEASON_LABELS, getCurrentSeason } from '../../../constants/recipes';
 import { getProduceTerm } from '../../../constants/productIcons';
+import RecipeVisual from '../../../components/common/RecipeVisual';
 import '../../../styles/public/recipes-detail.css';
 
 const season = getCurrentSeason();
@@ -166,8 +167,7 @@ export default function RecipeDetailClient() {
 
       <section className="recipe-hero">
         <div className="recipe-hero-visual">
-          {/* eslint-disable-next-line @next/next/no-img-element -- image de recette, laissée hors de l'optimiseur pour épargner le quota d'images de Vercel. */}
-          <img src={recipe.image} alt={recipe.title} />
+          <RecipeVisual recipe={recipe} />
           {recipe.isVegetarian && (
             <span className="badge-veggie recipe-hero-badge">
               {recipe.isVegan ? 'Végétalien' : 'Végétarien'}
@@ -317,13 +317,7 @@ export default function RecipeDetailClient() {
                 const meta = [other.categoryLabel, other.areaLabel].filter(Boolean);
                 return (
                   <Link key={other.id} href={`/recettes/${other.id}`} className="recipe-card">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- image de recette, laissée hors de l'optimiseur pour épargner le quota d'images de Vercel. */}
-                    <img
-                      className="recipe-card-image"
-                      src={other.image}
-                      alt={other.title}
-                      loading="lazy"
-                    />
+                    <RecipeVisual recipe={other} className="recipe-card-image" loading="lazy" />
                     <div className="recipe-card-body">
                       <h3 className="recipe-card-title">{other.title}</h3>
                       {tags && <div className="recipe-card-tags">{tags}</div>}

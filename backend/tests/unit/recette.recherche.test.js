@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe('Recherche dans le fichier', () => {
-  it('rend chaque résultat sous la forme d\'une liste, comme au temps de TheMealDB', () => {
+  it('rend chaque résultat comme un extrait de la fiche, ingrédients compris', () => {
     const [premier] = recipeService.searchRecipes('velouté');
     const recette = recettes.find(r => r.id === premier.id);
 
@@ -36,10 +36,11 @@ describe('Recherche dans le fichier', () => {
       image: recette.image,
       readyInMinutes: recette.readyInMinutes,
       servings: recette.servings,
+      extendedIngredients: recette.extendedIngredients,
       ...recipeService.mealMeta(recette),
     });
     expect(Object.keys(premier)).toEqual([
-      'id', 'title', 'image', 'readyInMinutes', 'servings', 'category',
+      'id', 'title', 'image', 'readyInMinutes', 'servings', 'extendedIngredients', 'category',
       'categoryLabel', 'area', 'areaLabel', 'isVegetarian', 'isVegan',
     ]);
   });

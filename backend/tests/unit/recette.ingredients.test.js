@@ -38,18 +38,19 @@ afterEach(() => {
 });
 
 describe('Recettes par ingrédients', () => {
-  it('rend chaque résultat sous la forme d\'avant, avec le compte et les produits utilisés', () => {
+  it('rend chaque résultat comme un extrait de la fiche, avec le compte et les produits utilisés', () => {
     const [premier] = recipeService.findByIngredients(['Poireau', 'Carotte']);
     const recette = recettes.find(r => r.id === premier.id);
 
     expect(Object.keys(premier)).toEqual([
-      'id', 'title', 'image', 'usedIngredientCount', 'readyInMinutes', 'servings', 'category',
-      'categoryLabel', 'area', 'areaLabel', 'isVegetarian', 'isVegan', 'matchedIngredients',
+      'id', 'title', 'image', 'usedIngredientCount', 'readyInMinutes', 'servings', 'extendedIngredients',
+      'category', 'categoryLabel', 'area', 'areaLabel', 'isVegetarian', 'isVegan', 'matchedIngredients',
     ]);
     expect(premier).toMatchObject({
       title: recette.title,
       readyInMinutes: recette.readyInMinutes,
       servings: recette.servings,
+      extendedIngredients: recette.extendedIngredients,
       ...recipeService.mealMeta(recette),
     });
   });

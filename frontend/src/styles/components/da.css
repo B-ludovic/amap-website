@@ -636,6 +636,27 @@
   display: block;
 }
 
+/* Recette sans photo : le pictogramme d'un de ses ingrédients, centré sur le sable */
+.recipe-visual-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  background-color: var(--surface-sand);
+}
+
+/* Dans un cadre à hauteur fixe, la vignette le remplit ; sur une carte, sa hauteur vient de son ratio */
+.recipe-image > .recipe-visual-fallback,
+.recipe-hero-visual > .recipe-visual-fallback {
+  height: 100%;
+}
+
+.recipe-visual-fallback .recipe-visual-icon {
+  width: 30%;
+  height: 50%;
+  object-fit: contain;
+}
+
 .recipe-card-body {
   padding: 18px 20px 20px;
   display: flex;
