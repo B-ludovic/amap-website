@@ -28,7 +28,7 @@ import {
   quantitiesFromOrder,
   shortDay,
 } from '../../../../lib/extraContractOrder';
-import { dayMonthYearLong } from '../../../../lib/format';
+import { dayMonthYearLong, time } from '../../../../lib/format';
 import ExtraOrderDetail from '../../../../components/account/ExtraOrderDetail';
 import ExtraPaymentsList from '../../../../components/account/ExtraPaymentsList';
 import '../../../../styles/public/compte.css';
@@ -39,6 +39,9 @@ const FORM_ID = 'extra-order-form';
 const mailtoFor = (label) => `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(label)}`;
 const METHODS = { CHEQUE: 'Chèque', TRANSFER: 'Virement' };
 const NO_METHOD = 'Choisissez un moyen de règlement.';
+const AGREEMENT = 'J’ai lu le contrat et je l’accepte';
+const UNCHECKED = `Cochez «\u00a0${AGREEMENT}\u00a0» pour valider votre contrat.`;
+const PREVIEW_FAILED = 'Le contrat n’a pas pu être préparé. Réessayez dans un instant.';
 
 const REQUEST_REQUIRED = 'REQUEST_REQUIRED';
 
@@ -96,6 +99,9 @@ export default function ContratPage() {
   const [sending, setSending] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [feedback, setFeedback] = useState('');
+  // Le contrat rempli et la commande telle qu'il la montre : c'est elle qui se signe.
+  const [review, setReview] = useState(null);
+  const [agreed, setAgreed] = useState(false);
   const [sent, setSent] = useState(null);
 
   useEffect(() => {
@@ -147,13 +153,33 @@ export default function ContratPage() {
   const contractLabel = data.contract.label;
   const mailto = mailtoFor(contractLabel);
 
+  const download = async (order) => {
+    setDownloading(true);
+    setFeedback('');
+    try {
+      await api.extraContracts.downloadContract(order);
+    } catch (error) {
+      setFeedback(error.message);
+    }
+    setDownloading(false);
+  };
+
+  const downloadButton = (order) => (
+    <button type="button" className="btn btn-primary btn-lg" onClick={() => download(order)} disabled={downloading}>
+      {downloading ? 'Préparation du PDF…' : 'Télécharger mon contrat'}
+    </button>
+  );
+
   if (sent) {
     return (
-      <Panel eyebrow="Commande envoyée" title="C’est envoyé.">
+      <Panel eyebrow="Contrat validé" title="C’est signé." action={downloadButton(sent)}>
         <p className="subrequest-lede">
-          Votre commande de {euroCents(sent.totalCents)} est en attente : elle devient votre
-          contrat avec la ferme quand l’équipe l’accepte en son nom.
+          Votre contrat n° {sent.number}, de {euroCents(sent.totalCents)}, est validé depuis
+          le {dayMonthYearLong(sent.signedAt)} à {time(sent.signedAt)} : c’est votre contrat avec
+          la ferme. Le récapitulatif vous est envoyé par email.
         </p>
+        <ExtraPaymentsList payments={memberPayments(sent)} />
+        <p className="extra-order-feedback" role="status">{feedback}</p>
       </Panel>
     );
   }
@@ -173,30 +199,12 @@ export default function ContratPage() {
 
   if (view.state === 'ACCEPTED') {
     const { order } = view;
-    const download = async () => {
-      setDownloading(true);
-      setFeedback('');
-      try {
-        await api.extraContracts.downloadContract(order);
-      } catch (error) {
-        setFeedback(error.message);
-      }
-      setDownloading(false);
-    };
     return (
-      <Panel
-        eyebrow={contractLabel}
-        title={title}
-        action={(
-          <button type="button" className="btn btn-primary btn-lg" onClick={download} disabled={downloading}>
-            {downloading ? 'Préparation du PDF…' : 'Télécharger mon contrat'}
-          </button>
-        )}
-      >
+      <Panel eyebrow={contractLabel} title={title} action={downloadButton(order)}>
         <p className="subrequest-lede">
-          Votre commande {order.number} de {euroCents(order.totalCents)} est acceptée au nom de la ferme :
-          c’est votre contrat avec elle, réglé en {paymentTerms(order, order.season.chequePayee)}.
-          Pour la modifier, <a href={mailto}>écrivez à l’AMAP</a>.
+          Votre contrat n° {order.number}, de {euroCents(order.totalCents)}, est validé : c’est votre
+          contrat avec la ferme, réglé en {paymentTerms(order, order.season.chequePayee)}.
+          Pour le modifier, <a href={mailto}>écrivez à l’AMAP</a>.
         </p>
         <ExtraPaymentsList payments={memberPayments(order)} />
         <div className="extra-order-recap">
@@ -290,10 +298,17 @@ export default function ContratPage() {
     setQuantities((current) => ({ ...current, [cellKey(productId, dateId)]: cleanQuantity(value) }));
   };
 
-  const submit = async (event) => {
+  const preview = async (event) => {
     event.preventDefault();
-    const lines = orderLines(season, quantities);
-    if (!lines.length) {
+    const order = {
+      seasonId: season.id,
+      paymentMethod,
+      paymentCount: plan.count,
+      notes,
+      expectedTotalCents: total,
+      lines: orderLines(season, quantities),
+    };
+    if (!order.lines.length) {
       setFeedback('Choisissez au moins un produit.');
       return;
     }
@@ -304,23 +319,127 @@ export default function ContratPage() {
     setSending(true);
     setFeedback('');
     try {
-      const response = await api.extraContracts.createOrder(slug, {
-        seasonId: season.id,
-        paymentMethod,
-        paymentCount: plan.count,
-        notes,
-        expectedTotalCents: total,
-        lines,
-      });
-      setSent(response.data);
+      const response = await api.extraContracts.previewOrder(slug, order);
+      setAgreed(false);
+      setReview({ html: response.data.html, order });
+      window.scrollTo(0, 0);
     } catch (error) {
-      setFeedback(error.message);
+      setFeedback(error.status && error.status < 500 ? error.message : PREVIEW_FAILED);
       // Saison, prix ou commande ont bougé : la page relit tout, les quantités saisies restent.
       if (error.status === 409 || error.status === 403) await reload();
     } finally {
       setSending(false);
     }
   };
+
+  const sign = async () => {
+    if (!agreed) {
+      setFeedback(UNCHECKED);
+      return;
+    }
+    setSending(true);
+    setFeedback('');
+    try {
+      const response = await api.extraContracts.createOrder(slug, { ...review.order, signed: true });
+      setSent(response.data);
+      window.scrollTo(0, 0);
+    } catch (error) {
+      setFeedback(error.message);
+      // Bougé depuis la relecture : retour à la grille relue.
+      if (error.status === 409 || error.status === 403) {
+        setReview(null);
+        await reload();
+      }
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const paymentNotes = (
+    <>
+      <p className="subrequest-note extra-order-payment">{paymentSentence(paymentMethod, plan, season.chequePayee)}</p>
+      {paymentMethod === 'TRANSFER' && (
+        <p className="subrequest-note extra-order-payment">
+          L’équipe vous communique ses coordonnées bancaires&nbsp;; votre numéro de contrat sert de libellé.
+        </p>
+      )}
+    </>
+  );
+
+  if (review) {
+    return (
+      <div className="subrequest-page">
+        <div className="container">
+          <div className="subrequest-head">
+            <p className="eyebrow">{contractLabel} · {season.producer.name}</p>
+            <h1 className="subrequest-title">{title}</h1>
+            <p className="subrequest-lede">
+              Relisez votre contrat rempli. Son numéro, le lieu et la date s’y inscrivent à la
+              signature&nbsp;; la case «&nbsp;Signature de l’adhérent&nbsp;» reste celle du contrat imprimé.
+            </p>
+          </div>
+
+          <div className="subrequest-layout">
+            <iframe title="Aperçu de votre contrat" className="extra-order-preview" sandbox="" srcDoc={review.html} />
+
+            <aside className="subrequest-side">
+              <div className="side-card">
+                <div className="side-card-head">
+                  <h2 className="side-card-title">Récapitulatif</h2>
+                </div>
+                <div className="side-card-body">
+                  <div className="side-block">
+                    <div className="split-list">
+                      <div className="split-row subrequest-price-row">
+                        <span className="split-label">Total du contrat</span>
+                        <span className="split-value">{euroCents(review.order.expectedTotalCents)}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="side-block">
+                    <p className="side-block-label">Règlement</p>
+                    {paymentNotes}
+                  </div>
+
+                  <div className="side-block extra-order-submit">
+                    <label className="extra-order-agree">
+                      <input
+                        type="checkbox"
+                        className="extra-order-agree-box"
+                        checked={agreed}
+                        onChange={(event) => {
+                          setAgreed(event.target.checked);
+                          setFeedback((current) => (current === UNCHECKED ? '' : current));
+                        }}
+                        disabled={sending}
+                      />
+                      <span>{AGREEMENT}</span>
+                    </label>
+                    <button type="button" className="form-submit" onClick={sign} disabled={sending}>
+                      {sending ? 'Signature en cours…' : 'M’engager à payer cette commande'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        setReview(null);
+                        setFeedback('');
+                      }}
+                      disabled={sending}
+                    >
+                      Modifier ma commande
+                    </button>
+                    <p className="extra-order-feedback" role="status">{feedback}</p>
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="subrequest-page">
@@ -330,14 +449,14 @@ export default function ContratPage() {
           <h1 className="subrequest-title">{title}</h1>
           <p className="subrequest-lede">
             Indiquez une quantité par produit et par livraison ; elle peut changer d’une livraison
-            à l’autre. L’équipe accepte votre commande au nom de la ferme : elle devient alors votre
-            contrat avec elle.
+            à l’autre. Vous relisez ensuite votre contrat rempli avant de le signer : il est validé
+            à la signature, c’est votre contrat avec la ferme.
           </p>
           {view.rejected && <p className="extra-order-rejected">{rejectedNote(view.rejected)}</p>}
         </div>
 
         <div className="subrequest-layout">
-          <form id={FORM_ID} onSubmit={submit} noValidate>
+          <form id={FORM_ID} onSubmit={preview} noValidate>
             <section className="subrequest-section">
               <h2 className="eyebrow">Produits</h2>
               <div className="extra-order-families">
@@ -467,17 +586,12 @@ export default function ContratPage() {
                       <option value={2}>En 2 fois</option>
                     </select>
                   )}
-                  <p className="subrequest-note extra-order-payment">{paymentSentence(paymentMethod, plan, season.chequePayee)}</p>
-                  {paymentMethod === 'TRANSFER' && (
-                    <p className="subrequest-note extra-order-payment">
-                      L’équipe vous communique ses coordonnées bancaires&nbsp;; votre numéro de contrat sert de libellé.
-                    </p>
-                  )}
+                  {paymentNotes}
                 </div>
 
                 <div className="side-block extra-order-submit">
                   <button type="submit" form={FORM_ID} className="form-submit" disabled={sending}>
-                    {sending ? 'Envoi en cours…' : 'M’engager à payer cette commande'}
+                    {sending ? 'Préparation du contrat…' : 'Relire mon contrat'}
                   </button>
                   <p className="extra-order-feedback" role="status">{feedback}</p>
                 </div>

@@ -1,9 +1,9 @@
-/* Le parcours d'un contrat épicerie, de la commande à la remise à la ferme :
-   l'adhérent commande, l'équipe accepte au nom de la ferme puis pointe les
-   règlements, l'adhérent en lit l'état dans son espace. Une fois en chèques,
-   jusqu'à la remise et au contrat PDF ; une fois en virement. L'ancienne adresse
-   de la page mène à la nouvelle. Les sessions sont posées en cookie : l'écran de
-   connexion est éprouvé par les autres parcours. */
+/* Le parcours d'un contrat épicerie, de la signature à la remise à la ferme :
+   l'adhérent remplit son contrat, le relit, coche la case et s'engage, ce qui
+   le valide ; l'équipe pointe les règlements, l'adhérent en lit l'état dans son
+   espace. Une fois en chèques, jusqu'à la remise et au contrat PDF ; une fois en
+   virement. L'ancienne adresse de la page mène à la nouvelle. Les sessions sont
+   posées en cookie : l'écran de connexion est éprouvé par les autres parcours. */
 
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -12,11 +12,13 @@ import { prisma } from '../helpers/base.js';
 import { creerCompte, ouvrirSession } from '../helpers/comptes.js';
 import { attendreCourriel } from '../helpers/courriels.js';
 import { parisIsoDay, parisMidnight } from '../../backend/src/utils/parisDate.js';
+import { addMonths } from '../../backend/src/utils/extraContractPayments.js';
 
 const MARQUE = `parcours-epicerie-${randomUUID()}`;
 const comptes = { email: { startsWith: MARQUE } };
 const JOUR = 24 * 60 * 60 * 1000;
 const BENEFICIAIRE = 'Ferme du parcours';
+const CASE = 'J’ai lu le contrat et je l’accepte';
 
 const dansJours = (jours) => parisMidnight(parisIsoDay(new Date(Date.now() + jours * JOUR)));
 
@@ -83,7 +85,8 @@ const accorder = (membre) => prisma.extraContractRequest.create({
   data: { userId: membre.id, contractId: saison.contractId, status: 'APPROVED', seasonId: saison.id },
 });
 
-async function commander(adherent, { moyen, fois }) {
+// Remplir, relire le contrat rempli, cocher la case et s'engager : le contrat est validé.
+async function signer(adherent, nom, { moyen, fois }) {
   await adherent.goto('/compte/contrats/epicerie');
   await adherent.locator('summary', { hasText: 'Miels' }).click();
   await adherent.getByRole('textbox', { name: 'Miel de test, quantité' }).first().fill('2');
@@ -91,25 +94,25 @@ async function commander(adherent, { moyen, fois }) {
   await adherent.getByRole('textbox', { name: 'Confiture de test, quantité' }).last().fill('3');
   await adherent.getByRole('button', { name: moyen, exact: true }).click();
   await adherent.getByLabel('Nombre de règlements').selectOption(String(fois));
-  await adherent.getByRole('button', { name: 'M’engager à payer cette commande' }).click();
-  await expect(adherent.getByRole('heading', { name: 'C’est envoyé.' })).toBeVisible();
-}
+  await adherent.getByRole('button', { name: 'Relire mon contrat' }).click();
 
-async function accepter(equipe, nom, dateDuDeuxieme) {
-  await equipe.goto(`/admin/contrats/saisons/${saison.id}/commandes`);
-  await equipe.getByRole('button', { name: `Traiter — Adèle ${nom}` }).click();
-  const fiche = equipe.getByRole('dialog', { name: `Adèle ${nom}` });
-  if (dateDuDeuxieme) await fiche.getByLabel('Date du 2e règlement').fill(dateDuDeuxieme);
-  await fiche.getByRole('button', { name: 'Accepter', exact: true }).click();
-  await equipe.getByRole('dialog', { name: 'Accepter cette commande ?' }).getByRole('button', { name: 'OK' }).click();
-  const succes = equipe.getByRole('dialog', { name: 'Commande mise à jour' });
-  await expect(succes).toBeVisible();
-  await succes.getByRole('button', { name: 'OK' }).click();
-  return prisma.extraContractOrder.findFirst({ where: { user: { lastName: nom, email: { startsWith: MARQUE } } } });
+  const apercu = adherent.frameLocator('iframe[title="Aperçu de votre contrat"]');
+  await expect(apercu.getByText('Miel de test')).toBeVisible();
+  await expect(apercu.getByText(`Adèle ${nom}`)).toBeVisible();
+  await expect(apercu.getByText('43,50', { exact: false }).last()).toBeVisible();
+
+  const engager = adherent.getByRole('button', { name: 'M’engager à payer cette commande' });
+  await engager.click();
+  await expect(adherent.getByText(`Cochez « ${CASE} » pour valider votre contrat.`)).toBeVisible();
+  await adherent.getByLabel(CASE).check();
+  await engager.click();
+  await expect(adherent.getByRole('heading', { name: 'C’est signé.' })).toBeVisible();
+  return prisma.extraContractOrder.findFirst({ where: { user: { lastName: nom, email: { startsWith: MARQUE } } }, include: { payments: true } });
 }
 
 async function ouvrirFiche(equipe, nom, numero) {
-  await equipe.getByRole('button', { name: /^Acceptées/ }).click();
+  await equipe.goto(`/admin/contrats/saisons/${saison.id}/commandes`);
+  await equipe.getByRole('button', { name: /^Validées/ }).click();
   await equipe.getByRole('button', { name: `Voir — Adèle ${nom}` }).click();
   return equipe.getByRole('dialog', { name: `Adèle ${nom} · ${numero}` });
 }
@@ -124,17 +127,25 @@ test('chèques : la commande en 2 fois devient un contrat dont les chèques sont
   const adherent = await ouvrir(browser, membre);
   const equipe = await ouvrir(browser, admin);
 
-  await commander(adherent, { moyen: 'Chèque', fois: 2 });
-
-  // 2e règlement 40 jours après la première livraison : dans la fenêtre de 1 à 2 mois.
-  const deuxieme = parisIsoDay(new Date(livraisons[0].getTime() + 40 * JOUR + 12 * 60 * 60 * 1000));
-  const commande = await accepter(equipe, nom, deuxieme);
+  const commande = await signer(adherent, nom, { moyen: 'Chèque', fois: 2 });
   expect(commande).toMatchObject({ status: 'ACCEPTED', paymentMethod: 'CHEQUE', paymentCount: 2, totalCents: 4350 });
+  expect(commande.signedAt).not.toBeNull();
 
-  const acceptation = await attendreCourriel({ a: email, objet: 'votre commande est acceptée' });
-  expect(acceptation.Text).toContain(commande.number);
-  expect(acceptation.Text).toContain('22,00');
-  expect(acceptation.Text).toContain('21,50');
+  // 2e règlement un mois après la première livraison, même quantième.
+  const deuxieme = addMonths(parisIsoDay(livraisons[0]), 1);
+  expect(commande.payments.map(({ amountCents, dueDate }) => [amountCents, dueDate && parisIsoDay(dueDate)]).sort())
+    .toEqual([[2150, deuxieme], [2200, null]]);
+
+  // La confirmation dit le numéro et les deux chèques.
+  await expect(adherent.getByText(`Votre contrat n° ${commande.number}, de 43,50`, { exact: false })).toBeVisible();
+  await expect(adherent.locator('.account-cheques-item')).toHaveCount(2);
+
+  const validation = await attendreCourriel({ a: email, objet: 'votre contrat est validé' });
+  expect(validation.Text).toContain(commande.number);
+  expect(validation.Text).toContain('22,00');
+  expect(validation.Text).toContain('21,50');
+  const avis = await attendreCourriel({ a: 'contact@auxptitspois.test', objet: `n° ${commande.number}` });
+  expect(avis.Subject).toContain('Contrat signé');
 
   // L'adhérent remet ses deux chèques : l'équipe les pointe en main.
   const fiche = await ouvrirFiche(equipe, nom, commande.number);
@@ -191,13 +202,12 @@ test('virement : la commande en 1 fois devient un contrat dont le virement est p
   const adherent = await ouvrir(browser, membre);
   const equipe = await ouvrir(browser, admin);
 
-  await commander(adherent, { moyen: 'Virement', fois: 1 });
-
-  const commande = await accepter(equipe, nom, null);
+  const commande = await signer(adherent, nom, { moyen: 'Virement', fois: 1 });
   expect(commande).toMatchObject({ status: 'ACCEPTED', paymentMethod: 'TRANSFER', paymentCount: 1, totalCents: 4350 });
+  await expect(adherent.getByText(`Libellé à indiquer sur chaque virement : ${commande.number}.`)).toBeVisible();
 
-  const acceptation = await attendreCourriel({ a: email, objet: 'votre commande est acceptée' });
-  expect(acceptation.Text).toContain(`Libellé à indiquer : ${commande.number}.`);
+  const validation = await attendreCourriel({ a: email, objet: 'votre contrat est validé' });
+  expect(validation.Text).toContain(`Libellé à indiquer : ${commande.number}.`);
 
   // La ferme signale le virement : l'équipe le pointe reçu.
   const fiche = await ouvrirFiche(equipe, nom, commande.number);

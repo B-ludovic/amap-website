@@ -1056,6 +1056,13 @@ const api = {
 
     getOpenSeason: async (slug) => fetchAPI(`/extra-contracts/${slug}/season`, { requiresAuth: true }),
 
+    // Le contrat de la cliente rempli, en HTML, avant la case ; rien ne s'écrit.
+    previewOrder: async (slug, order) => fetchAPI(`/extra-contracts/${slug}/orders/preview`, {
+      method: 'POST',
+      body: order,
+      requiresAuth: true,
+    }),
+
     // expectedTotalCents : le total affiché ; s'il ne correspond plus aux prix, le serveur répond SEASON_CHANGED.
     createOrder: async (slug, order) => fetchAPI(`/extra-contracts/${slug}/orders`, {
       method: 'POST',

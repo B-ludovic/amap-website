@@ -1,10 +1,11 @@
-/* Commandes d'une saison vues par l'équipe : les commandes en attente d'abord,
-   un compteur par statut, le détail de chaque commande rangé par livraison
-   avec son total, la date du 2e règlement choisie à l'acceptation, 1 à 2
+/* Commandes d'une saison vues par l'équipe : une commande d'avant la signature
+   encore en attente d'abord, sinon les contrats validés, un compteur par statut,
+   le détail de chaque commande rangé par livraison avec son total, la date du
+   2e règlement choisie en acceptant une commande d'avant la signature, 1 à 2
    mois après la première livraison, et le pointage des règlements. */
 
 import { describe, it, expect } from 'vitest';
-import { ORDER_FILTERS, filterOrders, orderCounts } from '../../src/lib/extraContractSeasons.js';
+import { ORDER_FILTERS, ORDER_STATUS, defaultOrderFilter, filterOrders, orderCounts } from '../../src/lib/extraContractSeasons.js';
 import {
   addMonths,
   correctionTargets,
@@ -26,9 +27,16 @@ const commandes = [
 ];
 
 describe('Filtres de la liste', () => {
-  it('ouvrent sur les commandes en attente', () => {
-    expect(ORDER_FILTERS[0].key).toBe('PENDING');
+  it('nomment les contrats validés à la signature', () => {
     expect(ORDER_FILTERS.map((filtre) => filtre.key)).toEqual(['PENDING', 'ACCEPTED', 'REJECTED', 'WITHDRAWN', 'ALL']);
+    expect(ORDER_FILTERS.map((filtre) => filtre.label)).toEqual(['En attente', 'Validées', 'Refusées', 'Retirées', 'Toutes']);
+    expect(ORDER_STATUS.ACCEPTED.label).toBe('Validée');
+  });
+
+  it('ouvrent sur une commande d\'avant la signature encore en attente, sinon sur les contrats validés', () => {
+    expect(defaultOrderFilter(orderCounts(commandes))).toBe('PENDING');
+    expect(defaultOrderFilter(orderCounts(commandes.filter((c) => c.status !== 'PENDING')))).toBe('ACCEPTED');
+    expect(defaultOrderFilter(orderCounts([]))).toBe('ACCEPTED');
   });
 
   it('gardent l\'ordre reçu, et « Toutes » rend tout', () => {

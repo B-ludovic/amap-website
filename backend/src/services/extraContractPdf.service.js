@@ -152,7 +152,8 @@ export function prepareExtraContractData(order) {
 
     notes: order.notes ?? '',
 
-    contractCity: ville,
+    // Lieu et date de la signature : vides dans l'aperçu, avant la validation.
+    contractCity: order.processedAt ? ville : '',
     contractDate: order.processedAt ? parisNumericDate(order.processedAt) : '',
   };
 }
@@ -166,11 +167,11 @@ export const loadContractOrder = (where) => prisma.extraContractOrder.findFirst(
 
 export const generateExtraContract = (order) => renderPdf(renderExtraContractHtml(order));
 
-// Le contrat naît à l'acceptation : avant, il n'y a rien à imprimer.
+// Le contrat naît à sa validation : avant, il n'y a rien à imprimer.
 export async function sendExtraContractPdf(res, order) {
   if (!order) throw new HttpNotFoundError('Commande introuvable');
   if (order.status !== 'ACCEPTED') {
-    throw new HttpConflictError('Le contrat se télécharge une fois la commande acceptée par l\'équipe.');
+    throw new HttpConflictError('Le contrat se télécharge une fois validé.');
   }
 
   const pdf = await generateExtraContract(order);

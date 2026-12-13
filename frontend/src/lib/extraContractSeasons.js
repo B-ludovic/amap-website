@@ -61,21 +61,23 @@ export function moveWithinFamily(products, productId, direction) {
 
 export const ORDER_STATUS = {
   PENDING: { label: 'En attente', tone: 'admin-badge-amber' },
-  ACCEPTED: { label: 'Acceptée', tone: 'admin-badge-green' },
+  ACCEPTED: { label: 'Validée', tone: 'admin-badge-green' },
   REJECTED: { label: 'Refusée', tone: 'admin-badge-red' },
   WITHDRAWN: { label: 'Retirée', tone: '' },
 };
 
-// En attente d'abord : c'est le travail à faire.
 export const ORDER_FILTERS = [
   { key: 'PENDING', label: 'En attente' },
-  { key: 'ACCEPTED', label: 'Acceptées' },
+  { key: 'ACCEPTED', label: 'Validées' },
   { key: 'REJECTED', label: 'Refusées' },
   { key: 'WITHDRAWN', label: 'Retirées' },
   { key: 'ALL', label: 'Toutes' },
 ];
 
 export const filterOrders = (orders, key) => (key === 'ALL' ? orders : orders.filter((order) => order.status === key));
+
+// Une commande d'avant la signature, en attente, reste le seul travail de décision ; sinon le pointage.
+export const defaultOrderFilter = (counts) => (counts.PENDING ? 'PENDING' : 'ACCEPTED');
 
 export function orderCounts(orders) {
   const counts = Object.fromEntries(ORDER_FILTERS.map(({ key }) => [key, 0]));

@@ -407,7 +407,11 @@ export const ExtraContractOrderSchema = z.object({
   }), { error: 'Choisissez au moins un produit' })
     .min(1, 'Choisissez au moins un produit')
     .max(500, 'Commande : 500 lignes maximum'),
+  signed: z.literal(true, { error: 'Cochez « J\'ai lu le contrat et je l\'accepte » pour valider votre contrat.' }),
 });
+
+// Aperçu du contrat rempli, avant la case : la même commande, sans la signature.
+export const ExtraContractOrderPreviewSchema = ExtraContractOrderSchema.omit({ signed: true });
 
 // Acceptation ou refus d'une commande : la note reste à l'équipe.
 export const ExtraContractOrderDecisionSchema = z.object({

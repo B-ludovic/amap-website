@@ -31,6 +31,7 @@ const COMMANDE = {
   totalCents: true,
   createdAt: true,
   processedAt: true,
+  signedAt: true,
   userId: true,
   user: { select: { firstName: true, lastName: true, email: true, phone: true } },
   season: {

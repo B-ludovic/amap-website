@@ -68,6 +68,7 @@ const ACTION_LABELS = {
   REJECT_EXTRA_CONTRACT_ORDER:       'Commande refusée (autres contrats)',
   ACCEPT_EXTRA_CONTRACT_REQUEST:     'Demande acceptée (autres contrats)',
   REJECT_EXTRA_CONTRACT_REQUEST:     'Demande refusée (autres contrats)',
+  SIGN_EXTRA_CONTRACT_ORDER:         'Contrat signé (autres contrats)',
   UPDATE_EXTRA_CONTRACT_PAYMENT:     'Règlement pointé (autres contrats)',
   FAILED_EXTRA_CONTRACT_PAYMENT_REAUTH: 'Mot de passe refusé (règlement, autres contrats)',
 };

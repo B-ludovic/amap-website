@@ -1,5 +1,5 @@
 /* Le contrat PDF d'une commande épicerie, de la route à la base : l'adhérent
-   télécharge le sien une fois accepté, jamais celui d'un autre ; l'équipe
+   télécharge le sien une fois validé, jamais celui d'un autre ; l'équipe
    télécharge celui d'une commande de la saison. Chromium remplacé par un faux
    PDF : le HTML rendu reste lu. */
 
@@ -218,7 +218,7 @@ describe('Contrat PDF d\'une commande épicerie', () => {
     const reponse = await parAdherent(sienne, membre);
 
     expect(reponse.statut).toBe(409);
-    expect(reponse.corps.error.message).toMatch(/acceptée/);
+    expect(reponse.corps.error.message).toBe('Le contrat se télécharge une fois validé.');
     expect(reponse.html).toBeUndefined();
   });
 

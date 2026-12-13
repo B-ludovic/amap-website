@@ -53,7 +53,7 @@ export function addMonths(day, months) {
   return `${target.getUTCFullYear()}-${pad(target.getUTCMonth() + 1)}-${pad(Math.min(date, lastDate))}`;
 }
 
-// Le 2e règlement tombe 1 à 2 mois après la première livraison commandée, bornes comprises.
+// Commande d'avant la signature : l'équipe fixe le 2e règlement 1 à 2 mois après la première livraison, bornes comprises.
 export const secondPaymentWindow = (firstDeliveryDay) => ({
   from: addMonths(firstDeliveryDay, 1),
   to: addMonths(firstDeliveryDay, 2),
@@ -80,8 +80,8 @@ export function secondPaymentHint(firstDay) {
 }
 
 /* Règlement de la commande saisie : le 1er tombe à la première livraison
-   commandée ; le 2e, si chaque part vaut quelque chose, à la date que l'équipe
-   fixe à l'acceptation, inconnue ici. */
+   commandée ; le 2e, si chaque part vaut quelque chose, un mois plus tard, même
+   quantième, comme le pose le serveur à la signature. */
 export function paymentPlan(season, quantities, wanted) {
   const totalCents = cellsTotal(season.products, season.dates, quantities).cents;
   const first = season.dates.find((date) => cellsTotal(season.products, [date], quantities).cents > 0) ?? null;
@@ -92,7 +92,7 @@ export function paymentPlan(season, quantities, wanted) {
   let payments = [];
   if (first) {
     payments = count === 2
-      ? [{ cents: firstCents, date: first.date }, { cents: secondCents, date: null }]
+      ? [{ cents: firstCents, date: first.date }, { cents: secondCents, date: localDay(addMonths(inputDate(first.date), 1)) }]
       : [{ cents: totalCents, date: first.date }];
   }
   return { offersTwo, canSplit, count, payments };
@@ -109,11 +109,11 @@ export function paymentSentence(method, plan, payee) {
   }
   if (method === 'CHEQUE') {
     return second
-      ? `2 chèques à l’ordre de ${quoted(payee)}\u00a0: ${amount(first.cents)}, encaissé à votre première livraison, le ${dayMonth(first.date)}, puis ${amount(second.cents)}, encaissé 1 à 2 mois plus tard, à la date que l’équipe vous indique en acceptant votre commande.`
+      ? `2 chèques à l’ordre de ${quoted(payee)}\u00a0: ${amount(first.cents)}, encaissé à votre première livraison, le ${dayMonth(first.date)}, puis ${amount(second.cents)}, encaissé le ${dayMonth(second.date)}.`
       : `1 chèque de ${amount(first.cents)} à l’ordre de ${quoted(payee)}, encaissé à votre première livraison, le ${dayMonth(first.date)}.`;
   }
   return second
-    ? `2 virements sur le compte de ${quoted(payee)}\u00a0: ${amount(first.cents)}, attendu pour votre première livraison, le ${dayMonth(first.date)}, puis ${amount(second.cents)}, attendu 1 à 2 mois plus tard, à la date que l’équipe vous indique en acceptant votre commande.`
+    ? `2 virements sur le compte de ${quoted(payee)}\u00a0: ${amount(first.cents)}, attendu pour votre première livraison, le ${dayMonth(first.date)}, puis ${amount(second.cents)}, attendu le ${dayMonth(second.date)}.`
     : `1 virement de ${amount(first.cents)} sur le compte de ${quoted(payee)}, attendu pour votre première livraison, le ${dayMonth(first.date)}.`;
 }
 

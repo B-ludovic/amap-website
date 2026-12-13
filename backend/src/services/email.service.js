@@ -130,6 +130,48 @@ function tableauLivraison(lignes) {
             </table>`;
 }
 
+// Le contrat récapitulé : encadré, livraisons une à une, précisions de l'adhérent.
+function contratEnDetail(order, statut = null) {
+  const euros = (cents) => euroAmount(cents / 100);
+
+  const livraisons = [];
+  for (const ligne of order.lines) {
+    const jour = parisLongDate(ligne.date);
+    const livraison = livraisons.at(-1)?.jour === jour ? livraisons.at(-1) : null;
+    if (livraison) livraison.lignes.push(ligne);
+    else livraisons.push({ jour, lignes: [ligne] });
+  }
+
+  const tableaux = livraisons.map(({ jour, lignes }) => `
+            <h3>Livraison du ${jour}</h3>${tableauLivraison(lignes)}`).join('');
+
+  const ferme = order.season.producer;
+  const producteur = [ferme.name, ferme.address, [ferme.postalCode, ferme.city].filter(Boolean).join(' '), ferme.email]
+    .filter(Boolean)
+    .map(escapeHtml)
+    .join('<br>');
+  const virement = order.paymentMethod === 'TRANSFER'
+    ? `
+              <p>Libellé à indiquer : <strong>${escapeHtml(order.number)}</strong>.</p>
+              <p>L'équipe vous communique les coordonnées bancaires de ce compte.</p>`
+    : '';
+  const precisions = order.notes
+    ? `<p><strong>Vos précisions :</strong><br>${escapeHtml(order.notes).replace(/\r?\n/g, '<br>')}</p>`
+    : '';
+  const ligneStatut = statut ? `
+              <p><strong>Statut :</strong> ${statut}</p>` : '';
+
+  return `<div class="info-box">
+              <h3>Votre contrat</h3>${ligneStatut}
+              <p><strong>N° :</strong> ${escapeHtml(order.number)}</p>
+              <p><strong>Producteur :</strong><br>${producteur}</p>
+              <p><strong>Total :</strong> ${euros(order.totalCents)}</p>
+              <p><strong>Règlement :</strong> ${reglementEpicerie(order)}</p>${virement}
+            </div>
+            ${tableaux}
+            ${precisions}`;
+}
+
 // Le 1er règlement, rappelé avec la livraison où il tombe ; rien une fois réglé ou sorti du circuit.
 function reglementALaLivraison({ order, premier, second }) {
   const euros = (cents) => euroAmount(cents / 100);
@@ -1250,33 +1292,6 @@ class EmailService {
      l'acceptation (le 1er à la première livraison, le 2e à sa date propre). */
   async sendExtraContractOrderAccepted(order) {
     const contrat = order.season.contract.label;
-    const euros = (cents) => euroAmount(cents / 100);
-
-    const livraisons = [];
-    for (const ligne of order.lines) {
-      const jour = parisLongDate(ligne.date);
-      const livraison = livraisons.at(-1)?.jour === jour ? livraisons.at(-1) : null;
-      if (livraison) livraison.lignes.push(ligne);
-      else livraisons.push({ jour, lignes: [ligne] });
-    }
-
-    const tableaux = livraisons.map(({ jour, lignes }) => `
-            <h3>Livraison du ${jour}</h3>${tableauLivraison(lignes)}`).join('');
-
-    const ferme = order.season.producer;
-    const producteur = [ferme.name, ferme.address, [ferme.postalCode, ferme.city].filter(Boolean).join(' '), ferme.email]
-      .filter(Boolean)
-      .map(escapeHtml)
-      .join('<br>');
-    const reglement = reglementEpicerie(order);
-    const virement = order.paymentMethod === 'TRANSFER'
-      ? `
-              <p>Libellé à indiquer : <strong>${escapeHtml(order.number)}</strong>.</p>
-              <p>L'équipe vous communique les coordonnées bancaires de ce compte.</p>`
-      : '';
-    const precisions = order.notes
-      ? `<p><strong>Vos précisions :</strong><br>${escapeHtml(order.notes).replace(/\r?\n/g, '<br>')}</p>`
-      : '';
 
     return this.#send({
       from: EMAIL_FROM,
@@ -1287,20 +1302,66 @@ class EmailService {
         content: `
             <p>Bonjour ${escapeHtml(order.user.firstName)},</p>
             <p>Votre commande pour <strong>${escapeHtml(order.season.label)}</strong> est acceptée par l'équipe, au nom de la ferme : c'est votre contrat avec elle.</p>
-            <div class="info-box">
-              <h3>Votre contrat</h3>
-              <p><strong>N° :</strong> ${escapeHtml(order.number)}</p>
-              <p><strong>Producteur :</strong><br>${producteur}</p>
-              <p><strong>Total :</strong> ${euros(order.totalCents)}</p>
-              <p><strong>Règlement :</strong> ${reglement}</p>${virement}
-            </div>
-            ${tableaux}
-            ${precisions}
+            ${contratEnDetail(order)}
             <p>Pour modifier votre contrat, écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
             <p>À très bientôt,<br>L'équipe Aux P'tits Pois</p>`,
         footerNote: rgpdNote(order.user.email, 'suite à l\'acceptation de votre commande'),
       }),
     }, { kind: 'EXTRA_CONTRACT_ORDER_ACCEPTED', ref: order.id });
+  }
+
+  async sendExtraContractOrderSigned(order) {
+    const contrat = order.season.contract.label;
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: order.user.email,
+      subject: `${contrat} : votre contrat est validé`,
+      html: renderEmail({
+        title: 'Votre contrat est validé',
+        content: `
+            <p>Bonjour ${escapeHtml(order.user.firstName)},</p>
+            <p>Vous avez signé votre contrat pour <strong>${escapeHtml(order.season.label)}</strong> le ${dateEtHeure(order.signedAt)} : il est validé, c'est votre contrat avec la ferme.</p>
+            ${contratEnDetail(order, 'Validé, en attente de paiement')}
+            ${emailButton(`${process.env.FRONTEND_URL}/compte`, 'Voir mon contrat')}
+            <p>Pour modifier votre contrat, écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
+            <p>À très bientôt,<br>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(order.user.email, 'suite à la signature de votre contrat'),
+      }),
+    }, { kind: 'EXTRA_CONTRACT_ORDER_SIGNED', ref: order.id });
+  }
+
+  async sendExtraContractOrderNotice(order) {
+    const contrat = order.season.contract.label;
+    const qui = `${escapeHtml(order.user.firstName)} ${escapeHtml(order.user.lastName)}`;
+    const email = escapeHtml(order.user.email);
+    const moyen = order.paymentMethod === 'TRANSFER' ? 'virement' : 'chèque';
+    const commandes = escapeHtml(`${process.env.FRONTEND_URL}/admin/contrats/saisons/${encodeURIComponent(order.season.id)}/commandes`);
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: AMAP_EMAIL,
+      replyTo: order.user.email,
+      subject: `[Contrats] Contrat signé : ${contrat}, n° ${order.number}`,
+      html: renderEmail({
+        title: 'Contrat signé',
+        eyebrow: 'Autres contrats',
+        content: `
+            <p><strong>${qui}</strong> a signé son contrat pour «\u00a0${escapeHtml(order.season.label)}\u00a0». Il est validé, en attente de paiement.</p>
+            <div class="info-box">
+              <p><strong>N° :</strong> ${escapeHtml(order.number)}</p>
+              <p><strong>Adhérent :</strong> ${qui}</p>
+              <p><strong>Email :</strong> <a href="mailto:${email}">${email}</a></p>
+              <p><strong>Total :</strong> ${euroAmount(order.totalCents / 100)}</p>
+              <p><strong>Règlement :</strong> ${order.paymentCount} ${moyen}${order.paymentCount > 1 ? 's' : ''}</p>
+              <p><strong>Signé le :</strong> ${dateEtHeure(order.signedAt)}</p>
+            </div>
+            <p>Pointez ses règlements à leur réception depuis la page des commandes de la saison.</p>
+            ${emailButton(commandes, 'Ouvrir les commandes')}`,
+        // Sans mention des droits : destinataire interne.
+        footerNote: 'Message automatique destiné à l\'équipe qui suit les autres contrats. Répondre à cet email écrit directement à l\'adhérent.',
+      }),
+    }, { kind: 'EXTRA_CONTRACT_ORDER_NOTICE', ref: order.id });
   }
 
   // Avis 30 jours avant une livraison ; ref : la ligne qui garde l'envoi.

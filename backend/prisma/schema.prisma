@@ -319,6 +319,8 @@ model ExtraContractOrder {
   totalCents    Int
   processedAt   DateTime?
   processedBy   String?
+  // Case « J'ai lu le contrat et je l'accepte » cochée : le contrat est validé à cet instant.
+  signedAt      DateTime?
 
   user      User                            @relation(fields: [userId], references: [id], onDelete: Restrict)
   season    ExtraContractSeason             @relation(fields: [seasonId], references: [id], onDelete: Restrict)
@@ -1068,7 +1070,7 @@ model AmapClosure {
 model AuditLog {
   id          String   @id @default(uuid())
 
-  // Auteur de l'action : un admin, ou un producteur dans son espace.
+  // Auteur de l'action : un admin, un producteur dans son espace, ou un adhérent qui signe un contrat.
   adminId     String?
   adminEmail  String
 
@@ -1200,6 +1202,8 @@ enum AuditAction {
   // Demandes des autres contrats : décision de l'équipe
   ACCEPT_EXTRA_CONTRACT_REQUEST
   REJECT_EXTRA_CONTRACT_REQUEST
+  // Signature par l'adhérent : elle valide le contrat
+  SIGN_EXTRA_CONTRACT_ORDER
 }
 
 enum AuditSeverity {
@@ -1374,6 +1378,8 @@ enum EmailKind {
   EXTRA_CONTRACT_REQUEST_IN_PROGRESS
   EXTRA_CONTRACT_REQUEST_APPROVED
   EXTRA_CONTRACT_REQUEST_REJECTED
+  EXTRA_CONTRACT_ORDER_SIGNED
+  EXTRA_CONTRACT_ORDER_NOTICE
 }
 
 
