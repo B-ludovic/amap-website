@@ -26,7 +26,7 @@ export default function BasketPublishModal({ basket, onClose, onPublished }) {
   return (
     <AdminModal title="Publier le panier" width="560px" onClose={onClose}>
       <div className="admin-form">
-        <p className="admin-basket-publish-lead">
+        <p className="admin-basket-modal-lead">
           Publier la semaine {basket.weekNumber} : les adhérents le verront sur le site.
         </p>
         <label className="admin-choice">
@@ -38,7 +38,7 @@ export default function BasketPublishModal({ basket, onClose, onPublished }) {
           />
           <span>Prévenir les abonnés par courriel</span>
         </label>
-        <p id="admin-basket-publish-hint" className="admin-basket-publish-hint">
+        <p id="admin-basket-publish-hint" className="admin-basket-modal-hint">
           Chaque abonné reçoit la liste de sa formule ; ceux d’une formule vide ne reçoivent rien.
         </p>
       </div>

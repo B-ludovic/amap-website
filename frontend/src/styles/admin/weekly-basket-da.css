@@ -254,14 +254,14 @@
   flex: 1 1 14em;
 }
 
-/* FENÊTRE DE PUBLICATION */
-.admin-basket-publish-lead {
+/* FENÊTRES DE PUBLICATION ET DE DUPLICATION */
+.admin-basket-modal-lead {
   margin: 0;
   font-size: 14px;
   color: var(--text-primary);
 }
 
-.admin-basket-publish-hint {
+.admin-basket-modal-hint {
   margin: 0;
   font-size: 12.5px;
   line-height: var(--line-height-normal);

@@ -409,7 +409,7 @@ const duplicateWeeklyBasket = asyncHandler(async (req, res) => {
     throw new HttpBadRequestError('Date de distribution requise');
   }
 
-  const original = await prisma.weeklyBasket.findUnique({ where: { id } });
+  const original = await prisma.weeklyBasket.findUnique({ where: { id }, include: { items: true } });
 
   if (!original) {
     throw new HttpNotFoundError('Panier introuvable');
@@ -420,15 +420,47 @@ const duplicateWeeklyBasket = asyncHandler(async (req, res) => {
   }
 
   await refuseClosedWeek(distributionDate);
-  const duplicated = await createWeeklyBasketDraft({ distributionDate, notes: original.notes });
+  const day = toDistributionDay(distributionDate);
+  const { year, weekNumber } = weekOf(day);
+  const existing = await prisma.weeklyBasket.findUnique({
+    where: { year_weekNumber: { year, weekNumber } },
+    select: { id: true }
+  });
+  const target = await createWeeklyBasketDraft({ distributionDate });
 
-  await logAudit(req, 'CREATE_WEEKLY_BASKET', 'IMPORTANT', {
+  // La copie ne remplit qu'un brouillon vide ; le verrou départage deux copies vers la même semaine.
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "WeeklyBasket" WHERE id = ${target.id} FOR UPDATE`;
+    const current = await tx.weeklyBasket.findUnique({
+      where: { id: target.id },
+      select: { isPublished: true, notes: true, _count: { select: { items: true } } }
+    });
+    if (current.isPublished || current._count.items > 0) {
+      throw weekTaken(day);
+    }
+
+    await tx.weeklyBasketItem.createMany({
+      data: original.items.map(({ productId, customProductName, basketSizes }) => ({
+        weeklyBasketId: target.id,
+        productId,
+        customProductName,
+        basketSizes
+      }))
+    });
+    if (!current.notes?.trim() && original.notes) {
+      await tx.weeklyBasket.update({ where: { id: target.id }, data: { notes: original.notes } });
+    }
+  });
+
+  const duplicated = await prisma.weeklyBasket.findUnique({ where: { id: target.id }, include: itemsInclude });
+
+  await logAudit(req, existing ? 'UPDATE_WEEKLY_BASKET' : 'CREATE_WEEKLY_BASKET', 'IMPORTANT', {
     type: 'WEEKLY_BASKET',
     id: duplicated.id,
     label: `${duplicated.year}-S${duplicated.weekNumber}`
   }, { duplicatedFrom: original.id });
 
-  res.status(httpStatusCodes.CREATED).json({
+  res.status(existing ? httpStatusCodes.OK : httpStatusCodes.CREATED).json({
     success: true,
     message: 'Panier dupliqué avec succès',
     data: duplicated

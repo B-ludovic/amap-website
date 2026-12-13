@@ -7,6 +7,7 @@ import api from '../../../../lib/api';
 import { useModal } from '../../../../contexts/ModalContext';
 import BasketNotesModal from '../../../../components/admin/BasketNotesModal';
 import BasketPublishModal from '../../../../components/admin/BasketPublishModal';
+import BasketDuplicateModal from '../../../../components/admin/BasketDuplicateModal';
 import { longDate } from '../../../../lib/format';
 import {
   BOTH_SIZES,
@@ -61,6 +62,7 @@ export default function AdminBasketStallPage() {
   const [customName, setCustomName] = useState('');
   const [editingNotes, setEditingNotes] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [duplicating, setDuplicating] = useState(false);
   // Un geste à la fois : un second clic pendant l'aller-retour ajouterait le produit deux fois.
   const pendingRef = useRef(false);
 
@@ -188,6 +190,9 @@ export default function AdminBasketStallPage() {
           <button type="button" className="admin-btn-ghost" onClick={() => setEditingNotes(true)}>
             Le mot de la semaine
           </button>
+          <button type="button" className="admin-btn-ghost" onClick={() => setDuplicating(true)}>
+            Dupliquer
+          </button>
           <button type="button" className="admin-btn-danger" onClick={handleDelete}>
             Supprimer
           </button>
@@ -291,6 +296,18 @@ export default function AdminBasketStallPage() {
           onPublished={() => {
             setPublishing(false);
             reloadBasket();
+          }}
+        />
+      )}
+
+      {duplicating && (
+        <BasketDuplicateModal
+          basket={basket}
+          onClose={() => setDuplicating(false)}
+          onDuplicated={(copy) => {
+            setDuplicating(false);
+            showSuccess('Panier dupliqué', 'Voici la copie, en brouillon : les adhérents ne la voient pas encore.');
+            router.push(`/admin/panier-hebdomadaire/${copy.id}`);
           }}
         />
       )}

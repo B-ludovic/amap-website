@@ -47,6 +47,13 @@ export function stallProductIds(stall) {
 }
 
 // Chaque entrée du panier trouve sa place : sur sa tuile, avec les ajouts à la main, ou hors de l'étal.
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Le mercredi qui suit, au format du champ de date (les paniers sont datés à midi UTC du jour de Paris).
+export function weekAfter(distributionDate) {
+  return new Date(new Date(distributionDate).getTime() + 7 * DAY_MS).toISOString().slice(0, 10);
+}
+
 export function placeItems(items, stall) {
   const atStall = stallProductIds(stall);
   const byProduct = new Map();
