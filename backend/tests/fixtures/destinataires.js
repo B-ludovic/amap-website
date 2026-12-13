@@ -114,3 +114,12 @@ export const commandeEpicerie = {
     { productId: 'p2', dateId: 'd2', quantity: 1, unitPriceCents: 900, date: new Date('2027-08-31T22:00:00.000Z'), family: null, label: 'Miel de test' },
   ],
 };
+
+// Une demande pour un autre contrat, acceptée pendant une saison ouverte.
+export const demandeContrat = {
+  id: 'demande-contrat-de-test-0001',
+  createdAt: new Date('2026-12-13T20:05:00.000Z'),
+  user: adherente,
+  contract: { label: 'Contrat œufs', slug: 'oeufs' },
+  season: { id: 'saison-de-test-0002', label: 'Œufs printemps 2027', status: 'OPEN' },
+};

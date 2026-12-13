@@ -2,9 +2,9 @@
    contre la base de test : la liste (filtres, demandes en cours, badge
    solidaire, comptes supprimés écartés) et la décision de l'équipe (à l'étude,
    accord rattaché à la saison ouverte ou à la suivante, refus, décision
-   définitive, journal). */
+   définitive, journal, un courriel à l'adhérent par décision). */
 
-import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import cookieParser from 'cookie-parser';
@@ -14,6 +14,14 @@ import { errorHandler } from '../../src/middlewares/error.middleware.js';
 import extraContractsRoutes from '../../src/routes/extra-contracts.routes.js';
 import extraContractSeasonsRoutes from '../../src/routes/extra-contract-seasons.routes.js';
 import { contratDe } from '../helpers/contrats.js';
+
+const courriels = vi.hoisted(() => ({
+  sendExtraContractRequestInProgress: vi.fn(async () => ({ success: true })),
+  sendExtraContractRequestApproved: vi.fn(async () => ({ success: true })),
+  sendExtraContractRequestRejected: vi.fn(async () => ({ success: true })),
+}));
+vi.mock('../../src/services/email.service.js', () => ({ default: courriels }));
+const envois = () => Object.entries(courriels).flatMap(([nom, fn]) => fn.mock.calls.map(([demande]) => [nom, demande]));
 
 const MARQUE = `interet-admin-${randomUUID()}`;
 const JOUR = 24 * 60 * 60 * 1000;
@@ -55,6 +63,8 @@ async function appel(methode, chemin, { cookie, body } = {}) {
   });
   return { statut: res.status, corps: await res.json() };
 }
+
+beforeEach(() => Object.values(courriels).forEach((fn) => fn.mockClear()));
 
 const journal = (action, id) => prisma.auditLog.findMany({ where: { action, targetId: id } });
 const decider = (demande, body) => appel('PUT', `/extra-contracts/${demande.id}/status`, { ...admin, body });
@@ -183,6 +193,14 @@ describe('Décision de l\'équipe', () => {
     const ligne = await prisma.extraContractRequest.findUnique({ where: { id: demande.id } });
     expect(ligne.processedBy).toBe(admin.id);
     expect(ligne.processedAt).not.toBeNull();
+    const [[nom, envoi]] = envois();
+    expect(nom).toBe('sendExtraContractRequestInProgress');
+    expect(envoi).toEqual({
+      id: demande.id,
+      user: { email: expect.stringMatching(new RegExp(`^${MARQUE}`)), firstName: expect.any(String) },
+      contract: { label: 'Contrat œufs', slug: 'oeufs' },
+      season: null,
+    });
 
     const garde = await decider(demande, { status: 'IN_PROGRESS' });
     expect(garde.corps).toMatchObject({ message: 'Notes enregistrées.', data: { adminNotes: 'Appelée le 8/12' } });
@@ -191,6 +209,7 @@ describe('Décision de l\'équipe', () => {
     const videe = await decider(demande, { status: 'IN_PROGRESS', adminNotes: '' });
     expect(videe.corps.data.adminNotes).toBeNull();
     expect(await journal('ACCEPT_EXTRA_CONTRACT_REQUEST', demande.id)).toEqual([]);
+    expect(envois()).toHaveLength(1);
   });
 
   it('accepte hors saison : l\'accord attend la saison qui ouvre, puis s\'y rattache', async () => {
@@ -199,6 +218,7 @@ describe('Décision de l\'équipe', () => {
 
     const accord = await decider(demande, { status: 'APPROVED' });
     expect(accord).toMatchObject({ statut: 200, corps: { message: 'Demande acceptée.', data: { status: 'APPROVED', season: null } } });
+    expect(envois()).toEqual([['sendExtraContractRequestApproved', expect.objectContaining({ id: demande.id, season: null })]]);
     await decider(autre, { status: 'APPROVED' });
     const ancienne = await prisma.extraContractSeason.create({
       data: { contractId: await contratDe('oeufs'), label: `Ancienne ${MARQUE}`, producerId: ferme.id, chequePayee: 'Ferme du test', status: 'CLOSED' },
@@ -219,8 +239,10 @@ describe('Décision de l\'équipe', () => {
     expect((await prisma.extraContractRequest.findUnique({ where: { id: enAttente.id } })).seasonId).toBeNull();
 
     const pendant = await interet(await compte(), 'oeufs');
+    courriels.sendExtraContractRequestApproved.mockClear();
     const ouverte = await decider(pendant, { status: 'APPROVED' });
     expect(ouverte.corps.data.season).toEqual({ id: saison.id, label: saison.label, status: 'OPEN' });
+    expect(envois()).toEqual([['sendExtraContractRequestApproved', expect.objectContaining({ id: pendant.id, season: { id: saison.id, label: saison.label, status: 'OPEN' } })]]);
 
     const [entree] = await journal('ACCEPT_EXTRA_CONTRACT_REQUEST', pendant.id);
     expect(entree).toMatchObject({ severity: 'IMPORTANT', targetType: 'EXTRA_CONTRACT_REQUEST', details: { contract: 'Contrat œufs', seasonId: saison.id } });
@@ -235,6 +257,7 @@ describe('Décision de l\'équipe', () => {
 
     expect(refus).toMatchObject({ statut: 200, corps: { message: 'Demande refusée.', data: { status: 'REJECTED', adminNotes: 'Contrat complet', season: null } } });
     expect(await journal('REJECT_EXTRA_CONTRACT_REQUEST', demande.id)).toHaveLength(1);
+    expect(envois()).toEqual([['sendExtraContractRequestRejected', expect.objectContaining({ id: demande.id, contract: { label: 'Contrat épicerie', slug: 'epicerie' } })]]);
   });
 
   it('garde la décision définitive, n\'écrit plus que les notes', async () => {
@@ -252,6 +275,7 @@ describe('Décision de l\'équipe', () => {
     const notes = await decider(acceptee, { status: 'APPROVED', adminNotes: 'Premier contrat' });
     expect(notes.corps).toMatchObject({ message: 'Notes enregistrées.', data: { status: 'APPROVED', adminNotes: 'Premier contrat' } });
     expect(await journal('ACCEPT_EXTRA_CONTRACT_REQUEST', acceptee.id)).toEqual([]);
+    expect(envois()).toEqual([]);
   });
 
   it('deux décisions simultanées : une seule passe, une seule entrée au journal', async () => {
@@ -270,6 +294,8 @@ describe('Décision de l\'équipe', () => {
       ...(await journal('REJECT_EXTRA_CONTRACT_REQUEST', demande.id)),
     ];
     expect(entrees).toHaveLength(1);
+    expect(envois()).toHaveLength(1);
+    expect(envois()[0][1].id).toBe(demande.id);
   });
 
   it('refuse un statut inconnu, une demande inconnue et un membre', async () => {
@@ -280,5 +306,6 @@ describe('Décision de l\'équipe', () => {
     expect(inconnue).toMatchObject({ statut: 404, corps: { error: { message: 'Demande introuvable' } } });
     expect((await appel('PUT', `/extra-contracts/${demande.id}/status`, { ...membre, body: { status: 'APPROVED' } })).statut).toBe(403);
     expect((await prisma.extraContractRequest.findUnique({ where: { id: demande.id } })).status).toBe('PENDING');
+    expect(envois()).toEqual([]);
   });
 });

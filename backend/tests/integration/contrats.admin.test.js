@@ -13,6 +13,9 @@ import { errorHandler } from '../../src/middlewares/error.middleware.js';
 import extraContractsRoutes from '../../src/routes/extra-contracts.routes.js';
 import seasonsRoutes from '../../src/routes/extra-contract-seasons.routes.js';
 
+// Le courriel à l'équipe d'une demande se vérifie dans interet-contrat.routes.
+vi.mock('../../src/services/email.service.js', () => ({ default: { sendExtraContractRequestNotice: async () => ({ success: true }) } }));
+
 const MARQUE = `contrats-admin-${randomUUID()}`;
 const COURT = MARQUE.slice(-8);
 const JOUR = 24 * 60 * 60 * 1000;

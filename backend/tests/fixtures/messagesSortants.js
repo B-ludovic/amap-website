@@ -19,6 +19,7 @@ import {
   lettreDInformation,
   annonceDeService,
   commandeEpicerie,
+  demandeContrat,
 } from './destinataires.js';
 
 export function messagesSortants(emails) {
@@ -180,6 +181,22 @@ export function messagesSortants(emails) {
     {
       nom: 'avis de règlement épicerie', methode: 'sendExtraContractPaymentNotice', kind: 'EXTRA_CONTRACT_PAYMENT_NOTICE', public: 'adherent',
       envoyer: () => emails.sendExtraContractPaymentNotice({ order: commandeEpicerie, payment: commandeEpicerie.payments[1] }),
+    },
+    {
+      nom: 'demande de contrat signalée à l\'équipe', methode: 'sendExtraContractRequestNotice', kind: 'EXTRA_CONTRACT_REQUEST_NOTICE', public: 'interne',
+      envoyer: () => emails.sendExtraContractRequestNotice(demandeContrat),
+    },
+    {
+      nom: 'demande de contrat à l\'étude', methode: 'sendExtraContractRequestInProgress', kind: 'EXTRA_CONTRACT_REQUEST_IN_PROGRESS', public: 'adherent',
+      envoyer: () => emails.sendExtraContractRequestInProgress(demandeContrat),
+    },
+    {
+      nom: 'demande de contrat acceptée', methode: 'sendExtraContractRequestApproved', kind: 'EXTRA_CONTRACT_REQUEST_APPROVED', public: 'adherent',
+      envoyer: () => emails.sendExtraContractRequestApproved(demandeContrat),
+    },
+    {
+      nom: 'demande de contrat refusée', methode: 'sendExtraContractRequestRejected', kind: 'EXTRA_CONTRACT_REQUEST_REJECTED', public: 'adherent',
+      envoyer: () => emails.sendExtraContractRequestRejected(demandeContrat),
     },
   ];
 }

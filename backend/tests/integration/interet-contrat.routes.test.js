@@ -2,9 +2,9 @@
    routeur, contre la base de test : lecture, demande idempotente, nouvelle
    demande après un refus ou un accord échu, retrait d'une demande sans
    décision seulement, et les refus (contrat inconnu, adresse non confirmée,
-   contact requis). */
+   contact requis). Chaque demande enregistrée prévient la boîte de l'AMAP. */
 
-import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import cookieParser from 'cookie-parser';
@@ -14,6 +14,12 @@ import { errorHandler } from '../../src/middlewares/error.middleware.js';
 import extraContractsRoutes from '../../src/routes/extra-contracts.routes.js';
 
 import { contratDe } from '../helpers/contrats.js';
+
+const courriels = vi.hoisted(() => ({
+  sendExtraContractRequestNotice: vi.fn(async () => ({ success: true })),
+}));
+vi.mock('../../src/services/email.service.js', () => ({ default: courriels }));
+const avis = courriels.sendExtraContractRequestNotice;
 const MARQUE = `interet-routes-${randomUUID()}`;
 const JOUR = 24 * 60 * 60 * 1000;
 
@@ -44,6 +50,8 @@ async function appel(methode, chemin, { cookie } = {}) {
   const res = await fetch(`${base}${chemin}`, { method: methode, headers: cookie ? { cookie } : {} });
   return { statut: res.status, corps: await res.json() };
 }
+
+beforeEach(() => avis.mockClear());
 
 const lignes = (user) => prisma.extraContractRequest.count({ where: { userId: user.id } });
 
@@ -112,11 +120,20 @@ describe('Demande et retrait', () => {
     const premier = await appel('POST', '/extra-contracts/oeufs/interest', leo);
     expect(premier.statut).toBe(201);
     expect(premier.corps).toMatchObject({ data: { status: 'PENDING' }, message: 'Demande enregistrée.' });
+    const ligne = await prisma.extraContractRequest.findFirstOrThrow({ where: { userId: leo.id } });
+    expect(avis).toHaveBeenCalledTimes(1);
+    expect(avis).toHaveBeenCalledWith({
+      id: ligne.id,
+      createdAt: ligne.createdAt,
+      user: expect.objectContaining({ firstName: leo.firstName, lastName: leo.lastName, email: leo.email }),
+      contract: expect.objectContaining({ slug: 'oeufs', label: 'Contrat œufs' }),
+    });
 
     const second = await appel('POST', '/extra-contracts/oeufs/interest', leo);
     expect(second.statut).toBe(200);
     expect(second.corps.message).toBe('Demande déjà enregistrée.');
     expect(second.corps.data).toEqual(premier.corps.data);
+    expect(avis).toHaveBeenCalledTimes(1);
     expect(await lignes(leo)).toBe(1);
 
     const { corps } = await appel('GET', '/extra-contracts/me', leo);
@@ -167,6 +184,7 @@ describe('Demande et retrait', () => {
 
     expect(reponses.map((r) => r.statut).sort()).toEqual([200, 201]);
     expect(await lignes(ines)).toBe(1);
+    expect(avis).toHaveBeenCalledTimes(1);
   });
 
   it('redemande après un refus : la même ligne revient en attente à la date du jour, la note reste', async () => {
@@ -193,6 +211,8 @@ describe('Demande et retrait', () => {
     expect(Date.now() - ligne.createdAt.getTime()).toBeLessThan(60_000);
     expect(corps.data).toEqual({ status: 'PENDING', createdAt: ligne.createdAt.toISOString() });
     expect(await lignes(lou)).toBe(1);
+    expect(avis).toHaveBeenCalledTimes(1);
+    expect(avis.mock.calls[0][0]).toMatchObject({ id: refusee.id, createdAt: ligne.createdAt });
   });
 
   it('un accord échu ne se montre plus et se redemande ; un accord valable reste tel quel', async () => {
@@ -210,10 +230,13 @@ describe('Demande et retrait', () => {
 
     const valable = await appel('POST', '/extra-contracts/epicerie/interest', ana);
     expect(valable.corps.message).toBe('Demande déjà enregistrée.');
+    expect(avis).not.toHaveBeenCalled();
     expect(await prisma.extraContractRequest.findUnique({ where: { id: attente.id } })).toMatchObject({ status: 'APPROVED' });
 
     const nouvelle = await appel('POST', '/extra-contracts/oeufs/interest', ana);
     expect(nouvelle.corps.message).toBe('Demande enregistrée.');
+    expect(avis).toHaveBeenCalledTimes(1);
+    expect(avis.mock.calls[0][0].id).toBe(echu.id);
     expect(await prisma.extraContractRequest.findUnique({ where: { id: echu.id } })).toMatchObject({ status: 'PENDING', seasonId: null, processedAt: null });
   });
 
@@ -251,6 +274,7 @@ describe('Demande et retrait', () => {
     expect(statut).toBe(200);
     const ligne = await prisma.extraContractRequest.findUnique({ where: { id: contacte.id } });
     expect(ligne).toMatchObject({ status: 'IN_PROGRESS', processedAt: avant, createdAt: avant });
+    expect(avis).not.toHaveBeenCalled();
   });
 
   it('ne trouve pas un contrat inconnu, ni l\'ancienne sorte', async () => {
@@ -272,6 +296,7 @@ describe('Demande et retrait', () => {
     expect(statut).toBe(403);
     expect(corps.error.message).toBe('Confirmez votre adresse email avant de faire votre demande.');
     expect(corps.error.code).toBeUndefined();
+    expect(avis).not.toHaveBeenCalled();
     expect(await lignes(sacha)).toBe(0);
   });
 });
@@ -306,5 +331,6 @@ describe('Contact requis pour un contrat légumes au tarif solidaire', () => {
     expect(corps.error.message).toContain('écrivez-nous');
     expect(corps.error.message).not.toMatch(/secours|solidaire/i);
     expect(await lignes(maya)).toBe(0);
+    expect(avis).not.toHaveBeenCalled();
   });
 });

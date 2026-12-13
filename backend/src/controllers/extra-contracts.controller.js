@@ -16,6 +16,7 @@ import { parisIsoDay, parisLongDate, parisMidnight } from '../utils/parisDate.js
 import { CONTACT_EMAIL } from '../config/association.js';
 import { needsContact, usersNeedingContact } from '../services/extraContract.service.js';
 import { logAudit } from '../services/audit.service.js';
+import emailService from '../services/email.service.js';
 import { loadContractOrder, sendExtraContractPdf } from '../services/extraContractPdf.service.js';
 import { canPayInTwo } from '../utils/extraContractPayments.js';
 
@@ -66,7 +67,7 @@ const aplatir = ({ lines, payments = [], ...commande }) => ({
 async function contratDemande(req) {
   const contrat = await prisma.extraContract.findUnique({
     where: { slug: req.params.slug },
-    select: { id: true, isVisible: true },
+    select: { id: true, isVisible: true, slug: true, label: true },
   });
   if (!contrat?.isVisible) throw new HttpNotFoundError('Contrat introuvable');
   return contrat;
@@ -135,12 +136,13 @@ export const expressInterest = asyncHandler(async (req, res) => {
 
   await verifierEngagement(req, 'Confirmez votre adresse email avant de faire votre demande.');
 
+  const select = { id: true, ...MA_DEMANDE };
+  let demande;
+  let creee = false;
+  let nouvelle = true;
   try {
-    const demande = await prisma.extraContractRequest.create({
-      data: { userId, contractId: contrat.id },
-      select: MA_DEMANDE,
-    });
-    res.status(httpStatusCodes.CREATED).json({ success: true, data: demande, message: 'Demande enregistrée.' });
+    demande = await prisma.extraContractRequest.create({ data: { userId, contractId: contrat.id }, select });
+    creee = true;
   } catch (error) {
     if (error.code !== 'P2002') throw error;
     // Après un refus ou un accord échu : retour en attente à la date du jour, note de l'équipe gardée.
@@ -148,12 +150,22 @@ export const expressInterest = asyncHandler(async (req, res) => {
       where: { userId, contractId: contrat.id, OR: [{ status: 'REJECTED' }, ACCORD_ECHU] },
       data: { status: 'PENDING', processedAt: null, processedBy: null, seasonId: null, createdAt: new Date() },
     });
-    const demande = await prisma.extraContractRequest.findUnique({
+    nouvelle = count > 0;
+    demande = await prisma.extraContractRequest.findUnique({
       where: { userId_contractId: { userId, contractId: contrat.id } },
-      select: MA_DEMANDE,
+      select,
     });
-    res.json({ success: true, data: demande, message: count ? 'Demande enregistrée.' : 'Demande déjà enregistrée.' });
   }
+
+  if (nouvelle && demande) {
+    await emailService.sendExtraContractRequestNotice({ id: demande.id, createdAt: demande.createdAt, user: req.user, contract: contrat });
+  }
+
+  res.status(creee ? httpStatusCodes.CREATED : httpStatusCodes.OK).json({
+    success: true,
+    data: demande && { status: demande.status, createdAt: demande.createdAt },
+    message: nouvelle ? 'Demande enregistrée.' : 'Demande déjà enregistrée.',
+  });
 });
 
 // Seule une demande sans décision se retire ; un accord échu ne retient plus rien.
@@ -400,9 +412,9 @@ export const getAllExtraContractRequests = asyncHandler(async (req, res) => {
 });
 
 const GESTES = {
-  IN_PROGRESS: { message: 'Demande mise à l\'étude.' },
-  APPROVED: { message: 'Demande acceptée.', audit: 'ACCEPT_EXTRA_CONTRACT_REQUEST' },
-  REJECTED: { message: 'Demande refusée.', audit: 'REJECT_EXTRA_CONTRACT_REQUEST' },
+  IN_PROGRESS: { message: 'Demande mise à l\'étude.', courriel: 'sendExtraContractRequestInProgress' },
+  APPROVED: { message: 'Demande acceptée.', audit: 'ACCEPT_EXTRA_CONTRACT_REQUEST', courriel: 'sendExtraContractRequestApproved' },
+  REJECTED: { message: 'Demande refusée.', audit: 'REJECT_EXTRA_CONTRACT_REQUEST', courriel: 'sendExtraContractRequestRejected' },
 };
 
 const DECISION_PRISE = {
@@ -423,7 +435,13 @@ export const updateExtraContractRequestStatus = asyncHandler(async (req, res) =>
 
   const demande = await prisma.extraContractRequest.findUnique({
     where: { id: req.params.id },
-    select: { id: true, status: true, contractId: true, user: { select: { email: true } }, contract: { select: { label: true } } },
+    select: {
+      id: true,
+      status: true,
+      contractId: true,
+      user: { select: { email: true, firstName: true } },
+      contract: { select: { label: true, slug: true } },
+    },
   });
   if (!demande) throw new HttpNotFoundError('Demande introuvable');
 
@@ -475,6 +493,7 @@ export const updateExtraContractRequestStatus = asyncHandler(async (req, res) =>
       seasonId: data.season?.id ?? null,
     });
   }
+  await emailService[geste.courriel]({ id: demande.id, user: demande.user, contract: demande.contract, season: data.season });
 
   res.json({ success: true, data, message: geste.message });
 });
