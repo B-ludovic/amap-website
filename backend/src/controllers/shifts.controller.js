@@ -64,7 +64,7 @@ async function announceCrewChanges({ before, after, removed, alreadyNotified, ac
 
 /* Pas de distribution un jour de fermeture, donc pas de permanence : inscrire
    des bénévoles ce jour-là leur promettrait un rendez-vous qui n'aura pas
-   lieu. Même règle que le tirage du panier hebdomadaire. */
+   lieu. Même règle que le panier. */
 async function refuseIfClosed(date) {
   const closure = await findClosureCovering(date);
 

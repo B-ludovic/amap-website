@@ -1,7 +1,4 @@
-/* Panier hebdomadaire — report de la vue « baskets » de mocks/admin.dc.html,
-   retourné en salle de contrôle : le tirage est automatique, l'écran rend
-   compte de ce qui a été tiré et n'offre que les leviers de correction qui
-   existent réellement côté métier. */
+/* Panier hebdomadaire : la liste des paniers et l'étal où la cliente les compose. */
 
 /* BANDEAU DU PANIER EN COURS
    Seul bloc de la vue à porter un filet encre plutôt que sable : c'est le
@@ -84,71 +81,11 @@
   flex-wrap: wrap;
 }
 
-.admin-basket-card-sep {
-  color: var(--border-rule);
-}
-
 .admin-basket-card-end {
   margin-left: auto;
 }
 
-/* COMPOSITION TIRÉE
-   Deux colonnes : le produit, et les formules auxquelles l'entrée appartient.
-   Aucune colonne de quantité — WeeklyBasketItem n'en porte pas, et le partage
-   entre formules est justement ce que règle le tirage. */
-.admin-basket-items {
-  border: 1px solid var(--border-card);
-  border-radius: var(--border-radius-md);
-  overflow: hidden;
-  margin-bottom: 24px;
-}
-
-.admin-basket-items-head,
-.admin-basket-item {
-  display: grid;
-  grid-template-columns: 1fr 200px 90px;
-  gap: 12px;
-  align-items: center;
-  padding: 10px 16px;
-}
-
-.admin-basket-items-head {
-  padding: 11px 16px;
-  border-bottom: 1px solid var(--border-card);
-  background-color: var(--surface-sand);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text-light);
-}
-
-.admin-basket-item {
-  border-bottom: 1px solid var(--border-soft);
-  font-size: 14px;
-}
-
-.admin-basket-item-producer {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--text-light);
-}
-
-.admin-basket-item-sizes {
-  display: flex;
-  gap: 6px;
-}
-
-.admin-basket-items-add {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  padding: 14px 16px;
-  flex-wrap: wrap;
-}
-
-/* Le nombre de paniers concernés par formule, rappelé sous la composition. */
+/* Le nombre de produits par formule, en tête de l'étal. */
 .admin-basket-split {
   display: flex;
   gap: 20px;
@@ -159,6 +96,172 @@
 .admin-basket-split-item {
   font-family: var(--font-mono);
   font-size: 12px;
+  color: var(--text-light);
+}
+
+/* ÉTAL
+   Une tuile par produit et par ferme ; dans le panier, elle passe au vert et
+   montre P et G. */
+.admin-basket-back {
+  display: inline-block;
+  margin-bottom: 18px;
+  text-decoration: none;
+}
+
+.admin-basket-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.admin-basket-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.admin-basket-state,
+.admin-basket-howto {
+  max-width: 60em;
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: var(--line-height-normal);
+  color: var(--text-secondary);
+}
+
+.admin-basket-howto {
+  margin-bottom: 20px;
+}
+
+.admin-stall-farm {
+  padding: 20px 0;
+  border-top: 1px solid var(--border-card);
+}
+
+.admin-stall-farm-name {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-normal);
+  font-size: 20px;
+}
+
+.admin-stall-group + .admin-stall-group {
+  margin-top: 14px;
+}
+
+.admin-stall-group-title {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: var(--label-size);
+  font-weight: var(--font-weight-normal);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--text-light);
+}
+
+.admin-stall-note {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.admin-stall-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-stall-tile {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--border-radius-md);
+  background-color: var(--surface-page);
+}
+
+.admin-stall-tile-in {
+  border-color: var(--badge-live-fg);
+  background-color: var(--badge-live-bg);
+}
+
+.admin-stall-tile-name {
+  min-height: 40px;
+  padding: 0 14px;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.admin-stall-tile-in .admin-stall-tile-name {
+  font-weight: var(--font-weight-semibold);
+  color: var(--badge-live-strong);
+}
+
+.admin-stall-sizes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 6px;
+}
+
+.admin-stall-size {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--border-radius-sm);
+  background-color: var(--surface-page);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.admin-stall-size[aria-pressed='true'] {
+  border-color: var(--surface-forest);
+  background-color: var(--surface-forest);
+  color: var(--on-forest);
+}
+
+.admin-stall-tile-name:focus-visible,
+.admin-stall-size:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.admin-stall-custom {
+  margin-top: 14px;
+}
+
+.admin-stall-custom-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 32em;
+}
+
+.admin-stall-custom-row .admin-input {
+  flex: 1 1 14em;
+}
+
+/* FENÊTRES DE PUBLICATION ET DE DUPLICATION */
+.admin-basket-modal-lead {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.admin-basket-modal-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: var(--line-height-normal);
   color: var(--text-light);
 }
 
@@ -174,13 +277,3 @@
   }
 }
 
-@media (max-width: 700px) {
-  .admin-basket-items-head,
-  .admin-basket-item {
-    grid-template-columns: 1fr;
-  }
-
-  .admin-basket-items-head {
-    display: none;
-  }
-}

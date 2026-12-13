@@ -7,6 +7,7 @@ import {
   weekOf
 } from '../services/weeklyBasketGenerator.service.js';
 import { findClosureCovering } from '../services/closure.service.js';
+import { getBasketStall } from '../services/basketStall.service.js';
 import {
   HttpNotFoundError,
   HttpBadRequestError,
@@ -146,6 +147,20 @@ const getWeeklyBasketById = asyncHandler(async (req, res) => {
   res.json({ success: true, data: basket });
 });
 
+// L'ÉTAL D'UN PANIER : LES PRODUITS DES FERMES PRÉSENTES CE MERCREDI
+const getWeeklyBasketStall = asyncHandler(async (req, res) => {
+  const basket = await prisma.weeklyBasket.findUnique({
+    where: { id: req.params.id },
+    select: { id: true, season: true, distributionDate: true }
+  });
+
+  if (!basket) {
+    throw new HttpNotFoundError('Panier hebdomadaire introuvable');
+  }
+
+  res.json({ success: true, data: await getBasketStall(basket) });
+});
+
 // RÉCUPÉRER LE PANIER DE LA SEMAINE EN COURS (PUBLIC)
 const getCurrentWeeklyBasket = asyncHandler(async (req, res) => {
   const { basketSize } = req.query;
@@ -156,7 +171,7 @@ const getCurrentWeeklyBasket = asyncHandler(async (req, res) => {
      UTC : comparée à l'heure courante, elle sortait du « panier de la semaine »
      dès le mercredi début d'après-midi, soit quelques heures avant la
      distribution qu'elle annonce. La page publique tombait alors sur son écran
-     vide jusqu'à la génération du panier suivant, le jeudi à 2 h.
+     vide jusqu'au brouillon suivant, le jeudi à 2 h.
 
      Ramené au début du jour, le panier du mercredi reste courant toute sa
      journée, et la bascule vers le suivant tombe au moment où le job le crée. */
@@ -317,6 +332,8 @@ const deleteWeeklyBasket = asyncHandler(async (req, res) => {
 // PUBLIER UN PANIER HEBDOMADAIRE
 const publishWeeklyBasket = asyncHandler(async (req, res) => {
   const { id } = req.params;
+  // Seul un « false » explicite publie sans courriel.
+  const notify = req.body?.notify !== false;
 
   const basket = await prisma.weeklyBasket.findUnique({
     where: { id },
@@ -354,7 +371,7 @@ const publishWeeklyBasket = asyncHandler(async (req, res) => {
     include: itemsInclude
   });
 
-  const recipients = await destinatairesRestants(published);
+  const recipients = notify ? await destinatairesRestants(published) : [];
 
   /* La boucle quitte la requête : deux cents abonnés demandent des minutes, et
      l'administratrice ne doit pas les attendre. Son avancement s'écrit sur la
@@ -363,7 +380,7 @@ const publishWeeklyBasket = asyncHandler(async (req, res) => {
      Le drapeau se prend avant de lancer : sans lui, le job pourrait partir en
      même temps sur le même panier. S'il est déjà pris, c'est qu'une notification
      tourne — on ne la double pas. */
-  if (await reserverNotification(id)) {
+  if (notify && await reserverNotification(id)) {
     lancerNotification({ basket: published, recipients });
   }
 
@@ -374,7 +391,7 @@ const publishWeeklyBasket = asyncHandler(async (req, res) => {
     type: 'WEEKLY_BASKET',
     id,
     label: `${published.year}-S${published.weekNumber}`
-  }, { recipientsCount: recipients.length });
+  }, { recipientsCount: recipients.length, notify });
 
   res.json({
     success: true,
@@ -392,7 +409,7 @@ const duplicateWeeklyBasket = asyncHandler(async (req, res) => {
     throw new HttpBadRequestError('Date de distribution requise');
   }
 
-  const original = await prisma.weeklyBasket.findUnique({ where: { id } });
+  const original = await prisma.weeklyBasket.findUnique({ where: { id }, include: { items: true } });
 
   if (!original) {
     throw new HttpNotFoundError('Panier introuvable');
@@ -403,24 +420,54 @@ const duplicateWeeklyBasket = asyncHandler(async (req, res) => {
   }
 
   await refuseClosedWeek(distributionDate);
-  const duplicated = await createWeeklyBasketDraft({ distributionDate, notes: original.notes });
+  const day = toDistributionDay(distributionDate);
+  const { year, weekNumber } = weekOf(day);
+  const existing = await prisma.weeklyBasket.findUnique({
+    where: { year_weekNumber: { year, weekNumber } },
+    select: { id: true }
+  });
+  const target = await createWeeklyBasketDraft({ distributionDate });
 
-  await logAudit(req, 'CREATE_WEEKLY_BASKET', 'IMPORTANT', {
+  // La copie ne remplit qu'un brouillon vide ; le verrou départage deux copies vers la même semaine.
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "WeeklyBasket" WHERE id = ${target.id} FOR UPDATE`;
+    const current = await tx.weeklyBasket.findUnique({
+      where: { id: target.id },
+      select: { isPublished: true, notes: true, _count: { select: { items: true } } }
+    });
+    if (current.isPublished || current._count.items > 0) {
+      throw weekTaken(day);
+    }
+
+    await tx.weeklyBasketItem.createMany({
+      data: original.items.map(({ productId, customProductName, basketSizes }) => ({
+        weeklyBasketId: target.id,
+        productId,
+        customProductName,
+        basketSizes
+      }))
+    });
+    if (!current.notes?.trim() && original.notes) {
+      await tx.weeklyBasket.update({ where: { id: target.id }, data: { notes: original.notes } });
+    }
+  });
+
+  const duplicated = await prisma.weeklyBasket.findUnique({ where: { id: target.id }, include: itemsInclude });
+
+  await logAudit(req, existing ? 'UPDATE_WEEKLY_BASKET' : 'CREATE_WEEKLY_BASKET', 'IMPORTANT', {
     type: 'WEEKLY_BASKET',
     id: duplicated.id,
     label: `${duplicated.year}-S${duplicated.weekNumber}`
   }, { duplicatedFrom: original.id });
 
-  res.status(httpStatusCodes.CREATED).json({
+  res.status(existing ? httpStatusCodes.OK : httpStatusCodes.CREATED).json({
     success: true,
     message: 'Panier dupliqué avec succès',
     data: duplicated
   });
 });
 
-/* Formules auxquelles une entrée appartient. Le tirage automatique les pose
-   lui-même ; une correction manuelle doit pouvoir en faire autant, sinon toute
-   entrée ajoutée à la main atterrirait dans les deux paniers par défaut. */
+// Une entrée sans formules précisées va dans les deux.
 const BASKET_SIZES = ['SMALL', 'LARGE'];
 
 const parseBasketSizes = (value) => {
@@ -460,6 +507,14 @@ const addProductToBasket = asyncHandler(async (req, res) => {
     const product = await prisma.product.findUnique({ where: { id: productId } });
     if (!product) {
       throw new HttpNotFoundError('Produit introuvable');
+    }
+
+    const already = await prisma.weeklyBasketItem.findFirst({
+      where: { weeklyBasketId: id, productId },
+      select: { id: true }
+    });
+    if (already) {
+      throw new HttpConflictError('Ce produit est déjà dans le panier.');
     }
   }
 
@@ -536,6 +591,7 @@ const removeProductFromBasket = asyncHandler(async (req, res) => {
 export {
   getAllWeeklyBaskets,
   getWeeklyBasketById,
+  getWeeklyBasketStall,
   getCurrentWeeklyBasket,
   getPreviousWeeklyBaskets,
   createWeeklyBasket,

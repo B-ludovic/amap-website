@@ -236,10 +236,6 @@
   transition: color 150ms;
 }
 
-.admin-btn-link-publish {
-  color: var(--badge-live-fg);
-}
-
 .admin-btn-link-delete {
   color: var(--error-text);
 }

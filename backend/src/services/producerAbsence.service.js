@@ -37,8 +37,8 @@ export async function findAbsentProducerIds(date) {
 }
 
 /* Une absence à l'envers passerait les contrôles de date sans rien couvrir :
-   startDate > endDate ne chevauche aucun jour, et la ferme resterait au
-   tirage alors que l'écran affiche une absence enregistrée. */
+   startDate > endDate ne chevauche aucun jour, et la ferme resterait à
+   l'étal alors que l'écran affiche une absence enregistrée. */
 export function validateAbsencePeriod(startDate, endDate) {
   const start = new Date(startDate);
   const end = new Date(endDate);

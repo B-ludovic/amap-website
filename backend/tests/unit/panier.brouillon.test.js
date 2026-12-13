@@ -178,15 +178,6 @@ describe('Créer un panier depuis l\'admin', () => {
     expect(statut).toBe(409);
     expect(base.crees).toHaveLength(0);
   });
-
-  it('duplique vers une semaine ouverte un brouillon qui garde la note', async () => {
-    panierPose({ id: 'origine', year: 2026, weekNumber: 46, notes: 'Le mot de la semaine' });
-
-    const { statut } = await appeler(duplicateWeeklyBasket, { params: { id: 'origine' }, body: { distributionDate: '2026-11-25' }, user: admin });
-
-    expect(statut).toBe(201);
-    expect(base.crees[0]).toMatchObject({ weekNumber: 48, notes: 'Le mot de la semaine', isPublished: false });
-  });
 });
 
 describe('Changer la date d\'un panier', () => {

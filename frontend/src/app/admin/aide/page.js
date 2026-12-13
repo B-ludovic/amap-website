@@ -28,13 +28,14 @@ const FAMILIES = [
         path: '/admin/panier-hebdomadaire',
         purpose: 'Ce que les adhérents trouveront dans leur panier cette semaine.',
         abilities: [
-          'Relire le panier que le site a composé tout seul pour la semaine, et retrouver celui des semaines passées.',
-          'Corriger la composition quand une ferme ne se présente pas : retirer un produit, en prendre un autre au catalogue, ou en écrire un à la main.',
+          'Composer le panier de la semaine sur l’étal : un clic par produit des fermes présentes ce mercredi. Retrouver aussi ceux des semaines passées.',
+          'Écrire à la main un produit qui n’est pas à l’étal, et retirer d’un clic ce qui n’y est plus : ferme absente, produit arrêté ou retiré.',
           'Décider, produit par produit, s’il va dans le petit panier, dans le grand, ou dans les deux.',
           'Écrire « le mot de la semaine », le petit message qui accompagne le panier.',
-          'Publier un panier que vous avez tiré vous-même — ceux du jeudi sont déjà en ligne. Cette publication-là, elle, prévient les adhérents par email.'
+          'Publier le panier depuis son étal, en choisissant de prévenir ou non les abonnés par courriel : chacun reçoit la liste de sa formule.',
+          'Dupliquer un panier vers un autre mercredi : ses produits, leurs formules et son mot de la semaine sont recopiés en brouillon.'
         ],
-        hint: 'Chaque jeudi, le site tire le panier parmi les produits de saison des fermes présentes et le met en ligne tout seul. Vous n’avez donc rien à publier, et aucun email hebdomadaire n’est envoyé : les adhérents consultent le panier sur le site. La seule chose à faire ici, c’est corriger la composition si une ferme manque à l’appel.'
+        hint: 'Chaque jeudi, le site prépare un brouillon vide pour le mercredi suivant. Les adhérents ne voient le panier qu’une fois publié. Un panier publié reste modifiable : vos changements se voient tout de suite sur le site, sans nouveau courriel.'
       },
       {
         title: 'Distribution',
@@ -46,7 +47,7 @@ const FAMILIES = [
           'Laisser une note sur un panier (« mis de côté », « repris jeudi »).',
           'Exporter la liste dans un fichier tableur, à imprimer avant d’ouvrir la distribution.'
         ],
-        hint: 'L’écran ne s’ouvre que si le panier de la semaine a été publié. L’administration accepte 200 requêtes par quart d’heure, tous écrans confondus, et chaque coche en compte une : au-delà, le message « Trop de requêtes admin » s’affiche et la coche se défait. Il suffit d’attendre la fin du quart d’heure.'
+        hint: 'L’écran s’ouvre sur le panier de la prochaine distribution, même s’il n’est pas encore publié : une ligne le signale. L’administration accepte 200 requêtes par quart d’heure, tous écrans confondus, et chaque coche en compte une : au-delà, le message « Trop de requêtes admin » s’affiche et la coche se défait. Il suffit d’attendre la fin du quart d’heure.'
       },
       {
         title: 'Permanences',
@@ -201,7 +202,7 @@ const FAMILIES = [
           'Déclarer une absence sur une période (congés, récolte manquée), avec son motif.',
           'Retrouver ici ce qu’une ferme qui a un compte producteur règle elle-même depuis son espace : sa description, sa spécialité, son détail, son téléphone, sa photo et ses absences.'
         ],
-        hint: 'Pendant une absence, les produits de cette ferme sont écartés du tirage : le panier n’annonce que ce qui peut vraiment arriver. Une fiche à laquelle un compte producteur est rattaché ne se masque ni ne se supprime : retirez d’abord l’accès dans Accès espace producteur. La certification décide aussi de la mention bio imprimée sur les autres contrats.'
+        hint: 'Pendant une absence, les produits de cette ferme ne sont pas proposés sur l’étal du panier. Une fiche à laquelle un compte producteur est rattaché ne se masque ni ne se supprime : retirez d’abord l’accès dans Accès espace producteur. La certification décide aussi de la mention bio imprimée sur les autres contrats.'
       },
       {
         title: 'Produits',
@@ -265,7 +266,7 @@ const FAMILIES = [
           'Prévenir les adhérents par newsletter, envoyée automatiquement à la création comme à la modification.',
           'Suivre les jours de fermeture déjà consommés sur le quota de l’année.'
         ],
-        hint: 'Aucun panier n’est tiré sur une semaine fermée : le tirage automatique passe son tour.'
+        hint: 'Une semaine fermée n’a pas de panier : le site n’y prépare pas de brouillon, et refuse d’y créer ou d’y dupliquer un panier.'
       }
     ]
   },

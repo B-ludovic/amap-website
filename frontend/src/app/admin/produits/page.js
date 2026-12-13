@@ -118,7 +118,7 @@ export default function AdminProductsPage() {
     /* Le schéma de validation exige au moins une saison et un format : autant
        le dire ici plutôt que de laisser le serveur renvoyer l'erreur. */
     if (form.seasons.length === 0) {
-      showError('Saison manquante', 'Sélectionnez au moins une saison, sinon le produit ne sera jamais tiré.');
+      showError('Saison manquante', 'Sélectionnez au moins une saison : c’est elle qui range le produit sur l’étal du panier.');
       return;
     }
     if (form.basketSizes.length === 0) {
@@ -154,7 +154,7 @@ export default function AdminProductsPage() {
     const product = editing;
     showConfirm(
       'Supprimer le produit',
-      `Supprimer ${product.name} ? Il disparaîtra du catalogue et ne pourra plus être tiré dans les paniers.`,
+      `Supprimer ${product.name} ? Il disparaîtra du catalogue et ne sera plus proposé sur l’étal du panier.`,
       async () => {
         try {
           await api.admin.products.delete(product.id);
@@ -329,7 +329,7 @@ export default function AdminProductsPage() {
                   ))}
                 </div>
                 <p className="admin-product-hint">
-                  Le tirage hebdomadaire ne retient que les produits de la saison en cours.
+                  Sur l&apos;étal du panier, les produits de la saison du mercredi viennent en tête.
                 </p>
               </div>
 
@@ -348,7 +348,7 @@ export default function AdminProductsPage() {
                   ))}
                 </div>
                 <p className="admin-product-hint">
-                  Un produit n&apos;est tiré que pour les formules cochées ici.
+                  Sur l&apos;étal, un clic met le produit dans les formules cochées ici.
                 </p>
               </div>
 

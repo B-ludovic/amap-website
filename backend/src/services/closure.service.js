@@ -22,8 +22,8 @@ export function describeClosure(closure) {
    comme dans la newsletter envoyée aux adhérents : on cherche le chevauchement
    entre la période de fermeture et le jour civil demandé.
 
-   Deux appelants s'appuient dessus : le job de génération, qui refuse de tirer
-   un panier pour une semaine fermée, et la création de permanence, qui refuse
+   Deux appelants s'appuient dessus : le job du brouillon, qui n'en prépare pas
+   pour une semaine fermée, et la création de permanence, qui refuse
    d'inscrire des bénévoles un jour sans distribution. */
 // Fermetures pas encore terminées à cette date : celles qu'un prorata doit déduire.
 export function findUpcomingClosures(from = new Date()) {

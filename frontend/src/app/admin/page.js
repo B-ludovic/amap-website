@@ -64,9 +64,8 @@ export default function AdminDashboard() {
   const pendingTotal = stats.pendingRequests + stats.producerInquiries;
 
   /* Les tâches à compteur nul disparaissent : une liste qui annonce « traiter 0
-     demande » donne du travail à lire pour rien. La vérification du panier reste
-     en permanence, puisque le tirage est automatique et qu'il n'est jamais
-     relu par personne autrement. */
+     demande » donne du travail à lire pour rien. La composition du panier reste
+     en permanence : il y en a une chaque semaine. */
   const todos = [
     stats.pendingRequests > 0 && {
       key: 'requests',
@@ -86,7 +85,7 @@ export default function AdminDashboard() {
     nextDistribution && {
       key: 'basket',
       href: '/admin/panier-hebdomadaire',
-      label: `Vérifier le panier de la semaine ${nextDistribution.weekNumber}`
+      label: `Composer et publier le panier de la semaine ${nextDistribution.weekNumber}`
     }
   ].filter(Boolean);
 

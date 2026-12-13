@@ -705,6 +705,8 @@ const api = {
       });
     },
 
+    getStall: async (id) => fetchAPI(`/weekly-baskets/${id}/stall`, { requiresAuth: true }),
+
     create: async (data) => {
       return fetchAPI('/weekly-baskets', {
         method: 'POST',
@@ -728,9 +730,10 @@ const api = {
       });
     },
 
-    publish: async (id) => {
+    publish: async (id, data = {}) => {
       return fetchAPI(`/weekly-baskets/${id}/publish`, {
         method: 'POST',
+        body: data,
         requiresAuth: true,
       });
     },
@@ -1510,7 +1513,7 @@ const api = {
   },
 
   /* Absences des fermes : une ferme en congés reste partenaire, mais ses
-     produits sortent du tirage du panier le temps de la période déclarée. */
+     produits ne sont pas proposés sur l'étal le temps de la période déclarée. */
   producerAbsences: {
     getAll: async (producerId) => fetchAPI(
       producerId ? `/producer-absences?producerId=${encodeURIComponent(producerId)}` : '/producer-absences',

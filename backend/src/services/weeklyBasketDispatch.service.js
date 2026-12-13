@@ -80,12 +80,18 @@ export async function destinatairesRestants(basket) {
   ]);
 
   const servis = new Set(dejaServis.map((ligne) => ligne.to));
+  // Une formule sans produit cette semaine n'a rien à annoncer.
+  const garnies = new Set(basket.items.flatMap((item) => item.basketSizes));
 
-  // Un message par adresse, même si deux contrats la portent.
+  // Un message par adresse, même si deux contrats la portent : il liste chacune de ses formules.
   const parAdresse = new Map();
-  for (const { user } of abonnements) {
+  for (const { user, basketSize } of abonnements) {
     const cle = user?.email && normaliserAdresse(user.email);
-    if (cle && !servis.has(user.email) && !parAdresse.has(cle)) parAdresse.set(cle, user);
+    if (!cle || servis.has(user.email) || !garnies.has(basketSize)) continue;
+
+    const deja = parAdresse.get(cle);
+    if (!deja) parAdresse.set(cle, { ...user, basketSizes: [basketSize] });
+    else if (!deja.basketSizes.includes(basketSize)) deja.basketSizes.push(basketSize);
   }
   const attendus = [...parAdresse.values()];
 

@@ -22,7 +22,7 @@ Plateforme web moderne pour la gestion d'une AMAP (Association pour le Maintien 
 ## 📋 Description
 
 Ce projet est un site complet permettant de gérer une AMAP de A à Z :
-- 🛒 Gestion des paniers hebdomadaires (création manuelle ou génération automatique depuis le catalogue saisonnier)
+- 🛒 Gestion des paniers hebdomadaires (un brouillon préparé chaque jeudi, composé sur un étal des produits des fermes présentes)
 - 👥 Gestion des adhérents, demandes et abonnements
 - 💶 Prix du panier réglés par le bureau avec une date d'effet, calculés en un seul endroit du formulaire public au contrat PDF signé
 - 🧾 Suivi de trésorerie : le cycle des chèques, de la pochette du trésorier à la remise à la ferme
@@ -91,7 +91,7 @@ amap-website/
     │   ├── controllers/  # Logique métier (25 contrôleurs)
     │   ├── routes/       # Routes API
     │   ├── middlewares/  # Auth (cookie JWT), rôles, gestion d'erreurs, limiteurs de débit
-    │   ├── services/     # Email, webhook Brevo, adresses écartées, diffusion des newsletters, contrats PDF, grilles tarifaires, recettes, audit, clôtures, absences des fermes, génération de paniers
+    │   ├── services/     # Email, webhook Brevo, adresses écartées, diffusion des newsletters, contrats PDF, grilles tarifaires, recettes, audit, clôtures, absences des fermes, brouillon et étal du panier
     │   ├── jobs/         # 10 tâches planifiées et leur planificateur (scheduler.js)
     │   └── utils/        # Schémas Zod, erreurs HTTP, calcul des prix, calendrier, jetons de désabonnement
     ├── templates/        # Gabarits Handlebars des contrats PDF (légumes, autres contrats)
@@ -512,10 +512,10 @@ Espace dédié de 25 écrans, pagination unifiée sur toutes les listes :
 - **Abonnements** : activation, résiliation
 - **Contrats** : les contrats en plus des légumes (épicerie, œufs, et ceux que l'équipe crée), chacun avec son nom, le type de produits qu'il imprime, le préfixe de ses numéros et sa ferme, sa page dans l'espace adhérent tirée du nom à la création et figée ensuite ; créé éteint, montré aux adhérents d'un bouton, éteint de même sauf saison ouverte, supprimé tant qu'il n'a aucune saison ; la ferme se fige à la première commande, le type de produits et le préfixe au premier contrat numéroté. Les saisons de chaque contrat (ferme du contrat, bénéficiaire et nombre maximum de règlements, 1 ou 2, dates de livraison, produits par famille et leurs prix), une seule ouverte à la fois par contrat ; trois écrans par saison : la saison elle-même, ses commandes à accepter ou refuser (numéro posé à l'acceptation, date du 2e règlement choisie à l'acceptation, 1 à 2 mois après la première livraison de l'adhérent, règlements créés attendus et pointés un par un dans la fiche — chèque attendu → en main → remis à la ferme, virement attendu → reçu, d'un clic, toute autre correction sous mot de passe, chaque geste au journal d'audit —, email à l'adhérent dans les deux cas, acceptation bloquée si une livraison est passée, contrat PDF de la commande acceptée à télécharger : texte du contrat de la ferme, ferme décrite par sa fiche (rue, exploitant·e, SIRET, mention bio selon la certification), produits commandés par famille, quantités par livraison au prix copié à l'envoi, case du nombre de chèques cochée, aucune pour un virement) et le récapitulatif de ce que la ferme livre à chaque date, téléchargeable en CSV ; hors saison, les adhérents intéressés, avec le nombre d'intéressés par contrat, le badge « Solidaire » (contrat légumes au tarif solidaire en cours ou à venir) et le suivi de chaque personne (contactée, archivée, note interne)
 - **Fermetures** : fermetures collectives de l'AMAP (limite 3 semaines/an) avec newsletter automatique, contrôle de collision avec les permanences existantes
-- **Panier hebdomadaire** : composition manuelle ou génération automatique depuis le catalogue saisonnier — les fermes déclarées absentes sont écartées du tirage —, publication avec notification email aux abonnés actifs (envoi par batch)
+- **Panier hebdomadaire** : composition sur un étal des produits des fermes présentes ce mercredi, rangés par saison, avec un champ libre ; publication avec ou sans courriel, chaque abonné recevant la liste de sa formule (envoi par batch) ; duplication vers un autre mercredi
 - **Distribution** : liste d'émargement, pointage optimiste des retraits, recherche instantanée d'un adhérent, note par adhérent, statistiques, export CSV généré par le serveur (compatible Excel, UTF-8 BOM) et tracé au journal d'audit
 - **Permanences** : création, duplication, propositions des adhérents à accepter ou refuser, gestion des bénévoles inscrits
-- **Producteurs / Produits** : fiches fermes détaillées (commune, distance au point de retrait, certification, détail libre type « Surface : 4 hectares », année d'entrée dans l'AMAP ; rue, exploitant·e et SIRET imprimés sur les autres contrats, jamais sur la page publique), saisonnalité des produits, tailles de panier éligibles, déclaration des absences d'une ferme (ses produits sortent de la génération du panier le temps de l'absence)
+- **Producteurs / Produits** : fiches fermes détaillées (commune, distance au point de retrait, certification, détail libre type « Surface : 4 hectares », année d'entrée dans l'AMAP ; rue, exploitant·e et SIRET imprimés sur les autres contrats, jamais sur la page publique), saisonnalité des produits, tailles de panier éligibles, déclaration des absences d'une ferme (ses produits ne sont pas proposés sur l'étal le temps de l'absence)
 - **Candidatures de fermes** : traitement des candidatures avec emails d'acceptation/refus
 - **Communication** : newsletters rich-text (Tiptap), envoi groupé, programmation, brouillons
 - **Trésorerie** : tous les chèques et virements, légumes et autres contrats, par mois d'encaissement — chèque en main → remis à la ferme, ou rejeté, ou rendu ; virement attendu → reçu, ou manquant, ou annulé —, avec les mêmes libellés que sur la fiche d'abonnement, où un bouton remet à la ferme tous les chèques en main d'un contrat et où chaque virement se pointe reçu d'un clic. Un contrat légumes se règle tout en chèques ou tout en virements, en 1, 2 ou 4 fois sur le même calendrier ; l'échéancier des virements l'active, seul un virement reçu compte dans le réglé, et l'IBAN de la ferme se remet en dehors du site. Un filtre par contrat (légumes, puis chaque autre contrat à son nom) règle les chiffres et la liste ; les chèques des autres contrats naissent attendus à l'acceptation de la commande, et un bouton par saison remet à la ferme tous ses chèques en main
@@ -555,7 +555,7 @@ Les neuf tâches :
 - **Avis d'encaissement** : l'abonné légumes est prévenu 30 jours avant le mois où la ferme encaisse son chèque, ou avant celui où son virement est attendu
 - **Avis des autres contrats** : 30 jours avant chaque livraison d'une commande acceptée sur un autre contrat, l'adhérent en reçoit le détail, avec le règlement qui l'accompagne ; un autre avis précède le 2e règlement, chèque en main ou remis, ou virement attendu. Rien pour ce que l'email d'acceptation vient d'annoncer ; une ligne `ExtraContractDeliveryReminder` posée avant l'envoi empêche le doublon, et un envoi raté se retente au passage suivant
 - **Purge RGPD** : suppression définitive des comptes supprimés depuis 90 jours et des inscriptions non vérifiées depuis 30 jours, en transaction et sur prédicat relationnel (un compte restauré entre-temps échappe à la purge) ; un compte purgé qui a eu un contrat laisse une fiche de preuve (`AccountArchive`), effacée cinq ans après la plus tardive de sa suppression et de la fin de son dernier contrat, et les fiches échues partent au même passage ; chaque passage est consigné au journal d'audit, même quand il n'a rien purgé. Seul job qui détruit, elle attend une heure après chaque déploiement (repéré par `RENDER_GIT_COMMIT`), le temps de vérifier la version mise en ligne — un simple réveil, lui, ne la retient pas
-- **Génération du panier** : chaque jeudi à 2h (Europe/Paris) pour la distribution du mercredi suivant, tirage dans le catalogue de la saison en cours et hors fermes absentes, sautée si une fermeture couvre la semaine
+- **Brouillon du panier** : chaque jeudi à 2h (Europe/Paris), un brouillon vide pour la distribution du mercredi suivant, rattrapé les autres jours s'il manque, sauté si une fermeture couvre la semaine
 - **Reprise d'annonce de panier** : une notification de publication interrompue en plein envoi (redéploiement, crash) est terminée au redémarrage, sans doubler les adresses déjà servies
 - **Newsletters programmées** : envoi de celles dont l'heure est passée, avec garde-fou contre l'envoi en rafale de textes périmés après un long arrêt du serveur
 - **Drapeaux orphelins** : les verrous d'envoi laissés levés par un processus mort sont relâchés, pour que l'envoi concerné puisse être retenté
@@ -682,7 +682,7 @@ Le schéma Prisma comprend :
 
 **Catalogue**
 - **Producer** - Producteurs locaux (certification, détails de la ferme ; rue, exploitant·e et SIRET pour les contrats)
-- **ProducerAbsence** - Absences déclarées d'une ferme, exclue de la génération du panier sur la période
+- **ProducerAbsence** - Absences déclarées d'une ferme, dont les produits ne sont pas proposés sur l'étal pendant la période
 - **Product** - Produits, saisons et tailles de panier éligibles
 - **ProducerInquiry** - Candidatures de producteurs
 - **Recipe** / **RecipeProduct** - Recettes et légumes associés

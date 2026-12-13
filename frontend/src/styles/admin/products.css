@@ -20,9 +20,8 @@
   padding: 12px 20px;
 }
 
-/* Saisons et formats de panier : les deux entrées du tirage hebdomadaire.
-   Rappelées en clair sous les cases, pour qu'on voie d'un coup ce que le
-   générateur retiendra du produit. */
+/* Saisons et formats de panier : ce qui range le produit sur l'étal et les
+   formules qu'un clic lui donne. */
 .admin-product-hint {
   margin: 0;
   font-size: 12.5px;

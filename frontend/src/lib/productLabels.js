@@ -1,6 +1,5 @@
 /* Libellés des produits, partagés par l'écran admin et l'espace producteur.
-   Saisons et formats de panier sont les deux seules entrées que consulte le
-   tirage hebdomadaire. */
+   Saisons et formats de panier sont ce qu'utilise l'étal du panier. */
 
 export const CATEGORIES = [
   { value: 'VEGETABLES', label: 'Légumes' },
