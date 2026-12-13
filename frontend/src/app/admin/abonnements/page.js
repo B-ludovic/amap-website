@@ -13,7 +13,6 @@ import '../../../styles/admin/subscriptions.css';
 
 const STATUS = {
   ACTIVE: { label: 'Actif', tone: 'admin-badge-green' },
-  PAUSED: { label: 'En pause', tone: 'admin-badge-brown' },
   PENDING: { label: 'En attente', tone: 'admin-badge-amber' },
   EXPIRED: { label: 'Expiré', tone: '' },
   CANCELLED: { label: 'Résilié', tone: 'admin-badge-red' }
@@ -237,7 +236,6 @@ export default function AdminSubscriptionsPage() {
         <select id="admin-subs-status" className="admin-select" value={status} onChange={changeFilter(setStatus)}>
           <option value="">Tous les statuts</option>
           <option value="ACTIVE">Actifs</option>
-          <option value="PAUSED">En pause</option>
           <option value="PENDING">En attente</option>
           <option value="EXPIRED">Expirés</option>
           <option value="CANCELLED">Résiliés</option>

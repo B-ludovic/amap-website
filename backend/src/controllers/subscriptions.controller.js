@@ -907,7 +907,6 @@ const getMySubscription = asyncHandler(async (req, res) => {
 const getSubscriptionStats = asyncHandler(async (req, res) => {
   const [
     totalActive,
-    totalPaused,
     totalCancelled,
     byType,
     bySize,
@@ -915,7 +914,6 @@ const getSubscriptionStats = asyncHandler(async (req, res) => {
     totalRevenue
   ] = await Promise.all([
     prisma.subscription.count({ where: { status: 'ACTIVE' } }),
-    prisma.subscription.count({ where: { status: 'PAUSED' } }),
     prisma.subscription.count({ where: { status: 'CANCELLED' } }),
     prisma.subscription.groupBy({
       by: ['type'],
@@ -943,7 +941,6 @@ const getSubscriptionStats = asyncHandler(async (req, res) => {
     success: true,
     data: {
       active: totalActive,
-      paused: totalPaused,
       cancelled: totalCancelled,
       byType,
       bySize,
@@ -1007,7 +1004,7 @@ const generateContractFromSubscription = asyncHandler(async (req, res) => {
 const CSV_TYPE = { ANNUAL: 'Annuel', DISCOVERY: 'Découverte' };
 const CSV_SIZE = { SMALL: 'Petit', LARGE: 'Grand' };
 const CSV_PRICING = { NORMAL: 'Normal', SOLIDARITY: 'Solidaire' };
-const CSV_STATUS = { ACTIVE: 'Actif', PAUSED: 'En pause', PENDING: 'En attente', EXPIRED: 'Expiré', CANCELLED: 'Résilié' };
+const CSV_STATUS = { ACTIVE: 'Actif', PENDING: 'En attente', EXPIRED: 'Expiré', CANCELLED: 'Résilié' };
 
 const CSV_HEADER = [
   'N° abonnement', 'Nom', 'Prénom', 'Email', 'Téléphone',

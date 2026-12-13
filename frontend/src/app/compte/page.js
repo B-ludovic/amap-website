@@ -27,7 +27,6 @@ const WEEK_MS = 7 * DAY_MS;
 
 const STATUS = {
   ACTIVE: { label: 'Actif', tone: '' },
-  PAUSED: { label: 'En pause', tone: ' is-soon' },
   PENDING: { label: 'En attente', tone: ' is-soon' },
   EXPIRED: { label: 'Expiré', tone: ' is-off' },
   CANCELLED: { label: 'Résilié', tone: ' is-off' },

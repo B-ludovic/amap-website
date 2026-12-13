@@ -14,6 +14,7 @@ import { announceWithdrawal, releaseUpcomingShifts } from '../services/shiftRele
 import { revokeProducerAccess } from '../services/producerAccess.service.js';
 import emailService from '../services/email.service.js';
 import { normalizeTitleCase } from '../utils/normalize.js';
+import { getUtcDayBounds } from '../utils/closurePeriod.js';
 
 // Refus d'un geste admin qui protège un rattachement producteur ou une demande de suppression.
 const refusAdmin = (req, cible, geste, motif) =>
@@ -985,10 +986,6 @@ const getStats = asyncHandler(async (req, res) => {
     where: { status: 'ACTIVE' }
   });
 
-  const pausedSubscriptions = await prisma.subscription.count({
-    where: { status: 'PAUSED' }
-  });
-
   const in30Days = new Date();
   in30Days.setDate(in30Days.getDate() + 30);
   const expiringSoon = await prisma.subscription.count({
@@ -1031,13 +1028,13 @@ const getStats = asyncHandler(async (req, res) => {
   const collected = amounts._sum.paidAmount || 0;
   const engagedTotal = amounts._sum.price || 0;
 
-  /* Prochaine distribution : la date de référence est celle du panier publié
-     à venir. La permanence associée n'existe que si un créneau a été créé
-     pour ce jour-là — sinon on ne renvoie rien plutôt qu'un « 0 / 2 » qui
-     laisserait croire qu'un créneau attend des bénévoles. */
+  /* Prochaine distribution : le panier à venir, publié ou non, avec la même
+     bascule au jour que l'émargement. La permanence associée n'existe que si
+     un créneau a été créé pour ce jour-là — sinon on ne renvoie rien plutôt
+     qu'un « 0 / 2 » qui laisserait croire qu'un créneau attend des bénévoles. */
   const nextBasket = await prisma.weeklyBasket.findFirst({
-    where: { isPublished: true, distributionDate: { gte: new Date() } },
-    select: { distributionDate: true, weekNumber: true, year: true },
+    where: { distributionDate: { gte: getUtcDayBounds(new Date()).start } },
+    select: { id: true, distributionDate: true, weekNumber: true, year: true, isPublished: true },
     orderBy: { distributionDate: 'asc' }
   });
 
@@ -1093,7 +1090,6 @@ const getStats = asyncHandler(async (req, res) => {
         products: totalProducts,
         subscriptions: totalSubscriptions,
         activeSubscriptions: activeSubscriptions,
-        pausedSubscriptions: pausedSubscriptions,
         expiringSoon: expiringSoon,
         pendingRequests: pendingRequests,
         producerInquiries: producerInquiries,
@@ -1106,9 +1102,11 @@ const getStats = asyncHandler(async (req, res) => {
       },
       nextDistribution: nextBasket
         ? {
+            id: nextBasket.id,
             date: nextBasket.distributionDate,
             weekNumber: nextBasket.weekNumber,
             year: nextBasket.year,
+            isPublished: nextBasket.isPublished,
             shift: nextShift
           }
         : null,
