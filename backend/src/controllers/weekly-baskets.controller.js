@@ -171,7 +171,7 @@ const getCurrentWeeklyBasket = asyncHandler(async (req, res) => {
      UTC : comparée à l'heure courante, elle sortait du « panier de la semaine »
      dès le mercredi début d'après-midi, soit quelques heures avant la
      distribution qu'elle annonce. La page publique tombait alors sur son écran
-     vide jusqu'à la génération du panier suivant, le jeudi à 2 h.
+     vide jusqu'au brouillon suivant, le jeudi à 2 h.
 
      Ramené au début du jour, le panier du mercredi reste courant toute sa
      journée, et la bascule vers le suivant tombe au moment où le job le crée. */
@@ -467,9 +467,7 @@ const duplicateWeeklyBasket = asyncHandler(async (req, res) => {
   });
 });
 
-/* Formules auxquelles une entrée appartient. Le tirage automatique les pose
-   lui-même ; une correction manuelle doit pouvoir en faire autant, sinon toute
-   entrée ajoutée à la main atterrirait dans les deux paniers par défaut. */
+// Une entrée sans formules précisées va dans les deux.
 const BASKET_SIZES = ['SMALL', 'LARGE'];
 
 const parseBasketSizes = (value) => {

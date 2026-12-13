@@ -267,7 +267,7 @@ export const updateOwnProduct = ecriture('MODIFIER_PRODUIT', leProduit, async (r
   res.json({ success: true, message: 'Produit modifié', data: { product } });
 });
 
-// Le produit sort du tirage dans la même écriture ; l'admin supprime ou refuse.
+// Le produit quitte l'étal dans la même écriture ; l'admin supprime ou refuse.
 export const requestProductDeletion = ecriture('DEMANDER_SUPPRESSION', leProduit, async (req, res) => {
   const { id } = req.params;
 

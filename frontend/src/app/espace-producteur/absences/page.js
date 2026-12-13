@@ -78,7 +78,7 @@ export default function ProducerAbsencesPage() {
   const remove = (absence) => {
     showConfirm(
       'Annuler l\'absence',
-      `${periodOf(absence)} : vos produits reviennent au tirage pour ces dates.`,
+      `${periodOf(absence)} : vos produits sont de nouveau proposés pour le panier de ces dates.`,
       async () => {
         setBusy(true);
         try {
@@ -115,8 +115,8 @@ export default function ProducerAbsencesPage() {
         <div className="eyebrow">Espace producteur</div>
         <h1 className="pspace-title">Mes absences</h1>
         <p className="pspace-lede">
-          Pendant une absence, vos produits sortent du tirage. Le panier d&apos;un mercredi est tiré le
-          jeudi qui précède : une absence déclarée après ne change pas ce panier,{' '}
+          Pendant une absence, vos produits ne sont pas proposés pour le panier. Un panier déjà
+          composé ne change pas tout seul : si votre absence touche le mercredi qui vient,{' '}
           <a href={`mailto:${CONTACT_EMAIL}`} className="pspace-link">prévenez l&apos;AMAP</a>.
         </p>
       </header>

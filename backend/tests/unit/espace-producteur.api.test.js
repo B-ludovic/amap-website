@@ -563,7 +563,7 @@ describe('Produits de la ferme', () => {
 });
 
 describe('Demande de suppression d\'un produit', () => {
-  it('sort le produit du tirage dans la même écriture, et le consigne', async () => {
+  it('sort le produit de l\'étal dans la même écriture, et le consigne', async () => {
     const { statut } = await appel(espace.requestProductDeletion, { method: 'POST', params: { id: 'produit-a' } });
 
     expect(statut).toBe(200);

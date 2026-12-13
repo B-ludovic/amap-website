@@ -1,6 +1,6 @@
 /* Arithmétique des fermetures AMAP.
-   Une seule table de calcul, partagée par le contrôleur et par le job de
-   génération des paniers : le nombre de jours affiché à l'écran, le nombre de
+   Une seule table de calcul, partagée par le contrôleur et par le job du
+   brouillon du panier : le nombre de jours affiché à l'écran, le nombre de
    jours décompté du quota et le nombre de semaines sans panier viennent tous
    d'ici, ils ne peuvent donc pas se contredire. */
 

@@ -1513,7 +1513,7 @@ const api = {
   },
 
   /* Absences des fermes : une ferme en congés reste partenaire, mais ses
-     produits sortent du tirage du panier le temps de la période déclarée. */
+     produits ne sont pas proposés sur l'étal le temps de la période déclarée. */
   producerAbsences: {
     getAll: async (producerId) => fetchAPI(
       producerId ? `/producer-absences?producerId=${encodeURIComponent(producerId)}` : '/producer-absences',

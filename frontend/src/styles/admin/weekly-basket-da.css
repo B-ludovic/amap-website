@@ -1,7 +1,4 @@
-/* Panier hebdomadaire — report de la vue « baskets » de mocks/admin.dc.html,
-   retourné en salle de contrôle : le tirage est automatique, l'écran rend
-   compte de ce qui a été tiré et n'offre que les leviers de correction qui
-   existent réellement côté métier. */
+/* Panier hebdomadaire : la liste des paniers et l'étal où la cliente les compose. */
 
 /* BANDEAU DU PANIER EN COURS
    Seul bloc de la vue à porter un filet encre plutôt que sable : c'est le

@@ -130,7 +130,7 @@ export default function AdminBasketStallPage() {
   const handleDelete = () => {
     showConfirm(
       'Supprimer le panier',
-      `Supprimer la semaine ${basket.weekNumber} ? Le tirage automatique le recréera lors de son prochain passage.`,
+      `Supprimer la semaine ${basket.weekNumber} ? Ses produits et son mot de la semaine seront perdus. Si c'est le panier du mercredi qui vient, le site lui prépare un nouveau brouillon vide dans l'heure.`,
       async () => {
         try {
           await api.weeklyBaskets.delete(basket.id);

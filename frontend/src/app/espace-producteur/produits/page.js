@@ -199,7 +199,7 @@ export default function ProducerProductsPage() {
         <div className="eyebrow">Espace producteur</div>
         <h1 className="pspace-title">Mes produits</h1>
         <p className="pspace-lede">
-          Cochez ce que vous produisez. Le panier de la semaine est tiré au hasard parmi les produits cochés de la saison.
+          Cochez ce que vous produisez. Chaque semaine, l&apos;AMAP compose le panier parmi les produits cochés des fermes présentes.
         </p>
       </header>
 

@@ -17,7 +17,7 @@ const FILTERS = [
   { key: 'DRAFT', label: 'Brouillons' }
 ];
 
-/* Date du prochain mercredi, proposée par défaut au tirage manuel : c'est le
+/* Date du prochain mercredi, proposée par défaut à la création : c'est le
    jour de distribution de l'AMAP. */
 function nextWednesday() {
   const date = new Date();
@@ -78,7 +78,7 @@ export default function AdminWeeklyBasketPage() {
   const handleDelete = (basket) => {
     showConfirm(
       'Supprimer le panier',
-      `Supprimer la semaine ${basket.weekNumber} ? Le tirage automatique le recréera lors de son prochain passage.`,
+      `Supprimer la semaine ${basket.weekNumber} ? Ses produits et son mot de la semaine seront perdus. Si c'est le panier du mercredi qui vient, le site lui prépare un nouveau brouillon vide dans l'heure.`,
       async () => {
         try {
           await api.weeklyBaskets.delete(basket.id);
@@ -91,14 +91,12 @@ export default function AdminWeeklyBasketPage() {
     );
   };
 
-  /* Le tirage manuel passe par la même fonction que le job : si un panier
-     existe déjà pour cette semaine, elle le renvoie au lieu d'en créer un
-     second. Il n'y a donc aucun risque de doublon. */
+  // Même fonction que le job : un panier qui existe déjà est renvoyé, sans doublon.
   const handleDraw = async () => {
     setBusy(true);
     try {
       await api.weeklyBaskets.create({ distributionDate: new Date(drawDate).toISOString() });
-      showSuccess('Tirage effectué', 'Le panier de cette semaine est prêt.');
+      showSuccess('Panier créé', 'Le brouillon est prêt : ouvrez-le pour le composer.');
       setDrawDate(null);
       fetchAll(page, filter);
     } catch (error) {
@@ -117,15 +115,15 @@ export default function AdminWeeklyBasketPage() {
         <div>
           <h1 className="admin-title">Panier hebdomadaire</h1>
           <p className="admin-title-lead">
-            Le panier est tiré automatiquement chaque jeudi parmi les produits actifs de la
-            saison, puis figé en base. Cet écran rend compte du tirage et permet de le corriger.
+            Chaque jeudi, le site prépare un brouillon vide pour le mercredi suivant. Ouvrez-le
+            pour composer le panier sur l&apos;étal, puis publiez-le.
           </p>
         </div>
         <button type="button" className="admin-btn-ghost" onClick={() => {
           setDrawDate(nextWednesday());
           setIsDrawDirty(false);
         }}>
-          Tirer un panier
+          Créer un panier
         </button>
       </div>
 
@@ -197,7 +195,7 @@ export default function AdminWeeklyBasketPage() {
 
                   <div className="admin-item-body">
                     <span className="admin-mono-label">
-                      {basket.items.length} {plural(basket.items.length, 'produit tiré', 'produits tirés')}
+                      {basket.items.length} {plural(basket.items.length, 'produit', 'produits')}
                       {' · '}
                       {countFor(basket, 'SMALL')} petit / {countFor(basket, 'LARGE')} grand
                     </span>
@@ -266,7 +264,7 @@ export default function AdminWeeklyBasketPage() {
       )}
 
       {drawDate && (
-        <AdminModal title="Tirer un panier" width="560px" onClose={() => setDrawDate(null)} isDirty={isDrawDirty}>
+        <AdminModal title="Créer un panier" width="560px" onClose={() => setDrawDate(null)} isDirty={isDrawDirty}>
           <div className="admin-form">
             <div className="admin-form-field">
               <label htmlFor="admin-basket-draw" className="admin-field-label">Date de distribution</label>
@@ -282,14 +280,14 @@ export default function AdminWeeklyBasketPage() {
               />
             </div>
             <p className="admin-product-hint">
-              Le tirage pioche parmi les produits actifs de la saison correspondante. Si un panier
-              existe déjà pour cette semaine, il est renvoyé tel quel — aucun doublon n&apos;est créé.
+              Le panier naît vide, en brouillon : vous le composez ensuite sur l&apos;étal. Si cette
+              semaine a déjà un panier, il est gardé tel quel — aucun doublon n&apos;est créé.
             </p>
           </div>
 
           <div className="admin-modal-actions">
             <button type="button" className="admin-btn-primary" onClick={handleDraw} disabled={busy}>
-              {busy ? 'Tirage…' : 'Lancer le tirage'}
+              {busy ? 'Création…' : 'Créer le panier'}
             </button>
             <button type="button" className="admin-btn-ghost" onClick={() => setDrawDate(null)}>
               Annuler

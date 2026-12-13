@@ -568,8 +568,8 @@ export default function AdminProducersPage() {
                 </span>
 
                 <p className="admin-field-hint">
-                  Sur ces périodes, ses produits sont écartés du tirage du panier. Elle reste
-                  partenaire et sa fiche reste en ligne.
+                  Sur ces périodes, ses produits ne sont pas proposés sur l&apos;étal du panier.
+                  Elle reste partenaire et sa fiche reste en ligne.
                 </p>
 
                 {absences.length > 0 && (
