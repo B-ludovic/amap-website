@@ -27,7 +27,7 @@ export const searchRecipes = async (req, res, next) => {
       });
     }
 
-    const recipes = await recipeService.searchRecipes(query, 12, queryEn || null);
+    const recipes = await recipeService.searchRecipes(query, 12);
 
     res.json({
       success: true,

@@ -8,8 +8,8 @@ const RECIPES_BY_ID = new Map(RECIPES.map(recipe => [recipe.id, recipe]));
 
 const THEMEALDB_BASE_URL = 'https://www.themealdb.com/api/json/v1/1';
 
-// Un appel TheMealDB par tentative : six couvrent un mot d'ingrédient de dix lettres.
-const MAX_SUFFIX_ATTEMPTS = 6;
+// Petits mots qu'une recherche ignore, écrits sans accent
+const SEARCH_STOP_WORDS = new Set(['de', 'du', 'des', 'd', 'la', 'le', 'les', 'l', 'a', 'au', 'aux', 'en', 'et', 'un', 'une']);
 
 // Dictionnaire de secours pour les faux amis courants (légumes, fruits, etc.)
 const TRANSLATION_OVERRIDES = {
@@ -262,82 +262,48 @@ class RecipeService {
         return `${cut.slice(0, lastSpace > 0 ? lastSpace : max)}…`;
     }
 
-    // Recherche de recettes avec traduction
+    // Mots utiles d'une requête, sans accent ni marque du pluriel
+    searchWords(query) {
+        return this.deburr(query)
+            .split(/[^a-z0-9]+/)
+            .filter(word => word && !SEARCH_STOP_WORDS.has(word))
+            .map(word => (word.length > 3 ? word.replace(/[sx]$/, '') : word));
+    }
 
-    async searchRecipes(query, number = 12, preTranslatedEn = null) {
-        try {
-            // Normaliser la requête (enlever les pluriels)
-            const normalizedQuery = this.normalizeSearchTerm(query);
+    // Mot entier, pluriel en s ou x toléré : « pois » ne se lit pas dans « poivre »
+    containsWord(text, word) {
+        return new RegExp(`(^|[^a-z0-9])${word}[sx]?([^a-z0-9]|$)`).test(this.deburr(text));
+    }
 
-            // Traduire la requête normalisée en anglais pour TheMealDB (ou utiliser la valeur pré-traduite)
-            const englishQuery = preTranslatedEn ?? await this.translateIngredient(normalizedQuery);
+    // Une recette telle qu'elle apparaît dans une liste de résultats
+    listItem(recipe) {
+        return {
+            id: recipe.id,
+            title: recipe.title,
+            image: recipe.image,
+            readyInMinutes: recipe.readyInMinutes,
+            servings: recipe.servings,
+            ...this.mealMeta(recipe)
+        };
+    }
 
-            const urls = [
-                `${THEMEALDB_BASE_URL}/search.php?s=${encodeURIComponent(englishQuery)}`
-            ];
-            if (normalizedQuery.toLowerCase() !== englishQuery.toLowerCase()) {
-                urls.push(`${THEMEALDB_BASE_URL}/search.php?s=${encodeURIComponent(normalizedQuery)}`);
+    // Tous les mots dans le titre ou les ingrédients ; un titre qui les porte tous passe devant
+    searchRecipes(query, number = 12) {
+        const words = this.searchWords(query);
+        if (words.length === 0) return [];
+
+        const byTitle = [];
+        const byIngredients = [];
+        for (const recipe of RECIPES) {
+            const ingredients = recipe.extendedIngredients.map(({ name }) => name).join(' | ');
+            if (words.every(word => this.containsWord(recipe.title, word))) {
+                byTitle.push(recipe);
+            } else if (words.every(word => this.containsWord(`${recipe.title} | ${ingredients}`, word))) {
+                byIngredients.push(recipe);
             }
-
-            const responses = await Promise.all(urls.map(url => fetch(url)));
-            for (const response of responses) {
-                if (!response.ok) throw new Error(`TheMealDB API error: ${response.status}`);
-            }
-            const datasets = await Promise.all(responses.map(r => r.json()));
-
-            const mealsMap = new Map();
-            for (const data of datasets) {
-                for (const meal of (data.meals || [])) {
-                    mealsMap.set(meal.idMeal, meal);
-                }
-            }
-            // Si aucun résultat, essayer en supprimant progressivement le début du mot
-            if (mealsMap.size === 0) {
-                const lastStart = Math.min(englishQuery.length - 4, MAX_SUFFIX_ATTEMPTS);
-                for (let i = 1; i <= lastStart; i++) {
-                    const suffix = englishQuery.slice(i);
-                    const res = await fetch(`${THEMEALDB_BASE_URL}/search.php?s=${encodeURIComponent(suffix)}`);
-                    if (res.ok) {
-                        const d = await res.json();
-                        if (d.meals && d.meals.length > 0) {
-                            for (const meal of d.meals) mealsMap.set(meal.idMeal, meal);
-                            break;
-                        }
-                    }
-                }
-            }
-
-            if (mealsMap.size === 0) {
-                return [];
-            }
-
-            // Priorité aux recettes françaises
-            const sortedMeals = [...mealsMap.values()].sort((a, b) => {
-                if (a.strArea === 'French' && b.strArea !== 'French') return -1;
-                if (a.strArea !== 'French' && b.strArea === 'French') return 1;
-                return 0;
-            });
-
-            const recipes = await Promise.all(
-                sortedMeals.slice(0, number).map(async (meal) => {
-                    const translatedTitle = await this.translateToFrench(meal.strMeal);
-
-                    return {
-                        id: meal.idMeal,
-                        title: translatedTitle,
-                        image: meal.strMealThumb,
-                        readyInMinutes: 30,
-                        servings: 4,
-                        ...this.mealMeta({ category: meal.strCategory, area: meal.strArea })
-                    };
-                })
-            );
-
-            return recipes;
-        } catch (error) {
-            console.error(`Erreur searchRecipes : ${safeMessage(error)}`);
-            throw error;
         }
+
+        return [...byTitle, ...byIngredients].slice(0, number).map(recipe => this.listItem(recipe));
     }
 
     // Fiche complète : instructions, résumé, libellés et badges se calculent à la lecture
