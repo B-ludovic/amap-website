@@ -286,7 +286,7 @@ describe('Suppression d\'un contrat', () => {
       body: { contractId: avecSaison.data.id, label: `À garder ${MARQUE}`, maxPaymentCount: 1, chequePayee: 'Ferme du test' },
     });
     const refus = await appel('DELETE', `/extra-contracts/${avecSaison.data.slug}`);
-    expect(refus).toMatchObject({ statut: 409, corps: { error: { message: 'Ce contrat a des saisons ou des intérêts : éteignez-le plutôt, rien ne sera effacé.' } } });
+    expect(refus).toMatchObject({ statut: 409, corps: { error: { message: 'Ce contrat a des saisons ou des demandes : éteignez-le plutôt, rien ne sera effacé.' } } });
 
     const { corps: vide } = await creer();
     expect((await appel('DELETE', `/extra-contracts/${vide.data.slug}`)).statut).toBe(200);

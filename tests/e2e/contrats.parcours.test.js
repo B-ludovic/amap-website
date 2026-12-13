@@ -122,7 +122,7 @@ test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ;
 
   await lou.reload();
   await expect(ligne).toContainText('Commandes ouvertes');
-  await ligne.getByRole('link', { name: `Remplir le contrat — ${NOM}` }).click();
+  await ligne.getByRole('link', { name: `Remplir mon contrat — ${NOM}` }).click();
   await lou.waitForURL(`**/compte/contrats/${ADRESSE}`);
   await expect(lou.getByText(`${NOM} · ${ferme.name}`, { exact: true })).toBeVisible();
   await lou.locator('summary', { hasText: 'Pommes' }).click();

@@ -39,8 +39,8 @@ export default function AdminContractsPage() {
         <div>
           <h1 className="admin-title">Contrats</h1>
           <p className="admin-title-lead">
-            Les contrats des fermes en plus des légumes : chacun avec sa ferme, ses saisons et les adhérents
-            qui s&apos;y intéressent. Un contrat créé reste éteint tant que l&apos;équipe ne le montre pas.
+            Les contrats des fermes en plus des légumes : chacun avec sa ferme, ses saisons et les demandes
+            des adhérents. Un contrat créé reste éteint tant que l&apos;équipe ne le montre pas.
           </p>
         </div>
         <button type="button" className="admin-btn-primary" onClick={() => setCreating(true)}>
@@ -68,7 +68,7 @@ export default function AdminContractsPage() {
                   </div>
                   <span><span className={`admin-badge ${badge.tone}`}>{badge.label}</span></span>
                   <span className="admin-cell-muted">
-                    {count(contract.seasonsCount, 'saison', 'saisons')} · {count(contract.interested, 'intéressé', 'intéressés')}
+                    {count(contract.seasonsCount, 'saison', 'saisons')} · {count(contract.interested, 'demande en cours', 'demandes en cours')}
                   </span>
                   <Link href={`/admin/contrats/${contract.slug}`} className="admin-btn-link">
                     Gérer<span className="sr-only"> — {contract.label}</span>

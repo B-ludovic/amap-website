@@ -1,9 +1,17 @@
 /* Ce que la carte « Autres contrats » de l'espace adhérent montre dans chaque
-   état, commande comprise, pour chaque contrat de la table. La phrase qui nomme
-   le Secours Catholique n'est jamais écrite à une personne que le serveur reconnaît. */
+   état de la demande et de la commande, pour chaque contrat de la table : le
+   contrat ne se remplit qu'avec l'accord de l'équipe. La phrase qui nomme le
+   Secours Catholique n'est jamais écrite à une personne que le serveur reconnaît. */
 
 import { describe, it, expect } from 'vitest';
-import { extraContractsView, CONTACT_PHRASE, SUPPORT_NOTE, LOAD_ERROR, ARCHIVED_NOTE } from '../../src/lib/extraContracts.js';
+import {
+  extraContractsView,
+  CONTACT_PHRASE,
+  SUPPORT_NOTE,
+  LOAD_ERROR,
+  APPROVED_WAITING,
+  REJECTED_REQUEST,
+} from '../../src/lib/extraContracts.js';
 import { euroCents } from '../../src/lib/extraContractSeasons.js';
 
 const EMAIL = 'contact@auxptitspois.test';
@@ -32,38 +40,81 @@ describe('Carte des autres contrats', () => {
     });
   });
 
-  it('intérêt enregistré : sa date et le retrait, l\'autre contrat garde son bouton', () => {
+  it('demande en attente : sa date, le bouton grisé et le retrait ; l\'autre contrat garde son bouton', () => {
     const vue = extraContractsView(
       deux({}, { myRequest: { status: 'PENDING', createdAt: '2026-12-08T10:00:00.000Z' } }),
       EMAIL,
     );
 
-    expect(vue.items.map(({ action, text }) => ({ action, text }))).toEqual([
-      { action: 'WITHDRAW', text: 'Intérêt enregistré le 8 décembre 2026.' },
-      { action: 'INTEREST', text: null },
-    ]);
+    expect(vue.items[0]).toEqual({
+      slug: 'oeufs',
+      label: 'Contrat œufs',
+      availability: 'Bientôt disponible',
+      action: 'WAITING',
+      waiting: 'Demande en attente',
+      text: 'Demande envoyée le 8 décembre 2026.',
+    });
+    expect(vue.items[1]).toMatchObject({ action: 'INTEREST', text: null });
     expect(vue.support).not.toBeNull();
   });
 
-  it('intérêt contacté : la même carte qu\'un intérêt reçu', () => {
+  it('demande à l\'étude : dite à l\'adhérent, toujours retirable', () => {
     const vue = extraContractsView(
       deux({}, { myRequest: { status: 'IN_PROGRESS', createdAt: '2026-12-08T10:00:00.000Z' } }),
       EMAIL,
     );
 
-    expect(vue.items[0]).toMatchObject({ action: 'WITHDRAW', text: 'Intérêt enregistré le 8 décembre 2026.' });
+    expect(vue.items[0]).toMatchObject({ action: 'WAITING', waiting: 'Demande à l’étude', text: 'Demande à l’étude.' });
   });
 
-  it('intérêt archivé : le suivi clos est annoncé et le bouton revient pour le redire', () => {
+  it('demande non retenue : annoncée, et le bouton revient pour une nouvelle', () => {
     const vue = extraContractsView(
-      deux({}, { myRequest: { status: 'ARCHIVED', createdAt: '2026-12-08T10:00:00.000Z' } }),
+      deux({}, { myRequest: { status: 'REJECTED', createdAt: '2026-12-08T10:00:00.000Z' } }),
       EMAIL,
     );
 
     expect(vue.items.map(({ action, text }) => ({ action, text }))).toEqual([
-      { action: 'INTEREST', text: ARCHIVED_NOTE },
+      { action: 'INTEREST', text: REJECTED_REQUEST },
       { action: 'INTEREST', text: null },
     ]);
+    expect(REJECTED_REQUEST).toBe('Votre demande n’a pas été retenue. Vous pouvez en faire une nouvelle.');
+  });
+
+  it('demande acceptée sans saison ouverte : annoncée, sans bouton', () => {
+    const [oeufs] = extraContractsView(deux({}, { myRequest: { status: 'APPROVED', createdAt: '2026-12-08T10:00:00.000Z' } }), EMAIL).items;
+
+    expect(oeufs).toEqual({ slug: 'oeufs', label: 'Contrat œufs', availability: 'Bientôt disponible', action: 'APPROVED', text: APPROVED_WAITING });
+    expect(APPROVED_WAITING).toBe('Demande acceptée : le bouton « Remplir mon contrat » apparaîtra à l’ouverture de la saison.');
+  });
+
+  describe('Saison ouverte', () => {
+    const ouverte = { id: 's1', label: 'Œufs printemps 2027' };
+    const oeufs = (myRequest) => extraContractsView([contrat('oeufs', 'Contrat œufs', { season: ouverte, myRequest })], EMAIL).items[0];
+    const demande = (status) => ({ status, createdAt: '2026-12-08T10:00:00.000Z' });
+
+    it('sans demande : la saison s\'annonce, mais le bouton reste celui de la demande', () => {
+      expect(oeufs(null)).toEqual({
+        slug: 'oeufs', label: 'Contrat œufs', availability: 'Commandes ouvertes', action: 'INTEREST', text: 'Œufs printemps 2027',
+      });
+    });
+
+    it('demande en attente, à l\'étude ou non retenue : jamais le formulaire', () => {
+      expect(oeufs(demande('PENDING'))).toMatchObject({ action: 'WAITING', text: 'Œufs printemps 2027 · Demande envoyée le 8 décembre 2026.' });
+      expect(oeufs(demande('IN_PROGRESS'))).toMatchObject({ action: 'WAITING', text: 'Œufs printemps 2027 · Demande à l’étude.' });
+      expect(oeufs(demande('REJECTED'))).toMatchObject({ action: 'INTEREST', text: `Œufs printemps 2027 · ${REJECTED_REQUEST}` });
+      for (const status of ['PENDING', 'IN_PROGRESS', 'REJECTED']) expect(oeufs(demande(status))).not.toHaveProperty('href');
+    });
+
+    it('demande acceptée : le formulaire, à l\'adresse du contrat', () => {
+      expect(oeufs(demande('APPROVED'))).toEqual({
+        slug: 'oeufs',
+        label: 'Contrat œufs',
+        availability: 'Commandes ouvertes',
+        action: 'ORDER',
+        text: 'Œufs printemps 2027 · Demande acceptée.',
+        href: '/compte/contrats/oeufs',
+      });
+    });
   });
 
   it('contact requis : aucun bouton, la phrase neutre et un courriel au nom du contrat, sans nommer le partenaire', () => {
@@ -77,13 +128,18 @@ describe('Carte des autres contrats', () => {
     expect(decodeURIComponent(JSON.stringify(vue))).not.toMatch(/secours|solidaire/i);
   });
 
-  it('contact requis l\'emporte sur un intérêt enregistré avant', () => {
+  it('contact requis l\'emporte sur une demande enregistrée avant, même acceptée', () => {
     const vue = extraContractsView(
       deux({ contactRequired: true }, { myRequest: { status: 'PENDING', createdAt: '2026-12-01T10:00:00.000Z' } }),
       EMAIL,
     );
 
     expect(vue.items.map((item) => item.action)).toEqual(['CONTACT', 'CONTACT']);
+    const acceptee = extraContractsView(
+      [contrat('oeufs', 'Contrat œufs', { contactRequired: true, season: { id: 's1', label: 'Œufs' }, myRequest: { status: 'APPROVED' } })],
+      EMAIL,
+    );
+    expect(acceptee.items[0].action).toBe('CONTACT');
   });
 
   describe('Commande de l\'adhérent', () => {
@@ -149,12 +205,12 @@ describe('Carte des autres contrats', () => {
       const saisonPommes = { id: 's3', label: 'Pommes 2027' };
       const dePommes = (status, champs = {}) => commande(status, { id: 'c3', season: { id: 's3', label: 'Pommes 2027', chequePayee: 'Verger' }, ...champs });
 
-      expect(extraContractsView([pommes({ season: saisonPommes })], EMAIL).items[0]).toEqual({
+      expect(extraContractsView([pommes({ season: saisonPommes, myRequest: { status: 'APPROVED' } })], EMAIL).items[0]).toEqual({
         slug: 'pommes',
         label: 'Contrat pommes',
         availability: 'Commandes ouvertes',
         action: 'ORDER',
-        text: 'Pommes 2027',
+        text: 'Pommes 2027 · Demande acceptée.',
         href: '/compte/contrats/pommes',
       });
       expect(extraContractsView([pommes({ season: saisonPommes, myOrder: dePommes('PENDING') })], EMAIL).items[0])
@@ -172,9 +228,14 @@ describe('Carte des autres contrats', () => {
       expect(epicerie.order.summary).toBe(`Contrat n° EPI-2027-001 · ${euroCents(1805)} · 1 virement sur le compte de « Ferme du test »`);
     });
 
-    it('refusée, saison ouverte : annoncée au-dessus du formulaire ; le contact requis l\'emporte, sans annonce', () => {
+    it('refusée, saison ouverte : annoncée au-dessus du formulaire ; sans accord, ni formulaire ni annonce ; le contact requis l\'emporte', () => {
       const refusee = commande('REJECTED');
-      const vue = extraContractsView([contrat('epicerie', 'Contrat épicerie', { season: ouverte, myOrder: refusee })], EMAIL);
+      const accord = { status: 'APPROVED', createdAt: '2026-12-01T10:00:00.000Z' };
+      const sansAccord = extraContractsView([contrat('epicerie', 'Contrat épicerie', { season: ouverte, myOrder: refusee })], EMAIL);
+      expect(sansAccord.items[0]).toMatchObject({ action: 'INTEREST' });
+      expect(sansAccord.items[0]).not.toHaveProperty('rejected');
+
+      const vue = extraContractsView([contrat('epicerie', 'Contrat épicerie', { season: ouverte, myOrder: refusee, myRequest: accord })], EMAIL);
       expect(vue.items[0]).toMatchObject({
         action: 'ORDER',
         href: '/compte/contrats/epicerie',
@@ -182,7 +243,7 @@ describe('Carte des autres contrats', () => {
       });
 
       const contact = extraContractsView(
-        [contrat('epicerie', 'Contrat épicerie', { season: ouverte, contactRequired: true, myOrder: refusee })],
+        [contrat('epicerie', 'Contrat épicerie', { season: ouverte, contactRequired: true, myOrder: refusee, myRequest: accord })],
         EMAIL,
       );
       expect(contact.items[0].action).toBe('CONTACT');
