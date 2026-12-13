@@ -55,8 +55,6 @@ Ce projet est un site complet permettant de gérer une AMAP de A à Z :
 - **Nodemailer + Brevo SMTP** - Envoi d'emails transactionnels et newsletters
 - **isomorphic-dompurify** - Sanitisation XSS des contenus utilisateur envoyés par email
 - **Vitest 4** - Tests unitaires, sans base ni réseau
-- **TheMealDB API** - Base de données de recettes
-- **google-translate-api-x** - Traduction automatique des recettes en français (sans clé API)
 
 ### Horloge
 - **Cloudflare Workers + Wrangler 4** - Déclencheur planifié qui réveille l'API chaque heure
@@ -628,10 +626,9 @@ Le prix d'un contrat ne s'écrit nulle part à la main : il se déduit de deux n
 - Côté vitrine, `frontend/src/lib/pricing.js` lit la grille et le calendrier, avec cinq minutes de cache, pour la page Nos abonnements et les données structurées SEO (`OfferCatalog`) : une formule ouverte au plein tarif prend les prix du calendrier (en décembre, ceux de l'année suivante), les autres ceux de la grille du jour. Sans grille, la page n'affiche aucun prix ; sans grille ou sans calendrier, aucune offre n'est publiée. `frontend/src/constants/subscriptions.js` décrit les formules sans aucun prix
 
 ### Recettes & Cuisine
-- Intégration API TheMealDB avec traduction automatique en français (google-translate-api-x)
-- Dictionnaire de faux amis FR→EN pour les légumes courants (courgette→zucchini, etc.)
-- Priorité aux recettes françaises dans tous les résultats (recherche et suggestions panier)
-- Recherche par nom ou par ingrédients
+- 100 recettes écrites à la main (`backend/src/data/recettes.json`), servies sans appel externe ni traduction
+- Recherche par mots dans le titre et les ingrédients, sans accent ni pluriel, les titres qui portent tous les mots en tête
+- Suggestions du panier et pastilles : en tête les recettes qui utilisent le plus de produits demandés
 - Pilules légumes saisonnières cliquables (Printemps / Été / Automne / Hiver) avec icônes SVG OpenMoji
 - Pages dédiées avec liste et détail des recettes
 

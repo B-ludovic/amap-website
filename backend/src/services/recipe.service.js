@@ -1,50 +1,13 @@
 import { readFileSync } from 'node:fs';
-import translate from 'google-translate-api-x';
-import { safeMessage } from '../utils/safeMessage.js';
 import { HttpNotFoundError } from '../utils/httpErrors.js';
 
 const RECIPES = JSON.parse(readFileSync(new URL('../data/recettes.json', import.meta.url), 'utf8'));
 const RECIPES_BY_ID = new Map(RECIPES.map(recipe => [recipe.id, recipe]));
 
-const THEMEALDB_BASE_URL = 'https://www.themealdb.com/api/json/v1/1';
-
 // Petits mots qu'une recherche ignore, écrits sans accent
 const SEARCH_STOP_WORDS = new Set(['de', 'du', 'des', 'd', 'la', 'le', 'les', 'l', 'a', 'au', 'aux', 'en', 'et', 'un', 'une']);
 
-// Dictionnaire de secours pour les faux amis courants (légumes, fruits, etc.)
-const TRANSLATION_OVERRIDES = {
-    'lentille': 'lentil',
-    'courgette': 'zucchini',
-    'aubergine': 'eggplant',
-    'chou': 'cabbage',
-    'chou-fleur': 'cauliflower',
-    'champignon': 'mushroom',
-    'poireau': 'leek',
-    'navet': 'turnip',
-    'panais': 'parsnip',
-    'betterave': 'beetroot',
-    'haricot': 'bean',
-    'petit pois': 'pea',
-    'poivron': 'bell pepper',
-    'oignon': 'onion',
-    'ail': 'garlic',
-    'echalote': 'shallot',
-    'épinard': 'spinach',
-    'bette': 'chard',
-    'radis': 'radish',
-    'concombre': 'cucumber',
-    'potiron': 'pumpkin',
-    'courge': 'squash',
-    'fenouil': 'fennel',
-    'artichaut': 'artichoke',
-    'asperge': 'asparagus',
-    'endive': 'endive',
-    'maïs': 'corn',
-};
-
-// TheMealDB ne renvoie ni temps de préparation ni nombre de parts : les seules
-// métadonnées réelles sont la catégorie et l'origine du plat. Elles sont
-// traduites par table pour rester déterministes (pas d'appel réseau).
+// Catégories et origines s'écrivent en anglais dans recettes.json ; l'écran les affiche en français.
 const MEAL_CATEGORY_FR = {
     Beef: 'Bœuf',
     Breakfast: 'Petit-déjeuner',
@@ -62,8 +25,7 @@ const MEAL_CATEGORY_FR = {
     Vegetarian: 'Végétarien',
 };
 
-// TheMealDB déclare près de 200 origines : seules les plus courantes sont
-// traduites, les autres ne sont simplement pas affichées.
+// Une origine absente de la table n'est pas affichée.
 const MEAL_AREA_FR = {
     Algerian: 'Algérienne',
     American: 'Américaine',
@@ -142,105 +104,6 @@ class RecipeService {
             isVegetarian: VEGETARIAN_CATEGORIES.includes(category),
             isVegan: category === 'Vegan',
         };
-    }
-
-    // Liste des ingrédients bruts (anglais) d'un plat, en minuscules
-    rawIngredientNames(meal) {
-        const names = [];
-        for (let i = 1; i <= 20; i++) {
-            const ingredient = meal[`strIngredient${i}`];
-            if (ingredient && ingredient.trim()) {
-                names.push(ingredient.trim().toLowerCase());
-            }
-        }
-        return names;
-    }
-
-    // Normaliser un terme de recherche (enlever les pluriels, nettoyer)
-    normalizeSearchTerm(term) {
-        if (!term) return term;
-
-        let normalized = term.trim().toLowerCase();
-
-        // Enlever le 's' final pour le pluriel français (courgettes -> courgette)
-        if (normalized.endsWith('s') && normalized.length > 3) {
-            normalized = normalized.slice(0, -1);
-        }
-
-        // Enlever 'x' final pour certains pluriels (poireaux -> poireau)
-        if (normalized.endsWith('x') && normalized.length > 3) {
-            normalized = normalized.slice(0, -1);
-        }
-
-        return normalized;
-    }
-
-    // Normaliser un terme anglais après traduction (enlever les pluriels anglais)
-    normalizeEnglishTerm(term) {
-        if (!term) return term;
-        let normalized = term.trim().toLowerCase();
-        // Enlever le 's' final (lentils -> lentil, carrots -> carrot)
-        if (normalized.endsWith('s') && normalized.length > 3) {
-            normalized = normalized.slice(0, -1);
-        }
-        return normalized;
-    }
-
-    // Traduire un terme français en anglais avec dictionnaire de secours
-    async translateIngredient(frenchTerm) {
-        const normalized = this.normalizeSearchTerm(frenchTerm);
-
-        // Vérifier le dictionnaire de secours en premier
-        if (TRANSLATION_OVERRIDES[normalized]) {
-            if (process.env.NODE_ENV !== 'production') {
-                console.log(`[Recettes] Dictionnaire: "${frenchTerm}" → "${TRANSLATION_OVERRIDES[normalized]}"`);
-            }
-            return TRANSLATION_OVERRIDES[normalized];
-        }
-
-        try {
-            const result = await translate(normalized, { to: 'en' });
-            const translated = this.normalizeEnglishTerm(result.text);
-            if (process.env.NODE_ENV !== 'production') {
-                console.log(`[Recettes] Traduction: "${frenchTerm}" → "${translated}"`);
-            }
-            return translated;
-        } catch (error) {
-            console.error(`Erreur traduction ingredient : ${safeMessage(error)}`);
-            return normalized;
-        }
-    }
-
-    // Traduire un texte en français
-
-    async translateToFrench(text, onFailure) {
-        if (!text) return text;
-        try {
-            const result = await translate(text, { to: 'fr' });
-            return result.text;
-        } catch (error) {
-            console.error(`Erreur traduction : ${safeMessage(error)}`);
-            onFailure?.();
-            return text;
-        }
-    }
-
-    // Extraire les ingrédients d'une recette TheMealDB
-
-    extractIngredients(meal) {
-        const ingredients = [];
-        for (let i = 1; i <= 20; i++) {
-            const ingredient = meal[`strIngredient${i}`];
-            const measure = meal[`strMeasure${i}`];
-
-            if (ingredient && ingredient.trim()) {
-                ingredients.push({
-                    name: ingredient,
-                    measure: measure || ''
-                });
-            }
-        }
-        return ingredients;
     }
 
     deburr(value) {
@@ -367,32 +230,6 @@ class RecipeService {
                 const { id, title, image, ...rest } = this.listItem(recipe);
                 return { id, title, image, usedIngredientCount: matchedIngredients.length, ...rest, matchedIngredients };
             });
-    }
-
-    // Fiche complète d'un plat ; renvoie null plutôt que d'interrompre la recherche
-    async lookupMeal(mealId) {
-        try {
-            const response = await fetch(`${THEMEALDB_BASE_URL}/lookup.php?i=${encodeURIComponent(mealId)}`);
-            if (!response.ok) return null;
-            const data = await response.json();
-            return data.meals?.[0] || null;
-        } catch (error) {
-            console.error(`Erreur lookupMeal : ${safeMessage(error)}`);
-            return null;
-        }
-    }
-
-    // Couples { fr, en } des ingrédients recherchés, dédoublonnés
-    async translateAskedIngredients(ingredients, mainIngredient, preTranslatedEn) {
-        const unique = [...new Set(ingredients.filter(Boolean))];
-        return Promise.all(
-            unique.map(async (fr) => ({
-                fr,
-                en: (fr === mainIngredient && preTranslatedEn)
-                    ? preTranslatedEn.toLowerCase()
-                    : (await this.translateIngredient(fr)).toLowerCase()
-            }))
-        );
     }
 
     // Obtenir des suggestions de recettes pour un panier hebdomadaire

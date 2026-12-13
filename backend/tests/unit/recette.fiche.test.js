@@ -5,9 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { appeler } from '../helpers/expressFactice.js';
 
-const traduire = vi.hoisted(() => vi.fn(async (texte) => ({ text: texte })));
 
-vi.mock('google-translate-api-x', () => ({ default: traduire }));
 vi.mock('../../src/config/database.js', () => ({ prisma: {} }));
 
 const { default: recipeService } = await import('../../src/services/recipe.service.js');
@@ -26,7 +24,6 @@ let fetchFactice;
 beforeEach(() => {
   fetchFactice = vi.fn();
   vi.stubGlobal('fetch', fetchFactice);
-  traduire.mockClear();
 });
 
 afterEach(() => {
@@ -76,11 +73,10 @@ describe('Fiche lue dans le fichier', () => {
     });
   });
 
-  it('ne sort ni vers TheMealDB ni vers le traducteur', () => {
+  it('ne sort pas sur le réseau', () => {
     recettes.forEach(recette => recipeService.getRecipeDetails(recette.id));
 
     expect(fetchFactice).not.toHaveBeenCalled();
-    expect(traduire).not.toHaveBeenCalled();
   });
 
   it('refuse un id absent du fichier par une erreur 404', () => {

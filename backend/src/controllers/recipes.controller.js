@@ -11,7 +11,7 @@ const isSearchTerm = (value) => typeof value === 'string' && value.length <= MAX
 
 export const searchRecipes = async (req, res, next) => {
   try {
-    const { query, queryEn } = req.query;
+    const { query } = req.query;
 
     if (!query) {
       return res.status(httpStatusCodes.BAD_REQUEST).json({
@@ -20,7 +20,7 @@ export const searchRecipes = async (req, res, next) => {
       });
     }
 
-    if (!isSearchTerm(query) || (queryEn !== undefined && !isSearchTerm(queryEn))) {
+    if (!isSearchTerm(query)) {
       return res.status(httpStatusCodes.BAD_REQUEST).json({
         success: false,
         message: `La recherche est limitée à ${MAX_QUERY_LENGTH} caractères`,
@@ -63,7 +63,7 @@ export const getRecipeById = async (req, res, next) => {
 
 export const findRecipesByIngredients = async (req, res, next) => {
   try {
-    const { ingredients, number, queryEn } = req.query;
+    const { ingredients, number } = req.query;
 
     if (!ingredients) {
       return res.status(httpStatusCodes.BAD_REQUEST).json({
@@ -72,14 +72,13 @@ export const findRecipesByIngredients = async (req, res, next) => {
       });
     }
 
-    if (!isSearchTerm(ingredients) || (queryEn !== undefined && !isSearchTerm(queryEn))) {
+    if (!isSearchTerm(ingredients)) {
       return res.status(httpStatusCodes.BAD_REQUEST).json({
         success: false,
         message: `La recherche est limitée à ${MAX_QUERY_LENGTH} caractères`,
       });
     }
 
-    // Chaque ingrédient coûte une traduction, chaque recette une fiche et une traduction.
     const ingredientsList = ingredients.split(',').map(i => i.trim()).filter(Boolean);
     if (ingredientsList.length === 0 || ingredientsList.length > MAX_INGREDIENTS) {
       return res.status(httpStatusCodes.BAD_REQUEST).json({

@@ -7,10 +7,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { appeler } from '../helpers/expressFactice.js';
 
-const traduire = vi.hoisted(() => vi.fn(async (texte) => ({ text: texte })));
 const trouverPanier = vi.hoisted(() => vi.fn());
 
-vi.mock('google-translate-api-x', () => ({ default: traduire }));
 vi.mock('../../src/config/database.js', () => ({ prisma: { weeklyBasket: { findUnique: trouverPanier } } }));
 
 const { default: recipeService } = await import('../../src/services/recipe.service.js');
@@ -32,7 +30,6 @@ let fetchFactice;
 beforeEach(() => {
   fetchFactice = vi.fn();
   vi.stubGlobal('fetch', fetchFactice);
-  traduire.mockClear();
   trouverPanier.mockReset();
 });
 
@@ -112,12 +109,11 @@ describe('Recettes par ingrédients', () => {
     expect(recipeService.getSuggestionsForWeeklyBasket([])).toEqual([]);
   });
 
-  it('ne sort ni vers TheMealDB ni vers le traducteur', () => {
+  it('ne sort pas sur le réseau', () => {
     recipeService.findByIngredients(['Poireau', 'Radis', 'Truffe blanche']);
     recipeService.getSuggestionsForWeeklyBasket(PANIER);
 
     expect(fetchFactice).not.toHaveBeenCalled();
-    expect(traduire).not.toHaveBeenCalled();
   });
 });
 
@@ -125,7 +121,6 @@ describe('Ingrédients reçus par la route publique', () => {
   it.each([
     ['un texte de 61 caractères', { ingredients: 'a'.repeat(61) }, 'La recherche est limitée à 60 caractères'],
     ['des ingrédients répétés en tableau', { ingredients: ['tomate', 'radis'] }, 'La recherche est limitée à 60 caractères'],
-    ['un terme anglais de 61 caractères', { ingredients: 'tomate', queryEn: 'a'.repeat(61) }, 'La recherche est limitée à 60 caractères'],
     ['six ingrédients', { ingredients: 'a,b,c,d,e,f' }, 'Indiquez entre 1 et 5 ingrédients'],
     ['une liste sans ingrédient', { ingredients: ' , ,' }, 'Indiquez entre 1 et 5 ingrédients'],
     ['treize recettes', { ingredients: 'tomate', number: '13' }, 'Le nombre de recettes demandé va de 1 à 12'],
@@ -136,6 +131,13 @@ describe('Ingrédients reçus par la route publique', () => {
 
     expect(statut).toBe(400);
     expect(message).toBe(attendu);
+  });
+
+  it('ignore queryEn, même long', async () => {
+    const { statut, corps } = await appeler(findRecipesByIngredients, { query: { ingredients: 'radis', queryEn: 'a'.repeat(61) } });
+
+    expect(statut).toBe(200);
+    expect(corps.data).toHaveLength(6);
   });
 
   it('sert six recettes par défaut, et jusqu\'à douze sur demande', async () => {

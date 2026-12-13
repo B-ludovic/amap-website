@@ -5,9 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { appeler } from '../helpers/expressFactice.js';
 
-const traduire = vi.hoisted(() => vi.fn(async (texte) => ({ text: texte })));
 
-vi.mock('google-translate-api-x', () => ({ default: traduire }));
 vi.mock('../../src/config/database.js', () => ({ prisma: {} }));
 
 const { default: recipeService } = await import('../../src/services/recipe.service.js');
@@ -21,7 +19,6 @@ let fetchFactice;
 beforeEach(() => {
   fetchFactice = vi.fn();
   vi.stubGlobal('fetch', fetchFactice);
-  traduire.mockClear();
 });
 
 afterEach(() => {
@@ -98,11 +95,10 @@ describe('Recherche dans le fichier', () => {
     expect(recipeService.searchRecipes('oignon', 5)).toHaveLength(5);
   });
 
-  it('ne sort ni vers TheMealDB ni vers le traducteur', () => {
+  it('ne sort pas sur le réseau', () => {
     ['carotte', 'salade aux radis', 'pois', 'z'.repeat(60)].forEach(q => recipeService.searchRecipes(q));
 
     expect(fetchFactice).not.toHaveBeenCalled();
-    expect(traduire).not.toHaveBeenCalled();
   });
 });
 
@@ -110,12 +106,18 @@ describe('Terme reçu par la route publique', () => {
   it.each([
     ['un terme de 61 caractères', { query: 'a'.repeat(61) }],
     ['un terme répété en tableau', { query: ['tomate', 'radis'] }],
-    ['un terme anglais de 61 caractères', { query: 'tomate', queryEn: 'a'.repeat(61) }],
   ])('refuse %s', async (_cas, query) => {
     const { statut, message } = await appeler(searchRecipes, { query });
 
     expect(statut).toBe(400);
     expect(message).toBe('La recherche est limitée à 60 caractères');
+  });
+
+  it('ignore queryEn, même long', async () => {
+    const { statut, corps } = await appeler(searchRecipes, { query: { query: 'velouté', queryEn: 'a'.repeat(61) } });
+
+    expect(statut).toBe(200);
+    expect(corps.data).toHaveLength(6);
   });
 
   it('répond par une liste vide à un terme de 60 caractères sans recette', async () => {
