@@ -2,6 +2,7 @@ import express from 'express';
 import {
   getAllWeeklyBaskets,
   getWeeklyBasketById,
+  getWeeklyBasketStall,
   getCurrentWeeklyBasket,
   getPreviousWeeklyBaskets,
   createWeeklyBasket,
@@ -33,6 +34,7 @@ router.put('/:id', authMiddleware, adminOnly, adminLimiter, updateWeeklyBasket);
 router.delete('/:id', authMiddleware, adminOnly, adminLimiter, deleteWeeklyBasket);
 router.post('/:id/publish', authMiddleware, adminOnly, adminLimiter, publishWeeklyBasket);
 router.post('/:id/duplicate', authMiddleware, adminOnly, adminLimiter, duplicateWeeklyBasket);
+router.get('/:id/stall', authMiddleware, adminOnly, adminLimiter, getWeeklyBasketStall);
 
 // Gestion des produits dans le panier
 router.post('/:id/products', authMiddleware, adminOnly, adminLimiter, addProductToBasket);

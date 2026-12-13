@@ -705,6 +705,8 @@ const api = {
       });
     },
 
+    getStall: async (id) => fetchAPI(`/weekly-baskets/${id}/stall`, { requiresAuth: true }),
+
     create: async (data) => {
       return fetchAPI('/weekly-baskets', {
         method: 'POST',

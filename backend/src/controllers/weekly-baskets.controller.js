@@ -7,6 +7,7 @@ import {
   weekOf
 } from '../services/weeklyBasketGenerator.service.js';
 import { findClosureCovering } from '../services/closure.service.js';
+import { getBasketStall } from '../services/basketStall.service.js';
 import {
   HttpNotFoundError,
   HttpBadRequestError,
@@ -144,6 +145,20 @@ const getWeeklyBasketById = asyncHandler(async (req, res) => {
   }
 
   res.json({ success: true, data: basket });
+});
+
+// L'ÉTAL D'UN PANIER : LES PRODUITS DES FERMES PRÉSENTES CE MERCREDI
+const getWeeklyBasketStall = asyncHandler(async (req, res) => {
+  const basket = await prisma.weeklyBasket.findUnique({
+    where: { id: req.params.id },
+    select: { id: true, season: true, distributionDate: true }
+  });
+
+  if (!basket) {
+    throw new HttpNotFoundError('Panier hebdomadaire introuvable');
+  }
+
+  res.json({ success: true, data: await getBasketStall(basket) });
 });
 
 // RÉCUPÉRER LE PANIER DE LA SEMAINE EN COURS (PUBLIC)
@@ -461,6 +476,14 @@ const addProductToBasket = asyncHandler(async (req, res) => {
     if (!product) {
       throw new HttpNotFoundError('Produit introuvable');
     }
+
+    const already = await prisma.weeklyBasketItem.findFirst({
+      where: { weeklyBasketId: id, productId },
+      select: { id: true }
+    });
+    if (already) {
+      throw new HttpConflictError('Ce produit est déjà dans le panier.');
+    }
   }
 
   const item = await prisma.weeklyBasketItem.create({
@@ -536,6 +559,7 @@ const removeProductFromBasket = asyncHandler(async (req, res) => {
 export {
   getAllWeeklyBaskets,
   getWeeklyBasketById,
+  getWeeklyBasketStall,
   getCurrentWeeklyBasket,
   getPreviousWeeklyBaskets,
   createWeeklyBasket,
