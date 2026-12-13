@@ -1,9 +1,9 @@
 /* L'écran « Contrats » de l'équipe : un contrat créé éteint, son adresse
    proposée depuis le nom, une saison qui prend sa ferme, puis le contrat montré,
    que l'adhérent découvre alors dans son espace : introuvable tant qu'il est
-   éteint, il a ensuite sa page à son nom, se commande quand la saison s'ouvre et
-   donne son contrat PDF une fois la commande acceptée. L'ancienne adresse de
-   l'écran redirige vers la nouvelle. */
+   éteint, il a ensuite sa page à son nom, se remplit quand la saison s'ouvre et
+   donne son contrat PDF une fois relu et signé. L'ancienne adresse de l'écran
+   redirige vers la nouvelle. */
 
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -61,7 +61,7 @@ async function confirmer(page, titre) {
   await succes.getByRole('button', { name: 'OK' }).click();
 }
 
-test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ; l\'adhérente le voit alors, le commande et télécharge son contrat', async ({ browser }) => {
+test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ; l\'adhérente le voit alors, le signe et télécharge son contrat', async ({ browser }) => {
   const equipe = await ouvrir(browser, admin);
   const lou = await ouvrir(browser, adherente);
 
@@ -128,19 +128,19 @@ test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ;
   await lou.locator('summary', { hasText: 'Pommes' }).click();
   await lou.getByRole('textbox', { name: 'Pommes de test, quantité' }).fill('2');
   await lou.getByRole('button', { name: 'Chèque', exact: true }).click();
+  await lou.getByRole('button', { name: 'Relire mon contrat' }).click();
+  await expect(lou.frameLocator('iframe[title="Aperçu de votre contrat"]').getByText('Pommes de test')).toBeVisible();
+  await lou.getByLabel('J’ai lu le contrat et je l’accepte').check();
   await lou.getByRole('button', { name: 'M’engager à payer cette commande' }).click();
-  await expect(lou.getByRole('heading', { name: 'C’est envoyé.' })).toBeVisible();
+  await expect(lou.getByRole('heading', { name: 'C’est signé.' })).toBeVisible();
 
+  // Validé à la signature : l'équipe le trouve parmi les contrats validés, sans rien à accepter.
   await equipe.goto(`/admin/contrats/saisons/${saisonPommes.id}/commandes`);
-  await equipe.getByRole('button', { name: 'Traiter — Lou Contrats' }).click();
-  await equipe.getByRole('dialog', { name: 'Lou Contrats' }).getByRole('button', { name: 'Accepter', exact: true }).click();
-  await equipe.getByRole('dialog', { name: 'Accepter cette commande ?' }).getByRole('button', { name: 'OK' }).click();
-  const acceptee = equipe.getByRole('dialog', { name: 'Commande mise à jour' });
-  await expect(acceptee).toBeVisible();
-  await acceptee.getByRole('button', { name: 'OK' }).click();
+  await expect(equipe.getByRole('button', { name: 'Voir — Lou Contrats' })).toBeVisible();
+  await expect(equipe.getByText('Validée', { exact: true })).toBeVisible();
 
   await lou.goto('/compte');
-  await expect(ligne).toContainText('Contrat accepté');
+  await expect(ligne).toContainText('Contrat validé');
   const [telechargement] = await Promise.all([
     lou.waitForEvent('download'),
     ligne.getByRole('button', { name: `Télécharger mon contrat — ${NOM}` }).click(),

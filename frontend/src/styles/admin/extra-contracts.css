@@ -205,6 +205,13 @@
   margin-bottom: 24px;
 }
 
+.admin-order-pending {
+  margin: 0 0 24px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
 .admin-order-notes {
   margin: 6px 0 0;
   white-space: pre-line;

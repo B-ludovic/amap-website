@@ -410,6 +410,9 @@ export const ExtraContractOrderSchema = z.object({
   signed: z.literal(true, { error: 'Cochez « J\'ai lu le contrat et je l\'accepte » pour valider votre contrat.' }),
 });
 
+// Aperçu du contrat rempli, avant la case : la même commande, sans la signature.
+export const ExtraContractOrderPreviewSchema = ExtraContractOrderSchema.omit({ signed: true });
+
 // Acceptation ou refus d'une commande : la note reste à l'équipe.
 export const ExtraContractOrderDecisionSchema = z.object({
   adminNotes: texteFacultatif(2000, 'Note interne'),

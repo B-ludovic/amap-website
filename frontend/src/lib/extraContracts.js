@@ -48,7 +48,7 @@ function itemView({ slug, label, contactRequired, myRequest, season, myOrder }, 
     const payments = accepted ? memberPayments(myOrder) : null;
     return {
       ...view,
-      availability: accepted ? 'Contrat accepté' : 'Commande envoyée',
+      availability: accepted ? 'Contrat validé' : 'Commande envoyée',
       action: myOrder.status,
       text: myOrder.season.label,
       order: { summary: orderSummary(myOrder), lines: myOrder.lines, ...(payments && { payments }) },

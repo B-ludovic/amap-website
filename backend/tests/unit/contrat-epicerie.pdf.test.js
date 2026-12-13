@@ -140,6 +140,12 @@ describe('Contrat épicerie — données du gabarit', () => {
     expect(sans.member).toMatchObject({ address: '', city: '', phone: '' });
     expect(sans.contractCity).toBe('');
   });
+
+  it('laisse le lieu et la date vides tant que le contrat n\'est pas validé : l\'aperçu avant la signature', () => {
+    const apercu = prepareExtraContractData(commande({ number: '', processedAt: null }));
+    expect(apercu).toMatchObject({ number: '', contractCity: '', contractDate: '' });
+    expect(apercu.member.city).toBe('Clamart');
+  });
 });
 
 describe('Contrat épicerie — texte de la cliente', () => {

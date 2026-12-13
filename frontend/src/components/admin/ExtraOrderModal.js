@@ -5,7 +5,7 @@ import api from '../../lib/api';
 import { useModal } from '../../contexts/ModalContext';
 import AdminModal from './AdminModal';
 import ExtraPaymentCorrectionModal from './ExtraPaymentCorrectionModal';
-import { dayMonthYear, phone } from '../../lib/format';
+import { dayMonthYear, phone, time } from '../../lib/format';
 import { ORDER_STATUS, deliveryDay, euroCents } from '../../lib/extraContractSeasons';
 import {
   firstDeliveryDay,
@@ -41,6 +41,7 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [correction, setCorrection] = useState(null);
 
+  // Seule une commande d'avant la signature attend encore l'équipe.
   const pending = order.status === 'PENDING';
   // En 2 fois, l'équipe fixe la date du 2e règlement en acceptant.
   const firstDay = pending && order.paymentCount === 2 ? firstDeliveryDay(order) : '';
@@ -120,6 +121,12 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
               {order.processedAt && ` le ${dayMonthYear(order.processedAt)}`}
             </div>
           </div>
+          {order.signedAt && (
+            <div>
+              <span className="admin-field-label">Signé le</span>
+              <div className="admin-fact-value">{dayMonthYear(order.signedAt)} à {time(order.signedAt)}</div>
+            </div>
+          )}
           {order.solidarity && (
             <div>
               <span className="admin-field-label">Contrat légumes</span>
@@ -203,6 +210,9 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
 
         {pending ? (
           <>
+            <p className="admin-order-pending">
+              Commande envoyée avant la signature en ligne : elle attend votre décision.
+            </p>
             <div className="admin-order-block">
               <label htmlFor="admin-order-notes" className="admin-field-label">Note interne</label>
               <textarea

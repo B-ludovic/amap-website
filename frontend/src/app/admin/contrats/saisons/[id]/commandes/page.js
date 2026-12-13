@@ -10,6 +10,7 @@ import { dayMonthYear, phone } from '../../../../../../lib/format';
 import {
   ORDER_FILTERS,
   ORDER_STATUS,
+  defaultOrderFilter,
   euroCents,
   filterOrders,
   orderCounts,
@@ -23,7 +24,8 @@ export default function AdminExtraSeasonOrdersPage() {
 
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState(null);
-  const [filter, setFilter] = useState('PENDING');
+  // null : l'onglet d'ouverture, choisi d'après les commandes lues.
+  const [filter, setFilter] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   // Incrémenté pour relire les commandes après chaque décision.
   const [version, setVersion] = useState(0);
@@ -72,7 +74,8 @@ export default function AdminExtraSeasonOrdersPage() {
 
   const { season, orders } = data;
   const counts = orderCounts(orders);
-  const rows = filterOrders(orders, filter);
+  const active = filter ?? defaultOrderFilter(counts);
+  const rows = filterOrders(orders, active);
   const selected = orders.find((order) => order.id === selectedId) ?? null;
 
   return (
@@ -83,9 +86,10 @@ export default function AdminExtraSeasonOrdersPage() {
         <div>
           <h1 className="admin-title">Commandes · {season.label}</h1>
           <p className="admin-title-lead">
-            {season.contract.label}. Accepter donne son numéro à la commande et envoie le
-            contrat à l&apos;adhérent par email ; refuser le prévient sans motif, il peut en renvoyer une.
-            Une commande dont une livraison est passée ne s&apos;accepte plus.
+            {season.contract.label}. Chaque contrat est validé à la signature de l&apos;adhérent, avec
+            son numéro et ses règlements : pointez-les à leur réception. Une commande envoyée avant la
+            signature en ligne et restée en attente s&apos;accepte ou se refuse encore ici ; celle dont
+            une livraison est passée ne s&apos;accepte plus.
           </p>
         </div>
         <div className="admin-season-actions">
@@ -100,7 +104,7 @@ export default function AdminExtraSeasonOrdersPage() {
           <button
             key={item.key}
             type="button"
-            className={`admin-pill ${filter === item.key ? 'admin-pill-active' : ''}`}
+            className={`admin-pill ${active === item.key ? 'admin-pill-active' : ''}`}
             onClick={() => setFilter(item.key)}
           >
             {item.label} ({counts[item.key]})

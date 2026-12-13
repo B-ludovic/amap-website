@@ -205,6 +205,7 @@ describe('Commandes d\'une saison vues par l\'équipe', () => {
     expect(premiere).toMatchObject({
       status: 'PENDING',
       number: null,
+      signedAt: null,
       notes: 'Pâtes : fusilli',
       totalCents: 1800,
       solidarity: true,
@@ -218,8 +219,9 @@ describe('Commandes d\'une saison vues par l\'équipe', () => {
   });
 
   it('donnent les règlements dans l\'ordre du contrat : celui de la première livraison, puis celui à date propre', async () => {
+    const signee = new Date();
     const sienne = await commande(await compte(), s.lointaine, undefined, {
-      status: 'ACCEPTED', number: `EPI-${ANNEE + 1}-003`, paymentCount: 2, totalCents: 1800,
+      status: 'ACCEPTED', number: `EPI-${ANNEE + 1}-003`, paymentCount: 2, totalCents: 1800, signedAt: signee, processedAt: signee,
     });
     // Insérés à l'envers : l'ordre ne dépend pas de celui de la base.
     await prisma.extraContractPayment.create({ data: { orderId: sienne.id, dueDate: parisMinuit(ANNEE, 7, 20), amountCents: 800 } });
@@ -228,6 +230,7 @@ describe('Commandes d\'une saison vues par l\'équipe', () => {
     const { corps } = await lister(s.lointaine);
     const listee = corps.data.orders.find((ligne) => ligne.id === sienne.id);
     expect(listee.paymentMethod).toBe('CHEQUE');
+    expect(listee.signedAt).toBe(signee.toISOString());
     expect(listee.payments.map(({ amountCents, atDelivery, dueDate }) => ({ amountCents, atDelivery, dueDate: new Date(dueDate).getTime() }))).toEqual([
       { amountCents: 1000, atDelivery: true, dueDate: s.lointaine.dates[1].date.getTime() },
       { amountCents: 800, atDelivery: false, dueDate: parisMinuit(ANNEE, 7, 20).getTime() },

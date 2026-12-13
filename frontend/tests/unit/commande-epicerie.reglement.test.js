@@ -1,7 +1,7 @@
 /* Bloc Règlement du formulaire épicerie : chèque ou virement, en 1 ou 2 fois.
-   Le 1er règlement tombe à la première livraison commandée, le 2e à la date que
-   l'équipe fixe à l'acceptation ; en 2 fois, le 1er est arrondi à l'euro et le
-   2e prend le reste. La phrase suit le choix. */
+   Le 1er règlement tombe à la première livraison commandée, le 2e un mois plus
+   tard, même quantième, ramené au dernier jour du mois ; en 2 fois, le 1er est
+   arrondi à l'euro et le 2e prend le reste. La phrase suit le choix. */
 
 import { describe, it, expect } from 'vitest';
 import { cellKey, paymentPlan, paymentSentence, splitInTwo } from '../../src/lib/extraContractOrder.js';
@@ -30,10 +30,17 @@ describe('Partage en 2 règlements', () => {
 });
 
 describe('Échéancier de la commande saisie', () => {
-  it('propose 2 fois dans une saison qui l\'autorise, le 2e sans date avant l\'acceptation', () => {
+  it('propose 2 fois dans une saison qui l\'autorise, le 2e un mois après la première livraison, même quantième', () => {
     const plan = paymentPlan(saison, saisie(juin, octobre), 2);
     expect(plan).toMatchObject({ offersTwo: true, canSplit: true, count: 2 });
-    expect(plan.payments).toEqual([{ cents: 7400, date: juin.date }, { cents: 7330, date: null }]);
+    expect(plan.payments).toEqual([{ cents: 7400, date: juin.date }, { cents: 7330, date: new Date(2027, 6, 2) }]);
+  });
+
+  it('ramène le 2e au dernier jour du mois et passe l\'année, comme le serveur', () => {
+    const plan = (date) => paymentPlan({ ...saison, dates: [{ id: 'juin', date }] }, saisie(juin), 2).payments[1].date;
+    expect(plan(new Date(2027, 0, 31))).toEqual(new Date(2027, 1, 28));
+    expect(plan(new Date(2028, 0, 31))).toEqual(new Date(2028, 1, 29));
+    expect(plan(new Date(2027, 11, 15))).toEqual(new Date(2028, 0, 15));
   });
 
   it('règle tout à la première livraison commandée en 1 fois', () => {
@@ -44,7 +51,7 @@ describe('Échéancier de la commande saisie', () => {
   it('propose 2 fois quelle que soit la première livraison commandée, la dernière comprise', () => {
     const plan = paymentPlan(saison, saisie(octobre), 2);
     expect(plan).toMatchObject({ canSplit: true, count: 2 });
-    expect(plan.payments).toEqual([{ cents: 3700, date: octobre.date }, { cents: 3665, date: null }]);
+    expect(plan.payments).toEqual([{ cents: 3700, date: octobre.date }, { cents: 3665, date: new Date(2027, 10, 27) }]);
   });
 
   it('ne propose pas 2 fois dans une saison en 1 fois, ni avant le premier produit', () => {
@@ -73,14 +80,14 @@ describe('Phrase du bloc Règlement', () => {
     expect(sansInsecables(paymentSentence('CHEQUE', paymentPlan(saison, saisie(juin, octobre), 1), 'Les Trois Parcelles')))
       .toBe('1 chèque de 147,30 € à l’ordre de « Les Trois Parcelles », encaissé à votre première livraison, le 2 juin.');
     expect(sansInsecables(paymentSentence('CHEQUE', paymentPlan(saison, saisie(juin, octobre), 2), 'Les Trois Parcelles')))
-      .toBe('2 chèques à l’ordre de « Les Trois Parcelles » : 74 €, encaissé à votre première livraison, le 2 juin, puis 73,30 €, encaissé 1 à 2 mois plus tard, à la date que l’équipe vous indique en acceptant votre commande.');
+      .toBe('2 chèques à l’ordre de « Les Trois Parcelles » : 74 €, encaissé à votre première livraison, le 2 juin, puis 73,30 €, encaissé le 2 juillet.');
   });
 
   it('dit les virements avec montant, compte et échéance', () => {
     expect(sansInsecables(paymentSentence('TRANSFER', paymentPlan(saison, saisie(juin, octobre), 1), 'Les Trois Parcelles')))
       .toBe('1 virement de 147,30 € sur le compte de « Les Trois Parcelles », attendu pour votre première livraison, le 2 juin.');
     expect(sansInsecables(paymentSentence('TRANSFER', paymentPlan(saison, saisie(juin, octobre), 2), 'Les Trois Parcelles')))
-      .toBe('2 virements sur le compte de « Les Trois Parcelles » : 74 €, attendu pour votre première livraison, le 2 juin, puis 73,30 €, attendu 1 à 2 mois plus tard, à la date que l’équipe vous indique en acceptant votre commande.');
+      .toBe('2 virements sur le compte de « Les Trois Parcelles » : 74 €, attendu pour votre première livraison, le 2 juin, puis 73,30 €, attendu le 2 juillet.');
   });
 
   it('garde les guillemets et les deux-points collés au mot par une insécable', () => {

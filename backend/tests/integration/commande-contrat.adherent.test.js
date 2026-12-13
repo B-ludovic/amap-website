@@ -5,7 +5,8 @@
    chaque ligne, un prix ou une saison qui a bougé renvoie au formulaire, une
    seule commande vivante par saison, seule une commande d'avant la signature,
    en attente, se retire, et la commande qui compte remonte avec les contrats
-   de l'adhérent. */
+   de l'adhérent. L'aperçu rend le contrat rempli sous les mêmes contrôles,
+   sans rien écrire. */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -694,5 +695,90 @@ describe('Accord de l\'équipe pour la saison', () => {
 
     await prisma.extraContractOrder.updateMany({ where: { userId: ancien.id }, data: { status: 'WITHDRAWN' } });
     expect((await lire(ancien)).statut).toBe(403);
+  });
+});
+
+describe('Aperçu du contrat rempli, avant la case', () => {
+  const apercu = (user, body = commandeValide({ signed: undefined }), slug = 'epicerie') => appel('POST', `/extra-contracts/${slug}/orders/preview`, { cookie: user.cookie, body });
+  const rienEcrit = async (user) => {
+    expect(await prisma.extraContractOrder.count({ where: { userId: user.id } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { adminId: user.id } })).toBe(0);
+  };
+
+  it('refuse un visiteur sans session', async () => {
+    expect((await appel('POST', '/extra-contracts/epicerie/orders/preview', { body: commandeValide() })).statut).toBe(401);
+  });
+
+  it('rend le gabarit de la cliente rempli au prix du jour, sans numéro ni date, et n\'écrit rien', async () => {
+    courriels.sendExtraContractOrderSigned.mockClear();
+    courriels.sendExtraContractOrderNotice.mockClear();
+    const ida = await adherent({ phone: '0612345678', address: '4 rue du Test 92140 Clamart' });
+
+    const { statut, corps } = await apercu(ida, commandeValide({ signed: undefined, notes: 'Sans sucre ajouté' }));
+
+    expect(statut).toBe(200);
+    const html = corps.data.html.replace(/\s+/g, ' ');
+    expect(html).toContain('CONTRAT D\'ENGAGEMENT');
+    expect(html).toContain(ferme.name);
+    expect(html).toContain(`Commande ${ida.lastName}`);
+    expect(html).toContain('4 rue du Test 92140 Clamart');
+    expect(html).toContain('Confiture de test');
+    expect(html).toContain('Miel de test');
+    expect(html).toContain('« Ferme du test »');
+    expect(html).toContain('<span class="checkbox checked"></span>2 chèques');
+    expect(html).toContain('18,00');
+    expect(html).toContain('Précisions :</strong> Sans sucre ajouté');
+    expect(html).toMatch(/N° de contrat<\/span>\s*<span class="form-line"><\/span>/);
+    expect(html).toMatch(/Fait à<\/span>\s*<span class="signature-field"><\/span>\s*<span>, le<\/span>\s*<span class="signature-field"><\/span>/);
+
+    await rienEcrit(ida);
+    expect(courriels.sendExtraContractOrderSigned).not.toHaveBeenCalled();
+    expect(courriels.sendExtraContractOrderNotice).not.toHaveBeenCalled();
+  });
+
+  it('échappe les précisions de l\'adhérent', async () => {
+    const eve = await adherent();
+    const { corps } = await apercu(eve, commandeValide({ signed: undefined, notes: '<img src=x onerror=alert(1)>' }));
+    expect(corps.data.html).toContain('&lt;img src&#x3D;x onerror&#x3D;alert(1)&gt;');
+    expect(corps.data.html).not.toContain('<img src=x');
+  });
+
+  it('refuse ce que la signature refuserait, sans rien écrire', async () => {
+    const sans = await adherent({}, { accord: false });
+    expect(await apercu(sans)).toMatchObject({ statut: 403, corps: { error: { code: 'REQUEST_REQUIRED' } } });
+    await rienEcrit(sans);
+
+    const max = await adherent();
+    const cas = [
+      [commandeValide({ signed: undefined, expectedTotalCents: 1700 }), 409, 'SEASON_CHANGED'],
+      [commandeValide({ signed: undefined, lines: [{ productId: s.confiture.id, dateId: s.passee.id, quantity: 1 }], expectedTotalCents: 450 }), 409, 'SEASON_CHANGED'],
+      [commandeValide({ signed: undefined, seasonId: s.autre.id }), 409, 'SEASON_CHANGED'],
+      [commandeValide({ signed: undefined, lines: [] }), 400, undefined],
+      [commandeValide({ signed: undefined, paymentMethod: 'CASH' }), 400, undefined],
+    ];
+    for (const [body, attendu, code] of cas) {
+      const { statut, corps } = await apercu(max, body);
+      expect(statut).toBe(attendu);
+      expect(corps.error.code).toBe(code);
+    }
+    expect((await apercu(max, commandeValide({ signed: undefined }), 'oeufs')).statut).toBe(409);
+    await rienEcrit(max);
+
+    const nina = await adherent();
+    await enAttente(nina);
+    const bloquee = await apercu(nina);
+    expect(bloquee.statut).toBe(409);
+    expect(bloquee.corps.error.message).toBe('Vous avez déjà une commande en attente pour cette saison : retirez-la pour en envoyer une autre');
+
+    const non = await adherent({ emailVerified: false });
+    expect((await apercu(non)).statut).toBe(403);
+  });
+
+  it('ne demande pas la case : l\'aperçu vient avant elle', async () => {
+    const lia = await adherent();
+    for (const signed of [undefined, false, true]) {
+      expect((await apercu(lia, commandeValide({ signed }))).statut).toBe(200);
+    }
+    await rienEcrit(lia);
   });
 });

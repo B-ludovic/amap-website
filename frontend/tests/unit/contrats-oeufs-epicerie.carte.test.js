@@ -187,7 +187,7 @@ describe('Carte des autres contrats', () => {
       expect(vue.items[1]).toEqual({
         slug: 'epicerie',
         label: 'Contrat épicerie',
-        availability: 'Contrat accepté',
+        availability: 'Contrat validé',
         action: 'ACCEPTED',
         text: 'Contrat épicerie 2027',
         order: {

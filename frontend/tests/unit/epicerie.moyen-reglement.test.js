@@ -25,9 +25,9 @@ describe('Les écrans', () => {
       .toContain('<span className="admin-field-label">Règlement</span> <div className="admin-fact-value"> {paymentTerms(order, season.chequePayee)} </div>');
   });
 
-  it('la page du contrat accepté dit le moyen à l\'adhérent', () => {
+  it('la page du contrat validé dit le moyen à l\'adhérent', () => {
     expect(lire('src/app/compte/contrats/[slug]/page.js'))
-      .toContain('c’est votre contrat avec elle, réglé en {paymentTerms(order, order.season.chequePayee)}. Pour la modifier,');
+      .toContain('contrat avec la ferme, réglé en {paymentTerms(order, order.season.chequePayee)}. Pour le modifier,');
   });
 
   it('plus aucun écran épicerie n\'écrit des chèques sans regarder le moyen', () => {

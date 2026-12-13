@@ -6,6 +6,7 @@ import {
   getAllExtraContractRequests,
   updateExtraContractRequestStatus,
   getOpenSeason,
+  previewExtraContractOrder,
   createExtraContractOrder,
   getMyExtraContractOrders,
   withdrawExtraContractOrder,
@@ -26,6 +27,7 @@ router.get('/me/orders', authMiddleware, getMyExtraContractOrders);
 router.post('/me/orders/:id/withdraw', authMiddleware, withdrawExtraContractOrder);
 router.get('/me/orders/:id/contract', authMiddleware, downloadMyExtraContract);
 router.get('/:slug/season', authMiddleware, getOpenSeason);
+router.post('/:slug/orders/preview', authMiddleware, previewExtraContractOrder);
 router.post('/:slug/orders', authMiddleware, createExtraContractOrder);
 
 // Routes admin : intérêts

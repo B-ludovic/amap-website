@@ -152,7 +152,8 @@ export function prepareExtraContractData(order) {
 
     notes: order.notes ?? '',
 
-    contractCity: ville,
+    // Lieu et date de la signature : vides dans l'aperçu, avant la validation.
+    contractCity: order.processedAt ? ville : '',
     contractDate: order.processedAt ? parisNumericDate(order.processedAt) : '',
   };
 }
