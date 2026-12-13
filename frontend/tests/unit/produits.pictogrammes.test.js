@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { getProductIcon } from '../../src/constants/productIcons.js';
+import { getProductIcon, getProduceTerm } from '../../src/constants/productIcons.js';
 
 const PUBLIC = fileURLToPath(new URL('../../public', import.meta.url));
 
@@ -32,4 +32,25 @@ describe('Pictogrammes des produits du catalogue', () => {
       expect(getProductIcon(nom)).toBeNull();
     },
   );
+
+  it.each(['Paleron de bœuf', 'Bœuf haché', 'Bavette de bœuf', 'Bouillon de volaille', 'Caille', 'Jamais'])(
+    '%s ne reçoit pas le pictogramme d’un mot qu’il contient sans le commencer',
+    (nom) => {
+      expect(getProductIcon(nom)).toBeNull();
+    },
+  );
+
+  it.each([
+    ['Œufs fermiers', '/icons/oeuf.svg'],
+    ['Poivron corne de bœuf', '/icons/poivron.svg'],
+    ["Huile d'olive", '/icons/olive.svg'],
+    ['Mini-carottes', '/icons/carotte.svg'],
+    ['Tomates cerises', '/icons/tomate.svg'],
+  ])('%s garde son pictogramme, le motif commençant un mot', (nom, chemin) => {
+    expect(getProductIcon(nom)).toBe(chemin);
+  });
+
+  it('ne tire pas « oeuf » du titre du pot-au-feu de bœuf', () => {
+    expect(getProduceTerm('Pot-au-feu de bœuf aux légumes d\'hiver')).toBeNull();
+  });
 });
