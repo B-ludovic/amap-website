@@ -39,9 +39,10 @@ describe('Retrait de la pause', () => {
     expect(tableau).toContain('<span className="admin-next-row-label">Paniers à préparer</span> <span className="admin-next-row-value">{stats.activeSubscriptions}</span> </div> <div className="admin-next-row"> <span className="admin-next-row-label">Bénévoles inscrits</span>');
   });
 
-  it('le README annonce le renouvellement aux contrats actifs', () => {
+  it('le README ne parle plus que de contrats en attente ou actifs', () => {
     const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8');
     expect(readme).toContain('chaque contrat actif qui finit le 31 décembre reçoit une fois');
+    expect(readme).toContain('un adhérent qui a déjà un contrat en attente ou actif sur la même période');
   });
 
   it('l’équipe n’a plus de bouton pour mettre en pause ou reprendre', () => {
