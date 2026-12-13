@@ -65,6 +65,8 @@ const PRODUCT_ICONS = [
   ['framboise', '/icons/myrtille.svg'],
   ['myrtille', '/icons/myrtille.svg'],
   ['mure', '/icons/myrtille.svg'],
+  ['cassis', '/icons/myrtille.svg'],
+  ['groseille', '/icons/myrtille.svg'],
   ['raisin', '/icons/raisins.svg'],
   ['poire', '/icons/poire.svg'],
   ['pomme', '/icons/pomme.svg'],
@@ -112,6 +114,10 @@ export const getProductIcon = (name) => {
   const found = findEntry(name);
   return found ? found[1] : null;
 };
+
+// Vignette d'une recette sans photo : le premier de ses ingrédients qui a un pictogramme
+export const getRecipeIcon = (recipe) =>
+  (recipe?.extendedIngredients || []).map(({ name }) => getProductIcon(name)).find(Boolean) ?? null;
 
 // Fruit ou légume reconnu — y compris ceux qui n'ont pas de pictogramme
 export const isProduce = (name) => findEntry(name) !== null;

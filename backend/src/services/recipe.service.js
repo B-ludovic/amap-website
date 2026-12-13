@@ -148,6 +148,7 @@ class RecipeService {
             image: recipe.image,
             readyInMinutes: recipe.readyInMinutes,
             servings: recipe.servings,
+            extendedIngredients: recipe.extendedIngredients,
             ...this.mealMeta(recipe)
         };
     }

@@ -15,6 +15,9 @@ const ATTENDUS = [
   ['Pourpier', '/icons/pourpier.png'],
   ['Scorsonère', '/icons/scorsonere.png'],
   ['Topinambour', '/icons/topinambour.png'],
+  ['Cassis', '/icons/myrtille.svg'],
+  ['Groseille', '/icons/myrtille.svg'],
+  ['Groseille à maquereau', '/icons/myrtille.svg'],
 ];
 
 describe('Pictogrammes des produits du catalogue', () => {

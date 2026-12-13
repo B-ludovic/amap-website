@@ -8,6 +8,7 @@ import api from '../../lib/api';
 import logger from '../../lib/logger';
 import { SEASONAL_VEGETABLES, SEASON_LABELS, RECIPE_QUERY_MAX_LENGTH, getCurrentSeason } from '../../constants/recipes';
 import { getProductIcon, PRODUCT_CATEGORY_LABELS } from '../../constants/productIcons';
+import RecipeVisual from '../../components/common/RecipeVisual';
 import '../../styles/public/weekly-basket.css';
 
 /* Dates formatées à la main : Intl n'emploie pas les mêmes espaces côté
@@ -449,13 +450,7 @@ export default function WeeklyBasketPublicPage() {
                       href={`/recettes/${recipe.id}`}
                       className="recipe-card"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- image de recette, laissée hors de l'optimiseur pour épargner le quota d'images de Vercel. */}
-                      <img
-                        className="recipe-card-image"
-                        src={recipe.image}
-                        alt={recipe.title}
-                        loading="lazy"
-                      />
+                      <RecipeVisual recipe={recipe} className="recipe-card-image" loading="lazy" />
                       <div className="recipe-card-body">
                         <h3 className="recipe-card-title">{recipe.title}</h3>
                         {tags && <div className="recipe-card-tags">{tags}</div>}
