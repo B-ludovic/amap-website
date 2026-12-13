@@ -112,6 +112,14 @@ export function parisMonthYear(value) {
   return `${MONTHS[paris.getUTCMonth()]} ${paris.getUTCFullYear()}`;
 }
 
+/* « 45 min », « 60 min », « 1 h 05 », « 2 h » — durée d'une recette */
+export function cookingTime(minutes) {
+  if (!Number.isInteger(minutes) || minutes <= 0) return '—';
+  if (minutes <= 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return rest ? `${Math.floor(minutes / 60)} h ${pad(rest)}` : `${minutes / 60} h`;
+}
+
 /* « 08/2026 » — ancienneté d'un adhérent */
 export function monthYear(value) {
   const date = toDate(value);

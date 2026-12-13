@@ -268,10 +268,13 @@
 
 /* ---------- Colonne de droite ---------- */
 
+/* Le header du site est collant sur 76px : la carte se cale en dessous */
 .basket-aside {
   display: grid;
   gap: 20px;
   align-content: start;
+  position: sticky;
+  top: 104px;
 }
 
 .basket-formula-head {
@@ -712,6 +715,7 @@
   }
 
   .basket-aside {
+    position: static;
     max-width: 520px;
   }
 

@@ -11,7 +11,7 @@ const isSearchTerm = (value) => typeof value === 'string' && value.length <= MAX
 
 export const searchRecipes = async (req, res, next) => {
   try {
-    const { query, queryEn } = req.query;
+    const { query } = req.query;
 
     if (!query) {
       return res.status(httpStatusCodes.BAD_REQUEST).json({
@@ -20,14 +20,14 @@ export const searchRecipes = async (req, res, next) => {
       });
     }
 
-    if (!isSearchTerm(query) || (queryEn !== undefined && !isSearchTerm(queryEn))) {
+    if (!isSearchTerm(query)) {
       return res.status(httpStatusCodes.BAD_REQUEST).json({
         success: false,
         message: `La recherche est limitée à ${MAX_QUERY_LENGTH} caractères`,
       });
     }
 
-    const recipes = await recipeService.searchRecipes(query, 12, queryEn || null);
+    const recipes = await recipeService.searchRecipes(query, 12);
 
     res.json({
       success: true,
@@ -42,8 +42,7 @@ export const getRecipeById = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    // TheMealDB n'attribue que des identifiants numériques. Sans zéro de tête,
-    // une fiche n'a qu'une clé de cache : « 052772 » ne la retraduit pas.
+    // Les recettes sont numérotées à partir de 1, sans zéro de tête.
     if (!/^[1-9]\d*$/.test(id)) {
       return res.status(httpStatusCodes.BAD_REQUEST).json({
         success: false,
@@ -64,7 +63,7 @@ export const getRecipeById = async (req, res, next) => {
 
 export const findRecipesByIngredients = async (req, res, next) => {
   try {
-    const { ingredients, number, queryEn } = req.query;
+    const { ingredients, number } = req.query;
 
     if (!ingredients) {
       return res.status(httpStatusCodes.BAD_REQUEST).json({
@@ -73,14 +72,13 @@ export const findRecipesByIngredients = async (req, res, next) => {
       });
     }
 
-    if (!isSearchTerm(ingredients) || (queryEn !== undefined && !isSearchTerm(queryEn))) {
+    if (!isSearchTerm(ingredients)) {
       return res.status(httpStatusCodes.BAD_REQUEST).json({
         success: false,
         message: `La recherche est limitée à ${MAX_QUERY_LENGTH} caractères`,
       });
     }
 
-    // Chaque ingrédient coûte une traduction, chaque recette une fiche et une traduction.
     const ingredientsList = ingredients.split(',').map(i => i.trim()).filter(Boolean);
     if (ingredientsList.length === 0 || ingredientsList.length > MAX_INGREDIENTS) {
       return res.status(httpStatusCodes.BAD_REQUEST).json({
@@ -97,7 +95,7 @@ export const findRecipesByIngredients = async (req, res, next) => {
       });
     }
 
-    const recipes = await recipeService.findByIngredients(ingredientsList, count, queryEn || null);
+    const recipes = await recipeService.findByIngredients(ingredientsList, count);
 
     res.json({
       success: true,

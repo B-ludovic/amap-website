@@ -139,14 +139,14 @@ export default function WeeklyBasketPublicPage() {
     }
   }, [basket, fetchRecipeSuggestions]);
 
-  const handleSearch = async (query, queryEn = null, mode = null) => {
+  const handleSearch = async (query, mode = null) => {
     const effectiveMode = mode ?? searchMode;
     setLoadingRecipes(true);
     setAppliedQuery(query);
     try {
       const response = effectiveMode === 'ingredients'
-        ? await api.recipes.findByIngredients(query, queryEn)
-        : await api.recipes.search(query, queryEn);
+        ? await api.recipes.findByIngredients(query)
+        : await api.recipes.search(query);
       setRecipes(response.data || []);
     } catch (error) {
       logger.error('Erreur recherche:', error);
@@ -170,7 +170,7 @@ export default function WeeklyBasketPublicPage() {
     setSearchQuery(veg.queryFr);
     setActivePillId(veg.id);
     setSearchMode('ingredients');
-    handleSearch(veg.queryFr, veg.queryEn, 'ingredients');
+    handleSearch(veg.queryFr, 'ingredients');
   };
 
   const handleReset = () => {
@@ -449,7 +449,7 @@ export default function WeeklyBasketPublicPage() {
                       href={`/recettes/${recipe.id}`}
                       className="recipe-card"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- image TheMealDB, laissée hors de l'optimiseur pour épargner le quota d'images de Vercel. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element -- image de recette, laissée hors de l'optimiseur pour épargner le quota d'images de Vercel. */}
                       <img
                         className="recipe-card-image"
                         src={recipe.image}

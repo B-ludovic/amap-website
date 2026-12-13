@@ -166,7 +166,7 @@ export default function RecipeDetailClient() {
 
       <section className="recipe-hero">
         <div className="recipe-hero-visual">
-          {/* eslint-disable-next-line @next/next/no-img-element -- image TheMealDB, laissée hors de l'optimiseur pour épargner le quota d'images de Vercel. */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- image de recette, laissée hors de l'optimiseur pour épargner le quota d'images de Vercel. */}
           <img src={recipe.image} alt={recipe.title} />
           {recipe.isVegetarian && (
             <span className="badge-veggie recipe-hero-badge">
@@ -317,7 +317,7 @@ export default function RecipeDetailClient() {
                 const meta = [other.categoryLabel, other.areaLabel].filter(Boolean);
                 return (
                   <Link key={other.id} href={`/recettes/${other.id}`} className="recipe-card">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- image TheMealDB, laissée hors de l'optimiseur pour épargner le quota d'images de Vercel. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element -- image de recette, laissée hors de l'optimiseur pour épargner le quota d'images de Vercel. */}
                     <img
                       className="recipe-card-image"
                       src={other.image}

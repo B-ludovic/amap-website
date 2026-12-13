@@ -49,7 +49,7 @@ contact) peuvent être indexées et utilisées à des fins d'information et de r
 - /api — Endpoints API (données brutes)
 - /auth — Pages d'authentification
 - /compte — Espace membre personnel
-- /recettes/[id] — Fiches recettes traduites depuis TheMealDB : contenu tiers, non indexé
+- /recettes/[id] — Fiches recettes, non indexées pour l'instant
 
 ## Utilisation du contenu
 Ce contenu est fourni à des fins d'information publique sur l'agriculture locale et les circuits

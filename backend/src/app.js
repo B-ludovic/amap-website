@@ -198,9 +198,8 @@ const webhookLimiter = limiteur('webhook Brevo', {
 
 /* Rate limiting — recettes
 
-   Routes publiques dont chaque requête part en appels sortants vers Google
-   Translate et TheMealDB : le plafond protège surtout l'adresse IP du backend
-   d'un blocage par ces services. Le serveur Next lit aussi la fiche, pour ses
+   Routes publiques, servies sans appel sortant : le plafond borne ce qu'une
+   même adresse peut demander. Le serveur Next lit aussi la fiche, pour ses
    seules métadonnées : un refus ne lui coûte que le titre de l'onglet. */
 const recipeLimiter = limiteur('recettes', {
   windowMs: 15 * 60 * 1000, // 15 minutes

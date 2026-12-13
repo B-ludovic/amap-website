@@ -32,10 +32,7 @@ export async function generateMetadata({ params }) {
   return {
     title: recipe.title,
     description,
-    /* Les fiches viennent de TheMealDB, traduites : les indexer reviendrait à
-       publier sous notre domaine des milliers de pages dont le contenu existe
-       déjà ailleurs, et à diluer sur elles l'autorité qui doit aller à l'AMAP
-       de Clamart. Les moteurs suivent les liens sans retenir la page. */
+    // Pas d'indexation tant que les fiches n'ont pas leur image : à revoir avec elles.
     robots: { index: false, follow: true },
     /* Une liste d'images vide n'est pas une absence de consigne : elle écrase la
        vignette du site et la recette part sans aperçu. La clé se tait plutôt. */

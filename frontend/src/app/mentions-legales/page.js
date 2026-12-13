@@ -24,7 +24,7 @@ export default function MentionsLegalesPage() {
       <section className="legal-hero">
         <div className="eyebrow">Informations légales</div>
         <h1 className="legal-title">Mentions légales</h1>
-        <p className="legal-date">Dernière mise à jour : 12 décembre 2026</p>
+        <p className="legal-date">Dernière mise à jour : 13 décembre 2026</p>
       </section>
 
       <section className="legal-body">
@@ -251,24 +251,6 @@ export default function MentionsLegalesPage() {
               Ce site fait appel à des services externes pour certaines fonctionnalités.
             </p>
             <dl className="def-list legal-thirds">
-              <div className="def-row">
-                <dt className="def-label-strong">TheMealDB</dt>
-                <dd className="def-value">
-                  Base de données de recettes. Les recherches d&apos;ingrédients sont
-                  transmises à ce service ; aucune donnée personnelle n&apos;est envoyée.{' '}
-                  <a href="https://www.themealdb.com" target="_blank" rel="noopener noreferrer">
-                    themealdb.com
-                  </a>
-                </dd>
-              </div>
-              <div className="def-row">
-                <dt className="def-label-strong">Google Translate</dt>
-                <dd className="def-value">
-                  Utilisé côté serveur pour traduire les noms de recettes et
-                  d&apos;ingrédients. Les termes de recherche peuvent transiter par les
-                  serveurs de Google ; aucune donnée personnelle n&apos;est transmise.
-                </dd>
-              </div>
               <div className="def-row">
                 <dt className="def-label-strong">Brevo</dt>
                 <dd className="def-value">
