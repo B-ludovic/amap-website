@@ -12,23 +12,32 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { appeler } from '../helpers/expressFactice.js';
 
-const { scenario, etat, notifications } = vi.hoisted(() => ({
+const { scenario, etat, notifications, journal } = vi.hoisted(() => ({
   scenario: {},
   etat: { panier: null },
   notifications: [],
+  journal: [],
 }));
 
 /* La diffusion elle-même a son fichier (panier.notification.test.js). Ici on ne
    vérifie qu'une chose à son sujet : combien de fois elle est déclenchée. */
 vi.mock('../../src/services/weeklyBasketDispatch.service.js', () => ({
-  reserverNotification: async () => true,
-  destinatairesRestants: async () => scenario.abonnes.map((a) => a.user),
+  reserverNotification: async () => {
+    scenario.reservations += 1;
+    return true;
+  },
+  destinatairesRestants: async () => {
+    scenario.lectures += 1;
+    return scenario.abonnes.map((a) => a.user);
+  },
   lancerNotification: ({ basket, recipients }) => {
     notifications.push({ basketId: basket.id, destinataires: recipients.length });
   },
 }));
 
-vi.mock('../../src/services/audit.service.js', () => ({ logAudit: async () => {} }));
+vi.mock('../../src/services/audit.service.js', () => ({
+  logAudit: async (req, action, niveau, cible, details) => { journal.push({ action, details }); },
+}));
 
 vi.mock('../../src/config/database.js', () => ({
   prisma: {
@@ -76,6 +85,8 @@ const abonnes = (nombre) => Array.from({ length: nombre }, (_, i) => ({
 function poserScenario({ isPublished = false, items = [{ id: 'item-1' }], nombreAbonnes = 180 } = {}) {
   scenario.porte = null;
   scenario.abonnes = abonnes(nombreAbonnes);
+  scenario.reservations = 0;
+  scenario.lectures = 0;
 
   etat.panier = {
     id: 'panier-0001',
@@ -89,6 +100,7 @@ function poserScenario({ isPublished = false, items = [{ id: 'item-1' }], nombre
 
 beforeEach(() => {
   notifications.length = 0;
+  journal.length = 0;
   poserScenario();
 });
 
@@ -101,6 +113,32 @@ describe('Publier un panier prévient les abonnés actifs', () => {
     expect(etat.panier.isPublished).toBe(true);
     expect(etat.panier.publishedAt).toBeInstanceOf(Date);
     expect(notifications).toEqual([{ basketId: 'panier-0001', destinataires: 180 }]);
+  });
+});
+
+describe('La case « Prévenir les abonnés par courriel »', () => {
+  it('cochée, le panier se publie et les abonnés sont prévenus', async () => {
+    const { statut } = await appeler(publishWeeklyBasket, { ...requete, body: { notify: true } });
+
+    expect(statut).toBe(200);
+    expect(notifications).toEqual([{ basketId: 'panier-0001', destinataires: 180 }]);
+    expect(journal).toEqual([{ action: 'PUBLISH_WEEKLY_BASKET', details: { recipientsCount: 180, notify: true } }]);
+  });
+
+  it('décochée, le panier se publie sans courriel ni drapeau d\'envoi', async () => {
+    const { statut } = await appeler(publishWeeklyBasket, { ...requete, body: { notify: false } });
+
+    expect(statut).toBe(200);
+    expect(etat.panier.isPublished).toBe(true);
+    expect(notifications).toHaveLength(0);
+    expect(scenario).toMatchObject({ reservations: 0, lectures: 0 });
+    expect(journal).toEqual([{ action: 'PUBLISH_WEEKLY_BASKET', details: { recipientsCount: 0, notify: false } }]);
+  });
+
+  it('seul un « false » explicite retient le courriel', async () => {
+    await appeler(publishWeeklyBasket, { ...requete, body: { notify: 'non' } });
+
+    expect(notifications).toHaveLength(1);
   });
 });
 

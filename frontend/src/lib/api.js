@@ -730,9 +730,10 @@ const api = {
       });
     },
 
-    publish: async (id) => {
+    publish: async (id, data = {}) => {
       return fetchAPI(`/weekly-baskets/${id}/publish`, {
         method: 'POST',
+        body: data,
         requiresAuth: true,
       });
     },

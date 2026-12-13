@@ -332,6 +332,8 @@ const deleteWeeklyBasket = asyncHandler(async (req, res) => {
 // PUBLIER UN PANIER HEBDOMADAIRE
 const publishWeeklyBasket = asyncHandler(async (req, res) => {
   const { id } = req.params;
+  // Seul un « false » explicite publie sans courriel.
+  const notify = req.body?.notify !== false;
 
   const basket = await prisma.weeklyBasket.findUnique({
     where: { id },
@@ -369,7 +371,7 @@ const publishWeeklyBasket = asyncHandler(async (req, res) => {
     include: itemsInclude
   });
 
-  const recipients = await destinatairesRestants(published);
+  const recipients = notify ? await destinatairesRestants(published) : [];
 
   /* La boucle quitte la requête : deux cents abonnés demandent des minutes, et
      l'administratrice ne doit pas les attendre. Son avancement s'écrit sur la
@@ -378,7 +380,7 @@ const publishWeeklyBasket = asyncHandler(async (req, res) => {
      Le drapeau se prend avant de lancer : sans lui, le job pourrait partir en
      même temps sur le même panier. S'il est déjà pris, c'est qu'une notification
      tourne — on ne la double pas. */
-  if (await reserverNotification(id)) {
+  if (notify && await reserverNotification(id)) {
     lancerNotification({ basket: published, recipients });
   }
 
@@ -389,7 +391,7 @@ const publishWeeklyBasket = asyncHandler(async (req, res) => {
     type: 'WEEKLY_BASKET',
     id,
     label: `${published.year}-S${published.weekNumber}`
-  }, { recipientsCount: recipients.length });
+  }, { recipientsCount: recipients.length, notify });
 
   res.json({
     success: true,

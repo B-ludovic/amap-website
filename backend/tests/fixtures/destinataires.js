@@ -68,8 +68,8 @@ export const panierHebdomadaire = {
   id: 'panier-de-test-0001',
   distributionDate: '2026-09-02T16:00:00.000Z',
   items: [
-    { customProductName: 'Courgettes' },
-    { product: { name: 'Tomates anciennes' } },
+    { customProductName: 'Courgettes', basketSizes: ['SMALL', 'LARGE'] },
+    { product: { name: 'Tomates anciennes' }, basketSizes: ['SMALL', 'LARGE'] },
   ],
 };
 

@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import api from '../../../../lib/api';
 import { useModal } from '../../../../contexts/ModalContext';
 import BasketNotesModal from '../../../../components/admin/BasketNotesModal';
+import BasketPublishModal from '../../../../components/admin/BasketPublishModal';
 import { longDate } from '../../../../lib/format';
 import {
   BOTH_SIZES,
@@ -59,6 +60,7 @@ export default function AdminBasketStallPage() {
   const [pending, setPending] = useState(false);
   const [customName, setCustomName] = useState('');
   const [editingNotes, setEditingNotes] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   // Un geste à la fois : un second clic pendant l'aller-retour ajouterait le produit deux fois.
   const pendingRef = useRef(false);
 
@@ -123,22 +125,6 @@ export default function AdminBasketStallPage() {
     });
   };
 
-  const handlePublish = () => {
-    showConfirm(
-      'Publier le panier',
-      `Publier la semaine ${basket.weekNumber} ? Les adhérents actifs en seront informés par email.`,
-      async () => {
-        try {
-          await api.weeklyBaskets.publish(basket.id);
-          showSuccess('Panier publié', 'Les adhérents ont été prévenus.');
-          await reloadBasket();
-        } catch (error) {
-          showError('Erreur', error.message);
-        }
-      }
-    );
-  };
-
   const handleDelete = () => {
     showConfirm(
       'Supprimer le panier',
@@ -195,7 +181,7 @@ export default function AdminBasketStallPage() {
         </div>
         <div className="admin-basket-head-actions">
           {!basket.isPublished && (
-            <button type="button" className="admin-btn-forest" onClick={handlePublish}>
+            <button type="button" className="admin-btn-forest" onClick={() => setPublishing(true)}>
               Publier le panier
             </button>
           )}
@@ -297,6 +283,17 @@ export default function AdminBasketStallPage() {
           </section>
         )}
       </div>
+
+      {publishing && (
+        <BasketPublishModal
+          basket={basket}
+          onClose={() => setPublishing(false)}
+          onPublished={() => {
+            setPublishing(false);
+            reloadBasket();
+          }}
+        />
+      )}
 
       {editingNotes && (
         <BasketNotesModal

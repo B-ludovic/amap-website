@@ -73,6 +73,9 @@ const AMAP_EMAIL = CONTACT_EMAIL;
 // Les mêmes mots que l'espace adhérent et l'écran des utilisateurs.
 const ROLE_LABELS = { MEMBER: 'Adhérent', VOLUNTEER: 'Bénévole', ADMIN: 'Administrateur' };
 
+const BASKET_SIZE_ORDER = ['SMALL', 'LARGE'];
+const BASKET_LIST_TITLES = { SMALL: 'Contenu de votre petit panier', LARGE: 'Contenu de votre grand panier' };
+
 /* Deux portes pour deux publics : l'adhérent a un espace, le candidat
    producteur n'a pas de compte — l'y envoyer serait une porte fermée. */
 const droitsViaEspace = () =>
@@ -1157,15 +1160,26 @@ class EmailService {
         weekday: 'long', day: 'numeric', month: 'long'
       });
 
-      const productsHtml = basket.items.map(item => {
-        const name = item.product?.name || item.customProductName || 'Produit';
-        return `<li>${escapeHtml(name)}</li>`;
-      }).join('');
+      const productHtml = (item) => `<li>${escapeHtml(item.product?.name || item.customProductName || 'Produit')}</li>`;
 
       for (let i = 0; i < recipients.length; i += batchSize) {
         const batch = recipients.slice(i, i + batchSize);
 
         for (const recipient of batch) {
+          // Chacun reçoit la liste de sa formule ; sans formule connue, les deux.
+          const lists = BASKET_SIZE_ORDER
+            .filter((size) => (recipient.basketSizes ?? BASKET_SIZE_ORDER).includes(size))
+            .map((size) => ({ size, items: basket.items.filter((item) => item.basketSizes.includes(size)) }))
+            .filter((list) => list.items.length > 0);
+          const count = new Set(lists.flatMap((list) => list.items)).size;
+          const listsHtml = lists.map((list) => `
+                  <div class="basket-box">
+                    <p class="basket-title">${BASKET_LIST_TITLES[list.size]}</p>
+                    <ul class="product-list">
+                      ${list.items.map(productHtml).join('')}
+                    </ul>
+                  </div>`).join('');
+
           const envoi = await this.#send({
             from: EMAIL_FROM,
             to: recipient.email,
@@ -1175,16 +1189,10 @@ class EmailService {
               eyebrow: 'Panier de la semaine',
               /* Ce que le sujet ne dit pas : combien de produits, et le geste à
                  faire avant de partir. Le sujet donne déjà la date. */
-              preheader: `${basket.items.length} produit${basket.items.length > 1 ? 's' : ''} de saison vous attendent — pensez à vos sacs et cabas.`,
+              preheader: `${count} produit${count > 1 ? 's' : ''} de saison vous attendent — pensez à vos sacs et cabas.`,
               content: `
                   <p>Bonjour ${escapeHtml(recipient.firstName)},</p>
-                  <p>Le panier de la semaine est prêt. Voici ce que nos producteurs ont récolté pour votre distribution du <strong>${distDate}</strong> :</p>
-                  <div class="basket-box">
-                    <p class="basket-title">Contenu du panier</p>
-                    <ul class="product-list">
-                      ${productsHtml}
-                    </ul>
-                  </div>
+                  <p>Le panier de la semaine est prêt. Voici ce que nos producteurs ont récolté pour votre distribution du <strong>${distDate}</strong> :</p>${listsHtml}
                   <p style="font-size:13px; text-align:center;">
                     Le contenu peut varier légèrement, au gré des aléas de dernière minute à la récolte.
                   </p>

@@ -103,6 +103,7 @@ const dans = (ms) => new Date(Date.now() + ms);
 
 const abonnes = (nombre) => Array.from({ length: nombre }, (_, i) => ({
   status: 'ACTIVE',
+  basketSize: 'SMALL',
   startDate: ilYA(30 * 24 * HEURES),
   endDate: dans(300 * 24 * HEURES),
   user: { firstName: 'Adhérent', email: `adherent${i}@example.org` },
@@ -125,7 +126,7 @@ function poserBase({
     notifiedCount: 0,
     notifyFailedCount: 0,
     notifyingSince,
-    items: [{ id: 'item-1' }],
+    items: [{ id: 'item-1', basketSizes: ['SMALL', 'LARGE'] }],
   }];
   base.abonnements = abonnes(nombreAbonnes);
   base.traces = traces;
@@ -214,6 +215,43 @@ describe('Qui reste à prévenir', () => {
     poserBase({ traces: [{ kind: 'WEEKLY_BASKET', status: 'SENT', ref: 'panier-9999', to: 'adherent0@example.org' }] });
 
     expect(await destinatairesRestants(base.paniers[0])).toHaveLength(5);
+  });
+});
+
+describe('Chacun reçoit sa formule', () => {
+  const formule = (i, basketSize) => ({ ...base.abonnements[i], basketSize });
+
+  it('porte la formule de son contrat', async () => {
+    base.abonnements[0] = formule(0, 'LARGE');
+
+    const restants = await destinatairesRestants(base.paniers[0]);
+
+    expect(restants.find((r) => r.email === 'adherent0@example.org').basketSizes).toEqual(['LARGE']);
+    expect(restants.find((r) => r.email === 'adherent1@example.org').basketSizes).toEqual(['SMALL']);
+  });
+
+  it('une adresse aux deux formules reçoit un seul message, qui les porte toutes deux', async () => {
+    base.abonnements.push({ ...formule(2, 'LARGE'), user: { firstName: 'Adhérent', email: 'adherent2@example.org' } });
+
+    const restants = await destinatairesRestants(base.paniers[0]);
+
+    expect(restants.filter((r) => r.email === 'adherent2@example.org').map((r) => r.basketSizes)).toEqual([['SMALL', 'LARGE']]);
+  });
+
+  it('personne d\'une formule vide cette semaine', async () => {
+    base.paniers[0].items = [{ id: 'item-1', basketSizes: ['LARGE'] }];
+    base.abonnements[3] = formule(3, 'LARGE');
+
+    expect((await destinatairesRestants(base.paniers[0])).map((r) => r.email)).toEqual(['adherent3@example.org']);
+  });
+
+  it('la reprise ne s\'acharne pas sur une formule vide', async () => {
+    poserBase({ notifyingSince: ilYA(2 * HEURES) });
+    base.paniers[0].items = [{ id: 'item-1', basketSizes: ['LARGE'] }];
+
+    await reprendreNotificationsPaniers();
+
+    expect(envois).toHaveLength(0);
   });
 });
 

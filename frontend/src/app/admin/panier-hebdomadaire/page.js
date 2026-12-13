@@ -75,22 +75,6 @@ export default function AdminWeeklyBasketPage() {
       .catch(() => {});
   }, [page, filter, fetchAll]);
 
-  const handlePublish = (basket) => {
-    showConfirm(
-      'Publier le panier',
-      `Publier la semaine ${basket.weekNumber} ? Les adhérents actifs en seront informés par email.`,
-      async () => {
-        try {
-          await api.weeklyBaskets.publish(basket.id);
-          showSuccess('Panier publié', 'Les adhérents ont été prévenus.');
-          fetchAll(page, filter);
-        } catch (error) {
-          showError('Erreur', error.message);
-        }
-      }
-    );
-  };
-
   const handleDelete = (basket) => {
     showConfirm(
       'Supprimer le panier',
@@ -230,7 +214,7 @@ export default function AdminWeeklyBasketPage() {
                     {/* Publier envoie un email à tous les abonnés actifs : sans
                         cette ligne, rien à l'écran ne distingue une annonce
                         partie de bout en bout d'une annonce interrompue. */}
-                    {basket.isPublished && (
+                    {basket.isPublished && (basket.notifiedCount > 0 || basket.notifyFailedCount > 0 || basket.notifyingSince) && (
                       <span className="admin-mono-label">
                         {basket.notifiedCount} {plural(basket.notifiedCount, 'abonné prévenu', 'abonnés prévenus')}
                         {basket.notifyingSince && ' pour l\'instant'}
@@ -247,18 +231,6 @@ export default function AdminWeeklyBasketPage() {
                     <Link href={`/admin/panier-hebdomadaire/${basket.id}`} className="admin-btn-link">
                       Composition
                     </Link>
-                    {!basket.isPublished && (
-                      <>
-                        <span className="admin-basket-card-sep">·</span>
-                        <button
-                          type="button"
-                          className="admin-btn-link admin-btn-link-publish"
-                          onClick={() => handlePublish(basket)}
-                        >
-                          Publier
-                        </button>
-                      </>
-                    )}
                     <span className="admin-basket-card-end">
                       <button
                         type="button"

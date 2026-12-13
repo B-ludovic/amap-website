@@ -84,10 +84,6 @@
   flex-wrap: wrap;
 }
 
-.admin-basket-card-sep {
-  color: var(--border-rule);
-}
-
 .admin-basket-card-end {
   margin-left: auto;
 }
@@ -256,6 +252,20 @@
 
 .admin-stall-custom-row .admin-input {
   flex: 1 1 14em;
+}
+
+/* FENÊTRE DE PUBLICATION */
+.admin-basket-publish-lead {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.admin-basket-publish-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: var(--line-height-normal);
+  color: var(--text-light);
 }
 
 @media (max-width: 1100px) {
