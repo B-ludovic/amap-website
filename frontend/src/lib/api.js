@@ -1435,15 +1435,13 @@ const api = {
 
   // Recettes
   recipes: {
-    search: async (query, queryEn = null) => {
+    search: async (query) => {
       const params = new URLSearchParams({ query });
-      if (queryEn) params.set('queryEn', queryEn);
       return fetchAPI(`/recipes/search?${params}`, { requiresAuth: false });
     },
 
-    findByIngredients: async (ingredients, queryEn = null) => {
+    findByIngredients: async (ingredients) => {
       const params = new URLSearchParams({ ingredients });
-      if (queryEn) params.set('queryEn', queryEn);
       return fetchAPI(`/recipes/ingredients?${params}`, { requiresAuth: false });
     },
 

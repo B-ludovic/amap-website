@@ -28,8 +28,12 @@ describe('Mentions légales', () => {
     expect(page).not.toMatch(/jamais transmises|destinées uniquement/);
   });
 
-  it('datent leur dernière mise à jour du 12 décembre 2026', () => {
-    expect(page).toContain('<p className="legal-date">Dernière mise à jour : 12 décembre 2026</p>');
+  it('datent leur dernière mise à jour du 13 décembre 2026', () => {
+    expect(page).toContain('<p className="legal-date">Dernière mise à jour : 13 décembre 2026</p>');
+  });
+
+  it('ne nomment plus TheMealDB ni Google Translate, que les recettes n\'appellent plus', () => {
+    expect(page).not.toMatch(/mealdb|translate/i);
   });
 
   it('disent où sont les serveurs des hébergeurs et que ces sociétés peuvent traiter les données aux États-Unis', () => {

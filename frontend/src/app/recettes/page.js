@@ -4,8 +4,16 @@ import { useState } from 'react';
 import { Search, Clock, Users, ChefHat } from 'lucide-react';
 import { useModal } from '../../contexts/ModalContext';
 import api from '../../lib/api';
+import { cookingTime } from '../../lib/format';
 import Link from 'next/link';
 import '../../styles/public/recipes.css';
+
+const SUGGESTIONS = [
+    { label: 'Velouté', query: 'velouté' },
+    { label: 'Tarte', query: 'tarte' },
+    { label: 'Gratin', query: 'gratin' },
+    { label: 'Salade', query: 'salade' },
+];
 
 export default function RecipesPage() {
     const [query, setQuery] = useState('');
@@ -13,23 +21,32 @@ export default function RecipesPage() {
     const [loading, setLoading] = useState(false);
     const { showError } = useModal();
 
-    const handleSearch = async (e) => {
-        e.preventDefault();
-
-        if (!query.trim()) {
+    const runSearch = async (term) => {
+        if (!term.trim()) {
             showError('Erreur', 'Veuillez entrer un terme de recherche.');
             return;
         }
 
         try {
             setLoading(true);
-            const response = await api.recipes.search(query);
+            const response = await api.recipes.search(term);
             setRecipes(response.data);
         } catch (error) {
             showError('Erreur', 'Une erreur est survenue lors de la recherche.');
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleSearch = (e) => {
+        e.preventDefault();
+        runSearch(query);
+    };
+
+    // L'état de la barre ne change qu'au rendu suivant : le bouton cherche son propre mot.
+    const handleSuggestion = (term) => {
+        setQuery(term);
+        runSearch(term);
     };
 
     return (
@@ -54,7 +71,7 @@ export default function RecipesPage() {
                             <input
                                 id="search-recettes"
                                 type="text"
-                                placeholder="Rechercher une recette (ex: soupe de légumes)..."
+                                placeholder="Rechercher une recette (ex : velouté de poireaux)..."
                                 value={query}
                                 onChange={(e) => setQuery(e.target.value)}
                             />
@@ -67,18 +84,11 @@ export default function RecipesPage() {
                     <div className="search-suggestions">
                         <p>Suggestions :</p>
                         <div className="suggestion-tags">
-                            <button onClick={() => { setQuery('soupe légumes'); handleSearch({ preventDefault: () => { } }); }}>
-                                Soupe de légumes
-                            </button>
-                            <button onClick={() => { setQuery('tarte légumes'); handleSearch({ preventDefault: () => { } }); }}>
-                                Tarte aux légumes
-                            </button>
-                            <button onClick={() => { setQuery('gratin'); handleSearch({ preventDefault: () => { } }); }}>
-                                Gratin
-                            </button>
-                            <button onClick={() => { setQuery('salade'); handleSearch({ preventDefault: () => { } }); }}>
-                                Salade
-                            </button>
+                            {SUGGESTIONS.map(({ label, query: term }) => (
+                                <button key={term} type="button" onClick={() => handleSuggestion(term)}>
+                                    {label}
+                                </button>
+                            ))}
                         </div>
                     </div>
                 </div>
@@ -105,20 +115,20 @@ export default function RecipesPage() {
                                 {recipes.map((recipe) => (
                                     <Link key={recipe.id} href={`/recettes/${recipe.id}`} className="recipe-card">
                                         <div className="recipe-image">
-                                            {/* eslint-disable-next-line @next/next/no-img-element -- image TheMealDB, laissée hors de l'optimiseur pour épargner le quota d'images de Vercel. */}
+                                            {/* eslint-disable-next-line @next/next/no-img-element -- image de recette, laissée hors de l'optimiseur pour épargner le quota d'images de Vercel. */}
                                             <img src={recipe.image} alt={recipe.title} loading="lazy" />
                                         </div>
                                         <div className="recipe-content">
                                             <h3>{recipe.title}</h3>
                                             <div className="recipe-meta">
                                                 <span className="meta-item">
-                                                        <Clock size={16} aria-hidden="true" />
-                                                        env. 30 min
-                                                    </span>
-                                                    <span className="meta-item">
-                                                        <Users size={16} aria-hidden="true" />
-                                                        2 pers.
-                                                    </span>
+                                                    <Clock size={16} aria-hidden="true" />
+                                                    {cookingTime(recipe.readyInMinutes)}
+                                                </span>
+                                                <span className="meta-item">
+                                                    <Users size={16} aria-hidden="true" />
+                                                    {recipe.servings} pers.
+                                                </span>
                                             </div>
                                         </div>
                                     </Link>
