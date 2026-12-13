@@ -319,7 +319,7 @@ export const RejectProducerAccessSchema = z.object({
   adminNotes: texteFacultatif(2000, 'Notes'),
 });
 
-const ExtraContractStatus = z.enum(['PENDING', 'IN_PROGRESS', 'ARCHIVED'], { message: 'Statut invalide' });
+const ExtraContractStatus = z.enum(['PENDING', 'IN_PROGRESS', 'APPROVED', 'REJECTED'], { message: 'Statut invalide' });
 
 export const ExtraContractFiltersSchema = z.object({
   contract: z.string().trim().min(1).max(60).optional(),

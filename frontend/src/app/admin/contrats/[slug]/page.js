@@ -73,8 +73,8 @@ export default function AdminContractPage() {
     showConfirm(
       montrer ? 'Montrer aux adhérents' : 'Éteindre le contrat',
       montrer
-        ? `« ${contract.label} » apparaîtra dans l’espace de chaque adhérent, avec le bouton pour dire son intérêt.`
-        : `« ${contract.label} » disparaîtra de l’espace des adhérents. Rien n’est effacé : ses saisons, commandes et intérêts restent, et un adhérent garde la vue sur son contrat accepté.`,
+        ? `« ${contract.label} » apparaîtra dans l’espace de chaque adhérent, avec le bouton pour faire sa demande.`
+        : `« ${contract.label} » disparaîtra de l’espace des adhérents. Rien n’est effacé : ses saisons, commandes et demandes restent, et un adhérent garde la vue sur son contrat accepté.`,
       async () => {
         const response = await run(() => api.extraContracts.updateContract(contract.slug, { isVisible: montrer }),
           montrer ? 'Le contrat est montré aux adhérents.' : 'Le contrat est éteint.');
@@ -85,7 +85,7 @@ export default function AdminContractPage() {
 
   const remove = () => showConfirm(
     'Supprimer le contrat',
-    `« ${contract.label} » sera supprimé. Un contrat qui a des saisons ou des intérêts ne se supprime pas : il s’éteint.`,
+    `« ${contract.label} » sera supprimé. Un contrat qui a des saisons ou des demandes ne se supprime pas : il s’éteint.`,
     async () => {
       const response = await run(() => api.extraContracts.deleteContract(contract.slug));
       if (response) router.push('/admin/contrats');

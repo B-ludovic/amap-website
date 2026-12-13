@@ -163,7 +163,7 @@ export const updateContract = asyncHandler(async (req, res) => {
 // SUPPRESSION (ADMIN) : seulement un contrat qui n'a encore servi à rien.
 export const deleteContract = asyncHandler(async (req, res) => {
   const contrat = await contratOu404(req.params.slug);
-  const message = 'Ce contrat a des saisons ou des intérêts : éteignez-le plutôt, rien ne sera effacé.';
+  const message = 'Ce contrat a des saisons ou des demandes : éteignez-le plutôt, rien ne sera effacé.';
 
   const saisons = await prisma.extraContractSeason.count({ where: { contractId: contrat.id } });
   const interets = await prisma.extraContractRequest.count({ where: { contractId: contrat.id } });

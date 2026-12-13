@@ -1386,6 +1386,103 @@ class EmailService {
       }),
     }, { kind: 'EXTRA_CONTRACT_ORDER_REJECTED', ref: order.id });
   }
+
+  // Demandes des autres contrats. Les notes de l'équipe ne partent jamais.
+  #pageDuContrat(demande, espace) {
+    return escapeHtml(`${process.env.FRONTEND_URL}/${espace}/contrats/${encodeURIComponent(demande.contract.slug)}`);
+  }
+
+  async sendExtraContractRequestNotice(demande) {
+    const qui = `${escapeHtml(demande.user.firstName)} ${escapeHtml(demande.user.lastName)}`;
+    const email = escapeHtml(demande.user.email);
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: AMAP_EMAIL,
+      replyTo: demande.user.email,
+      subject: `[Contrats] Nouvelle demande : ${demande.contract.label}`,
+      html: renderEmail({
+        title: 'Nouvelle demande',
+        eyebrow: 'Autres contrats',
+        content: `
+            <p><strong>${qui}</strong> demande à rejoindre «\u00a0${escapeHtml(demande.contract.label)}\u00a0».</p>
+            <div class="info-box">
+              <p><strong>Adhérent :</strong> ${qui}</p>
+              <p><strong>Email :</strong> <a href="mailto:${email}">${email}</a></p>
+              <p><strong>Reçue le :</strong> ${dateEtHeure(demande.createdAt)}</p>
+            </div>
+            <p>Acceptez, mettez à l'étude ou refusez la demande depuis la page du contrat.</p>
+            ${emailButton(this.#pageDuContrat(demande, 'admin'), 'Ouvrir les demandes')}`,
+        // Sans mention des droits : destinataire interne.
+        footerNote: 'Message automatique destiné à l\'équipe qui suit les autres contrats. Répondre à cet email écrit directement à l\'adhérent.',
+      }),
+    }, { kind: 'EXTRA_CONTRACT_REQUEST_NOTICE', ref: demande.id });
+  }
+
+  async sendExtraContractRequestInProgress(demande) {
+    return this.#send({
+      from: EMAIL_FROM,
+      to: demande.user.email,
+      subject: `${demande.contract.label} : votre demande est à l'étude`,
+      html: renderEmail({
+        title: 'Votre demande est à l\'étude',
+        content: `
+            <p>Bonjour ${escapeHtml(demande.user.firstName)},</p>
+            <p>Votre demande pour «\u00a0${escapeHtml(demande.contract.label)}\u00a0» est à l'étude : l'équipe vous répond dès que possible, par email. Vous n'avez aucune démarche à faire.</p>
+            <p>Une question ? Écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
+            <p>À bientôt,<br>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(demande.user.email, 'suite à votre demande'),
+      }),
+    }, { kind: 'EXTRA_CONTRACT_REQUEST_IN_PROGRESS', ref: demande.id });
+  }
+
+  // L'accord vaut pour la saison ouverte quand l'équipe accepte, sinon pour la prochaine.
+  async sendExtraContractRequestApproved(demande) {
+    const contrat = `«\u00a0${escapeHtml(demande.contract.label)}\u00a0»`;
+    const saison = demande.season;
+    const suite = saison
+      ? `
+            <p>Votre demande pour ${contrat} est acceptée par l'équipe : vous pouvez remplir votre contrat pour <strong>${escapeHtml(saison.label)}</strong>.</p>
+            <p>Choisissez vos produits pour chaque date de livraison depuis votre espace adhérent.</p>
+            ${emailButton(this.#pageDuContrat(demande, 'compte'), 'Remplir mon contrat')}
+            <p>Cet accord vaut pour cette saison. Pour la suivante, vous ferez une nouvelle demande.</p>`
+      : `
+            <p>Votre demande pour ${contrat} est acceptée par l'équipe.</p>
+            <p>La saison n'est pas encore ouverte : à son ouverture, le bouton «\u00a0Remplir mon contrat\u00a0» apparaîtra dans votre espace adhérent.</p>
+            ${emailButton(escapeHtml(`${process.env.FRONTEND_URL}/compte`), 'Ouvrir mon espace')}
+            <p>Cet accord vaut pour la prochaine saison. Pour la suivante, vous ferez une nouvelle demande.</p>`;
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: demande.user.email,
+      subject: `${demande.contract.label} : votre demande est acceptée`,
+      html: renderEmail({
+        title: 'Votre demande est acceptée',
+        content: `
+            <p>Bonjour ${escapeHtml(demande.user.firstName)},</p>${suite}
+            <p>Une question ? Écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
+            <p>À très bientôt,<br>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(demande.user.email, 'suite à votre demande'),
+      }),
+    }, { kind: 'EXTRA_CONTRACT_REQUEST_APPROVED', ref: demande.id });
+  }
+
+  async sendExtraContractRequestRejected(demande) {
+    return this.#send({
+      from: EMAIL_FROM,
+      to: demande.user.email,
+      subject: `${demande.contract.label} : votre demande n'a pas été retenue`,
+      html: renderEmail({
+        title: 'Votre demande n\'a pas été retenue',
+        content: `
+            <p>Bonjour ${escapeHtml(demande.user.firstName)},</p>
+            <p>Votre demande pour «\u00a0${escapeHtml(demande.contract.label)}\u00a0» n'a pas été retenue.</p>
+            <p>Vous pouvez en faire une nouvelle depuis <a href="${escapeHtml(`${process.env.FRONTEND_URL}/compte`)}">votre espace adhérent</a>. Une question ? Écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
+            <p>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(demande.user.email, 'suite à votre demande'),
+      }),
+    }, { kind: 'EXTRA_CONTRACT_REQUEST_REJECTED', ref: demande.id });
+  }
 }
 
 export default new EmailService();

@@ -64,6 +64,10 @@
   padding: 16px 20px 0;
 }
 
+.admin-extra-decision {
+  margin: 0 0 22px;
+}
+
 /* SAISONS : liste en tête de l'écran, puis détail d'une saison */
 
 .admin-extra-seasons {

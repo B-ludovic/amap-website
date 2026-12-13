@@ -17,6 +17,8 @@ describe('Libellés des autres contrats', () => {
     expect(journal).toContain("REJECT_EXTRA_CONTRACT_ORDER:       'Commande refusée (autres contrats)'");
     expect(journal).toContain("UPDATE_EXTRA_CONTRACT_PAYMENT:     'Règlement pointé (autres contrats)'");
     expect(journal).toContain("FAILED_EXTRA_CONTRACT_PAYMENT_REAUTH: 'Mot de passe refusé (règlement, autres contrats)'");
+    expect(journal).toContain("ACCEPT_EXTRA_CONTRACT_REQUEST:     'Demande acceptée (autres contrats)'");
+    expect(journal).toContain("REJECT_EXTRA_CONTRACT_REQUEST:     'Demande refusée (autres contrats)'");
   });
 
   it('à l\'écran des courriels', () => {
@@ -24,6 +26,19 @@ describe('Libellés des autres contrats', () => {
     expect(courriels).toContain("EXTRA_CONTRACT_ORDER_REJECTED:    'Commande refusée (autres contrats)'");
     expect(courriels).toContain("EXTRA_CONTRACT_DELIVERY_NOTICE:   'Avis de livraison (autres contrats)'");
     expect(courriels).toContain("EXTRA_CONTRACT_PAYMENT_NOTICE:    'Avis de règlement (autres contrats)'");
+    expect(courriels).toContain("EXTRA_CONTRACT_REQUEST_NOTICE:    'Nouvelle demande (autres contrats)'");
+    expect(courriels).toContain("EXTRA_CONTRACT_REQUEST_IN_PROGRESS: 'Demande à l’étude (autres contrats)'");
+    expect(courriels).toContain("EXTRA_CONTRACT_REQUEST_APPROVED:  'Demande acceptée (autres contrats)'");
+    expect(courriels).toContain("EXTRA_CONTRACT_REQUEST_REJECTED:  'Demande refusée (autres contrats)'");
+  });
+
+  it('un libellé pour chaque action et chaque courriel du schéma', () => {
+    const schema = readFileSync(fileURLToPath(new URL('../../../backend/prisma/schema.prisma', import.meta.url)), 'utf8');
+    const valeurs = (nom) => schema.match(new RegExp(`enum ${nom} \\{([^}]*)\\}`))[1]
+      .split('\n').map((ligne) => ligne.trim()).filter((ligne) => /^[A-Z_]+$/.test(ligne));
+
+    for (const action of valeurs('AuditAction').filter((a) => a.includes('EXTRA_CONTRACT'))) expect(journal).toContain(`  ${action}:`);
+    for (const kind of valeurs('EmailKind').filter((k) => k.includes('EXTRA_CONTRACT'))) expect(courriels).toContain(`  ${kind}:`);
   });
 
   it('sans plus aucune mention des seuls œufs et épicerie', () => {

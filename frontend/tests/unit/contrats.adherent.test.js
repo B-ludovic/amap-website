@@ -19,7 +19,7 @@ describe('Page de commande d\'un contrat', () => {
   });
 
   it('porte le nom du contrat en sur-titre et en sujet du courriel, sans épicerie écrite en dur', () => {
-    expect(page.match(/eyebrow=\{contractLabel\}/g)).toHaveLength(6);
+    expect(page.match(/eyebrow=\{contractLabel\}/g)).toHaveLength(7);
     expect(page).toContain('<p className="eyebrow">{contractLabel} · {season.producer.name}</p>');
     expect(page).toContain('const mailto = mailtoFor(contractLabel);');
     expect(page).not.toMatch(/épicerie/i);
@@ -53,7 +53,7 @@ describe('Carte de /compte', () => {
     const carte = lire('src/components/account/ExtraContractsCard.js');
     expect(carte).toContain('<h2 className="account-card-title">Autres contrats</h2>');
     expect(carte).toContain(
-      'Des contrats en plus des légumes, chacun avec son producteur. Quand une saison est ouverte, commandez ici ; sinon, dites-nous s’ils vous intéressent.',
+      'Des contrats en plus des légumes, chacun avec son producteur. Faites votre demande : une fois acceptée par l’équipe, vous remplissez votre contrat ici.',
     );
   });
 });

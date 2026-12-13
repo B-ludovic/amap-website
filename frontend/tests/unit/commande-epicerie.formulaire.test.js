@@ -97,6 +97,18 @@ describe('État de la page', () => {
     expect(orderPageState(avec(refusee, { contract: { contactRequired: true } })).state).toBe('CONTACT');
     expect(orderPageState(avec(refusee, { season: null })).state).toBe('CLOSED');
   });
+
+  it('saison refusée par le serveur, faute d\'accord : la demande à faire, ou celle qui attend ; contact requis et commande vivante l\'emportent', () => {
+    const refusee = { ...base, season: null, requestRequired: true };
+    const demande = (status) => ({ ...refusee, contract: { ...base.contract, myRequest: { status } } });
+
+    expect(orderPageState(refusee)).toEqual({ state: 'REQUEST', waiting: false });
+    expect(orderPageState(demande('REJECTED'))).toEqual({ state: 'REQUEST', waiting: false });
+    expect(orderPageState(demande('PENDING'))).toEqual({ state: 'REQUEST', waiting: true });
+    expect(orderPageState(demande('IN_PROGRESS'))).toEqual({ state: 'REQUEST', waiting: true });
+    expect(orderPageState({ ...refusee, contract: { contactRequired: true } }).state).toBe('CONTACT');
+    expect(orderPageState(avec(commande('PENDING'), { season: null, requestRequired: true })).state).toBe('PENDING');
+  });
 });
 
 describe('Dates affichées', () => {
@@ -112,9 +124,9 @@ describe('Entrée depuis /compte', () => {
   });
   const ouverte = { id: 's1', label: 'Contrat épicerie 2027' };
 
-  it('une saison ouverte remplace l\'intérêt par le formulaire, chaque contrat à son adresse', () => {
+  it('une saison ouverte ne donne le formulaire qu\'avec l\'accord de l\'équipe, chaque contrat à son adresse', () => {
     const vue = extraContractsView([
-      contrat('oeufs', 'Contrat œufs', { season: { id: 's2', label: 'Œufs 2027' } }),
+      contrat('oeufs', 'Contrat œufs', { season: { id: 's2', label: 'Œufs 2027' }, myRequest: { status: 'APPROVED', createdAt: '2026-12-01' } }),
       contrat('epicerie', 'Contrat épicerie', { season: ouverte, myRequest: { status: 'PENDING', createdAt: '2026-12-01' } }),
     ], 'contact@auxptitspois.test');
 
@@ -123,9 +135,9 @@ describe('Entrée depuis /compte', () => {
       slug: 'epicerie',
       label: 'Contrat épicerie',
       availability: 'Commandes ouvertes',
-      action: 'ORDER',
-      text: 'Contrat épicerie 2027',
-      href: '/compte/contrats/epicerie',
+      action: 'WAITING',
+      waiting: 'Demande en attente',
+      text: 'Contrat épicerie 2027 · Demande envoyée le 1er décembre 2026.',
     });
   });
 

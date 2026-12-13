@@ -4,26 +4,21 @@ import { useEffect, useState } from 'react';
 import api from '../../lib/api';
 import { useModal } from '../../contexts/ModalContext';
 import AdminModal from './AdminModal';
-import { dayMonthYear, phone, plural } from '../../lib/format';
+import { dayMonthYear, dayMonthYearLong, phone, plural } from '../../lib/format';
+import {
+  DECIDED,
+  FILTERS,
+  REQUESTS_CHANGED,
+  accordFor,
+  confirmations,
+  statusOf,
+} from '../../lib/extraContractRequests';
 
-const STATUS = {
-  PENDING: { label: 'Nouveau', tone: 'admin-badge-amber' },
-  IN_PROGRESS: { label: 'Contacté', tone: 'admin-badge-brown' },
-  ARCHIVED: { label: 'Archivé', tone: '' },
-};
+const enCours = (n) => `${n} ${plural(n, 'demande en cours', 'demandes en cours')}`;
 
-const FILTERS = [
-  { key: 'ALL', label: 'Tous' },
-  { key: 'PENDING', label: 'Nouveaux' },
-  { key: 'IN_PROGRESS', label: 'Contactés' },
-  { key: 'ARCHIVED', label: 'Archivés' },
-];
-
-const personnes = (n) => `${n} ${plural(n, 'personne intéressée', 'personnes intéressées')}`;
-
-// Les adhérents qui se sont déclarés intéressés par ce contrat, et leur suivi.
+// Les demandes des adhérents pour ce contrat, et la décision de l'équipe.
 export default function ExtraContractInterests({ contract }) {
-  const { showSuccess, showError } = useModal();
+  const { showSuccess, showError, showConfirm } = useModal();
 
   const [requests, setRequests] = useState([]);
   const [interested, setInterested] = useState(0);
@@ -57,13 +52,14 @@ export default function ExtraContractInterests({ contract }) {
     setNotes(request.adminNotes ?? '');
   };
 
-  const applyStatus = async (status, success) => {
+  const applyStatus = async (status) => {
     setBusy(true);
     try {
-      await api.extraContracts.updateStatus(selected.id, { status, adminNotes: notes });
-      showSuccess('Intérêt mis à jour', success);
+      const response = await api.extraContracts.updateStatus(selected.id, { status, adminNotes: notes });
+      showSuccess('Demande mise à jour', response.message);
       setSelected(null);
       setVersion((value) => value + 1);
+      window.dispatchEvent(new Event(REQUESTS_CHANGED));
     } catch (error) {
       showError('Erreur', error.message);
     } finally {
@@ -71,11 +67,17 @@ export default function ExtraContractInterests({ contract }) {
     }
   };
 
+  // Accepter et refuser sont définitifs et partent par email : confirmés d'abord.
+  const decide = (status) => {
+    const { title, message } = confirmations(selected)[status];
+    showConfirm(title, message, () => applyStatus(status));
+  };
+
   return (
     <section className="admin-panel admin-extra-panel">
       <div className="admin-panel-head">
-        <h2 className="admin-panel-title">Intérêts</h2>
-        <span className="admin-extra-count">{personnes(interested)}</span>
+        <h2 className="admin-panel-title">Demandes</h2>
+        <span className="admin-extra-count">{enCours(interested)}</span>
       </div>
 
       <div className="admin-extra-filters">
@@ -105,13 +107,13 @@ export default function ExtraContractInterests({ contract }) {
           <div className="admin-table-head admin-extra-row" aria-hidden="true">
             <span>Adhérent</span>
             <span>Contact</span>
-            <span>Intérêt du</span>
+            <span>Demande du</span>
             <span>Statut</span>
             <span />
           </div>
           <ul className="admin-extra-list">
             {requests.map((request) => {
-              const status = STATUS[request.status] ?? { label: request.status, tone: '' };
+              const status = statusOf(request);
 
               return (
                 <li key={request.id} className="admin-table-row admin-extra-row">
@@ -128,7 +130,7 @@ export default function ExtraContractInterests({ contract }) {
                   <span className="admin-cell-muted">{dayMonthYear(request.createdAt)}</span>
                   <span><span className={`admin-badge ${status.tone}`}>{status.label}</span></span>
                   <button type="button" className="admin-btn-link" onClick={() => openRequest(request)}>
-                    Suivre
+                    Traiter
                     <span className="sr-only"> — {request.firstName} {request.lastName}</span>
                   </button>
                 </li>
@@ -154,13 +156,19 @@ export default function ExtraContractInterests({ contract }) {
               </div>
             </div>
             <div>
-              <span className="admin-field-label">Intérêt du</span>
+              <span className="admin-field-label">Demande du</span>
               <div className="admin-fact-value">{dayMonthYear(selected.createdAt)}</div>
             </div>
             <div>
               <span className="admin-field-label">Statut</span>
-              <div className="admin-fact-value">{STATUS[selected.status]?.label ?? selected.status}</div>
+              <div className="admin-fact-value">{statusOf(selected).label}</div>
             </div>
+            {selected.status === 'APPROVED' && (
+              <div>
+                <span className="admin-field-label">Accord pour</span>
+                <div className="admin-fact-value">{accordFor(selected.season)}</div>
+              </div>
+            )}
             {selected.solidarity && (
               <div>
                 <span className="admin-field-label">Contrat légumes</span>
@@ -168,6 +176,12 @@ export default function ExtraContractInterests({ contract }) {
               </div>
             )}
           </div>
+
+          {DECIDED.includes(selected.status) && selected.processedAt && (
+            <p className="admin-field-hint admin-extra-decision">
+              Décision du {dayMonthYearLong(selected.processedAt)} : elle ne se change plus.
+            </p>
+          )}
 
           <div style={{ marginBottom: '26px' }}>
             <label htmlFor="admin-extra-notes" className="admin-field-label">Notes internes</label>
@@ -187,45 +201,34 @@ export default function ExtraContractInterests({ contract }) {
           </div>
 
           <div className="admin-modal-actions">
-            {selected.status === 'PENDING' ? (
-              <button
-                type="button"
-                className="admin-btn-primary"
-                onClick={() => applyStatus('IN_PROGRESS', 'La personne est marquée comme contactée.')}
-                disabled={busy}
-              >
-                Marquer contacté
-              </button>
-            ) : (
+            {selected.status === 'PENDING' && (
               <button
                 type="button"
                 className="admin-btn-ghost"
-                onClick={() => applyStatus('PENDING', 'L’intérêt est remis en attente.')}
+                onClick={() => applyStatus('IN_PROGRESS')}
                 disabled={busy}
               >
-                Remettre en attente
+                Mettre à l’étude
               </button>
+            )}
+            {!DECIDED.includes(selected.status) && (
+              <>
+                <button type="button" className="admin-btn-primary" onClick={() => decide('APPROVED')} disabled={busy}>
+                  Accepter
+                </button>
+                <button type="button" className="admin-btn-ghost" onClick={() => decide('REJECTED')} disabled={busy}>
+                  Refuser
+                </button>
+              </>
             )}
             <button
               type="button"
               className="admin-btn-ghost"
-              onClick={() => applyStatus(selected.status, 'Les notes internes ont été enregistrées.')}
+              onClick={() => applyStatus(selected.status)}
               disabled={busy}
             >
               Enregistrer les notes
             </button>
-            {selected.status !== 'ARCHIVED' && (
-              <span className="admin-modal-actions-end">
-                <button
-                  type="button"
-                  className="admin-btn-ghost"
-                  onClick={() => applyStatus('ARCHIVED', 'L’intérêt est archivé.')}
-                  disabled={busy}
-                >
-                  Archiver
-                </button>
-              </span>
-            )}
           </div>
         </AdminModal>
       )}

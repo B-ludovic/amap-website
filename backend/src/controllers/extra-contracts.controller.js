@@ -15,10 +15,15 @@ import {
 import { parisIsoDay, parisLongDate, parisMidnight } from '../utils/parisDate.js';
 import { CONTACT_EMAIL } from '../config/association.js';
 import { needsContact, usersNeedingContact } from '../services/extraContract.service.js';
+import { logAudit } from '../services/audit.service.js';
+import emailService from '../services/email.service.js';
 import { loadContractOrder, sendExtraContractPdf } from '../services/extraContractPdf.service.js';
 import { canPayInTwo } from '../utils/extraContractPayments.js';
 
 const MA_DEMANDE = { status: true, createdAt: true };
+const DEMANDES_EN_COURS = ['PENDING', 'IN_PROGRESS'];
+// Un accord tombe à la fermeture de la saison pour laquelle il a été donné.
+const ACCORD_ECHU = { status: 'APPROVED', season: { status: 'CLOSED' } };
 
 const CONTRATS_DANS_L_ORDRE = [{ createdAt: 'asc' }, { label: 'asc' }];
 
@@ -62,7 +67,7 @@ const aplatir = ({ lines, payments = [], ...commande }) => ({
 async function contratDemande(req) {
   const contrat = await prisma.extraContract.findUnique({
     where: { slug: req.params.slug },
-    select: { id: true, isVisible: true },
+    select: { id: true, isVisible: true, slug: true, label: true },
   });
   if (!contrat?.isVisible) throw new HttpNotFoundError('Contrat introuvable');
   return contrat;
@@ -86,7 +91,10 @@ export const getMyExtraContracts = asyncHandler(async (req, res) => {
   const [contactRequired, contrats, demandes, saisons, commandes] = await Promise.all([
     needsContact(req.user.id, now),
     prisma.extraContract.findMany({ orderBy: CONTRATS_DANS_L_ORDRE, select: { id: true, slug: true, label: true, isVisible: true } }),
-    prisma.extraContractRequest.findMany({ where: { userId: req.user.id }, select: { contractId: true, ...MA_DEMANDE } }),
+    prisma.extraContractRequest.findMany({
+      where: { userId: req.user.id, NOT: ACCORD_ECHU },
+      select: { contractId: true, ...MA_DEMANDE },
+    }),
     prisma.extraContractSeason.findMany({ where: { status: 'OPEN' }, select: { id: true, contractId: true, label: true } }),
     prisma.extraContractOrder.findMany({ where: { userId: req.user.id }, orderBy: { createdAt: 'desc' }, select: MA_COMMANDE }),
   ]);
@@ -126,35 +134,58 @@ export const expressInterest = asyncHandler(async (req, res) => {
   const contrat = await contratDemande(req);
   const userId = req.user.id;
 
-  await verifierEngagement(req, 'Confirmez votre adresse email avant de vous déclarer intéressé·e.');
+  await verifierEngagement(req, 'Confirmez votre adresse email avant de faire votre demande.');
 
+  const select = { id: true, ...MA_DEMANDE };
+  let demande;
+  let creee = false;
+  let nouvelle = true;
   try {
-    const demande = await prisma.extraContractRequest.create({
-      data: { userId, contractId: contrat.id },
-      select: MA_DEMANDE,
-    });
-    res.status(httpStatusCodes.CREATED).json({ success: true, data: demande, message: 'Intérêt enregistré.' });
+    demande = await prisma.extraContractRequest.create({ data: { userId, contractId: contrat.id }, select });
+    creee = true;
   } catch (error) {
     if (error.code !== 'P2002') throw error;
-    // Un intérêt archivé se redéclare : retour en attente à la date du jour, note de l'équipe gardée.
+    // Après un refus ou un accord échu : retour en attente à la date du jour, note de l'équipe gardée.
     const { count } = await prisma.extraContractRequest.updateMany({
-      where: { userId, contractId: contrat.id, status: 'ARCHIVED' },
-      data: { status: 'PENDING', processedAt: null, processedBy: null, createdAt: new Date() },
+      where: { userId, contractId: contrat.id, OR: [{ status: 'REJECTED' }, ACCORD_ECHU] },
+      data: { status: 'PENDING', processedAt: null, processedBy: null, seasonId: null, createdAt: new Date() },
     });
-    const demande = await prisma.extraContractRequest.findUnique({
+    nouvelle = count > 0;
+    demande = await prisma.extraContractRequest.findUnique({
       where: { userId_contractId: { userId, contractId: contrat.id } },
-      select: MA_DEMANDE,
+      select,
     });
-    res.json({ success: true, data: demande, message: count ? 'Intérêt enregistré.' : 'Intérêt déjà enregistré.' });
   }
+
+  if (nouvelle && demande) {
+    await emailService.sendExtraContractRequestNotice({ id: demande.id, createdAt: demande.createdAt, user: req.user, contract: contrat });
+  }
+
+  res.status(creee ? httpStatusCodes.CREATED : httpStatusCodes.OK).json({
+    success: true,
+    data: demande && { status: demande.status, createdAt: demande.createdAt },
+    message: nouvelle ? 'Demande enregistrée.' : 'Demande déjà enregistrée.',
+  });
 });
 
+// Seule une demande sans décision se retire ; un accord échu ne retient plus rien.
 export const withdrawInterest = asyncHandler(async (req, res) => {
   const contrat = await contratDemande(req);
+  const cle = { userId: req.user.id, contractId: contrat.id };
 
-  await prisma.extraContractRequest.deleteMany({ where: { userId: req.user.id, contractId: contrat.id } });
+  const { count } = await prisma.extraContractRequest.deleteMany({
+    where: { ...cle, OR: [{ status: { in: DEMANDES_EN_COURS } }, ACCORD_ECHU] },
+  });
 
-  res.json({ success: true, message: 'Intérêt retiré.' });
+  if (!count) {
+    const demande = await prisma.extraContractRequest.findUnique({ where: { userId_contractId: cle }, select: { status: true } });
+    if (demande?.status === 'APPROVED') {
+      throw new HttpConflictError(`Votre demande est acceptée : pour y renoncer, écrivez-nous à ${CONTACT_EMAIL}.`);
+    }
+    if (demande?.status === 'REJECTED') throw new HttpConflictError('Votre demande n\'a pas été retenue : rien à retirer.');
+  }
+
+  res.json({ success: true, message: 'Demande retirée.' });
 });
 
 // COMMANDES DE L'ADHÉRENT
@@ -164,7 +195,13 @@ const SAISON_CHANGEE = 'SEASON_CHANGED';
 const COMMANDES_VIVANTES = ['PENDING', 'ACCEPTED'];
 const INT_MAX = 2147483647;
 
-// La saison ouverte : seulement les livraisons à venir, commandables jusqu'à la veille.
+const sansAccord = () => new HttpForbiddenError('Ce contrat se remplit une fois votre demande acceptée par l\'équipe.', 'REQUEST_REQUIRED');
+const accordSur = (client, userId, contractId, seasonId) => client.extraContractRequest.count({
+  where: { userId, contractId, status: 'APPROVED', seasonId },
+});
+
+/* La saison ouverte : seulement les livraisons à venir, commandables jusqu'à la veille.
+   Elle se lit avec l'accord de cette saison, ou une commande en cours sur elle. */
 export const getOpenSeason = asyncHandler(async (req, res) => {
   const contrat = await contratDemande(req);
 
@@ -183,6 +220,14 @@ export const getOpenSeason = asyncHandler(async (req, res) => {
       },
     },
   });
+
+  if (saison) {
+    const [accord, commandes] = await Promise.all([
+      accordSur(prisma, req.user.id, contrat.id, saison.id),
+      prisma.extraContractOrder.count({ where: { userId: req.user.id, seasonId: saison.id, status: { in: COMMANDES_VIVANTES } } }),
+    ]);
+    if (!accord && !commandes) throw sansAccord();
+  }
 
   res.json({ success: true, data: { season: saison } });
 });
@@ -213,6 +258,7 @@ export const createExtraContractOrder = asyncHandler(async (req, res) => {
     if (!saison || saison.id !== seasonId) {
       throw new HttpConflictError('Cette saison n\'est plus ouverte aux commandes : rechargez la page', SAISON_CHANGEE);
     }
+    if (!(await accordSur(tx, userId, contrat.id, saison.id))) throw sansAccord();
     if (paymentCount > saison.maxPaymentCount) {
       throw new HttpBadRequestError(`Règlement en ${saison.maxPaymentCount} fois au plus`);
     }
@@ -341,6 +387,7 @@ export const getAllExtraContractRequests = asyncHandler(async (req, res) => {
         adminNotes: true,
         processedAt: true,
         createdAt: true,
+        season: { select: { id: true, label: true, status: true } },
         userId: true,
         user: { select: { firstName: true, lastName: true, email: true, phone: true } },
       },
@@ -364,34 +411,89 @@ export const getAllExtraContractRequests = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { contracts, requests } });
 });
 
+const GESTES = {
+  IN_PROGRESS: { message: 'Demande mise à l\'étude.', courriel: 'sendExtraContractRequestInProgress' },
+  APPROVED: { message: 'Demande acceptée.', audit: 'ACCEPT_EXTRA_CONTRACT_REQUEST', courriel: 'sendExtraContractRequestApproved' },
+  REJECTED: { message: 'Demande refusée.', audit: 'REJECT_EXTRA_CONTRACT_REQUEST', courriel: 'sendExtraContractRequestRejected' },
+};
+
+const DECISION_PRISE = {
+  APPROVED: 'Cette demande est déjà acceptée : la décision ne se change plus',
+  REJECTED: 'Cette demande est déjà refusée : la décision ne se change plus',
+  IN_PROGRESS: 'Une demande à l\'étude ne revient pas en attente',
+};
+
+const DEMANDE_SUIVIE = { id: true, status: true, adminNotes: true, processedAt: true, season: { select: { id: true, label: true, status: true } } };
+
+/* Une demande en attente ou à l'étude se met à l'étude, s'accepte ou se refuse ;
+   la décision est définitive. Le même statut renvoyé n'écrit que les notes. */
 export const updateExtraContractRequestStatus = asyncHandler(async (req, res) => {
   const corps = req.body ?? {};
   const parsed = ExtraContractStatusSchema.safeParse(corps);
   if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
   const { status, adminNotes } = parsed.data;
 
-  const demande = await prisma.extraContractRequest.findUnique({ where: { id: req.params.id } });
-  if (!demande) throw new HttpNotFoundError('Intérêt introuvable');
+  const demande = await prisma.extraContractRequest.findUnique({
+    where: { id: req.params.id },
+    select: {
+      id: true,
+      status: true,
+      contractId: true,
+      user: { select: { email: true, firstName: true } },
+      contract: { select: { label: true, slug: true } },
+    },
+  });
+  if (!demande) throw new HttpNotFoundError('Demande introuvable');
 
-  // Le tampon se pose au premier geste de l'équipe et s'efface au retour en attente.
-  const traite = status !== 'PENDING';
+  // Un champ vidé efface la note ; un champ absent la garde.
+  const notes = 'adminNotes' in corps ? { adminNotes: adminNotes ?? null } : {};
 
-  try {
-    const data = await prisma.extraContractRequest.update({
-      where: { id: demande.id },
-      data: {
-        status,
-        // Un champ vidé efface la note ; un champ absent la garde.
-        ...('adminNotes' in corps && { adminNotes: adminNotes ?? null }),
-        processedAt: traite ? (demande.processedAt ?? new Date()) : null,
-        processedBy: traite ? (demande.processedBy ?? req.user.id) : null,
-      },
-      select: { id: true, status: true, adminNotes: true, processedAt: true },
-    });
-    res.json({ success: true, data, message: 'Intérêt mis à jour.' });
-  } catch (error) {
-    // Retiré par l'adhérent entre la lecture et l'écriture.
-    if (error.code === 'P2025') throw new HttpNotFoundError('Intérêt introuvable');
-    throw error;
+  if (status === demande.status) {
+    try {
+      const data = await prisma.extraContractRequest.update({ where: { id: demande.id }, data: notes, select: DEMANDE_SUIVIE });
+      return res.json({ success: true, data, message: 'Notes enregistrées.' });
+    } catch (error) {
+      // Retirée par l'adhérent entre la lecture et l'écriture.
+      if (error.code === 'P2025') throw new HttpNotFoundError('Demande introuvable');
+      throw error;
+    }
   }
+
+  if (!DEMANDES_EN_COURS.includes(demande.status) || status === 'PENDING') {
+    throw new HttpConflictError(DECISION_PRISE[demande.status]);
+  }
+
+  const data = await prisma.$transaction(async (tx) => {
+    let seasonId = null;
+    if (status === 'APPROVED') {
+      // Verrou de l'ouverture des saisons : l'accord vaut pour la saison ouverte, sinon pour la suivante à ouvrir.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`extra-contract-season-${demande.contractId}`}))`;
+      const ouverte = await tx.extraContractSeason.findFirst({
+        where: { contractId: demande.contractId, status: 'OPEN' },
+        select: { id: true },
+      });
+      seasonId = ouverte?.id ?? null;
+    }
+
+    const { count } = await tx.extraContractRequest.updateMany({
+      where: { id: demande.id, status: demande.status },
+      data: { status, ...notes, seasonId, processedAt: new Date(), processedBy: req.user.id },
+    });
+    if (!count) {
+      if (!(await tx.extraContractRequest.count({ where: { id: demande.id } }))) throw new HttpNotFoundError('Demande introuvable');
+      throw new HttpConflictError('La demande a changé pendant votre geste : rechargez la page');
+    }
+    return tx.extraContractRequest.findUnique({ where: { id: demande.id }, select: DEMANDE_SUIVIE });
+  });
+
+  const geste = GESTES[status];
+  if (geste.audit) {
+    await logAudit(req, geste.audit, 'IMPORTANT', { type: 'EXTRA_CONTRACT_REQUEST', id: demande.id, label: demande.user.email }, {
+      contract: demande.contract.label,
+      seasonId: data.season?.id ?? null,
+    });
+  }
+  await emailService[geste.courriel]({ id: demande.id, user: demande.user, contract: demande.contract, season: data.season });
+
+  res.json({ success: true, data, message: geste.message });
 });

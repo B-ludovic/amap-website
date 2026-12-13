@@ -8,8 +8,8 @@ import { CONTACT_EMAIL } from '../../constants/association';
 import ExtraOrderDetail from './ExtraOrderDetail';
 import ExtraPaymentsList from './ExtraPaymentsList';
 
-/* Contrats en plus des légumes : l'adhérent commande quand une saison est ouverte,
-   suit sa commande, ou dit s'il est intéressé. La liste vient de la page ;
+/* Contrats en plus des légumes : l'adhérent fait sa demande, remplit son contrat
+   une fois la demande acceptée, puis suit sa commande. La liste vient de la page ;
    onChange la relit après chaque geste. */
 export default function ExtraContractsCard({ contracts, onChange }) {
   const [busySlug, setBusySlug] = useState(null);
@@ -49,8 +49,8 @@ export default function ExtraContractsCard({ contracts, onChange }) {
 
       <div className="account-extra-body">
         <p className="account-extra-intro">
-          Des contrats en plus des légumes, chacun avec son producteur. Quand une saison est
-          ouverte, commandez ici ; sinon, dites-nous s’ils vous intéressent.
+          Des contrats en plus des légumes, chacun avec son producteur. Faites votre demande :
+          une fois acceptée par l’équipe, vous remplissez votre contrat ici.
         </p>
 
         {view.failed ? (
@@ -77,7 +77,7 @@ export default function ExtraContractsCard({ contracts, onChange }) {
 
                 {item.action === 'ORDER' && (
                   <Link href={item.href} className="btn btn-primary account-extra-btn">
-                    Remplir le contrat
+                    Remplir mon contrat
                     <span className="sr-only"> — {item.label}</span>
                   </Link>
                 )}
@@ -105,24 +105,30 @@ export default function ExtraContractsCard({ contracts, onChange }) {
                   <button
                     type="button"
                     className="btn btn-primary account-extra-btn"
-                    onClick={() => act(item, api.extraContracts.expressInterest, `${item.label} : intérêt enregistré.`)}
+                    onClick={() => act(item, api.extraContracts.expressInterest, `${item.label} : demande enregistrée.`)}
                     disabled={busySlug !== null}
                   >
-                    {busySlug === item.slug ? 'Envoi…' : 'Je suis intéressé·e'}
+                    {busySlug === item.slug ? 'Demande en attente' : 'Je suis intéressé·e'}
                     <span className="sr-only"> — {item.label}</span>
                   </button>
                 )}
 
-                {item.action === 'WITHDRAW' && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary account-extra-btn"
-                    onClick={() => act(item, api.extraContracts.withdrawInterest, `${item.label} : intérêt retiré.`)}
-                    disabled={busySlug !== null}
-                  >
-                    {busySlug === item.slug ? 'Envoi…' : 'Retirer mon intérêt'}
-                    <span className="sr-only"> — {item.label}</span>
-                  </button>
+                {item.action === 'WAITING' && (
+                  <div className="account-extra-actions">
+                    <button type="button" className="btn btn-secondary account-extra-btn" disabled>
+                      {item.waiting}
+                      <span className="sr-only"> — {item.label}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="account-extra-withdraw"
+                      onClick={() => act(item, api.extraContracts.withdrawInterest, `${item.label} : demande retirée.`)}
+                      disabled={busySlug !== null}
+                    >
+                      Retirer ma demande
+                      <span className="sr-only"> — {item.label}</span>
+                    </button>
+                  </div>
                 )}
 
                 {item.order && (

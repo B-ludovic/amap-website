@@ -172,9 +172,14 @@ export function shortDay(value) {
 /* Ce que la page montre, d'après la commande qui compte servie avec le contrat.
    Une commande vivante passe avant tout le reste : la personne doit la voir,
    saison fermée comprise, même si elle ne pourrait plus en envoyer une. */
-export function orderPageState({ season, contract, emailVerified }) {
+export function orderPageState({ season, contract, emailVerified, requestRequired = false }) {
   const order = contract?.myOrder ?? null;
   if (order && LIVE.includes(order.status)) return { state: order.status, order };
+  // Saison ouverte que le serveur refuse : pas d'accord de l'équipe pour elle.
+  if (requestRequired) {
+    if (contract?.contactRequired) return { state: 'CONTACT' };
+    return { state: 'REQUEST', waiting: ['PENDING', 'IN_PROGRESS'].includes(contract?.myRequest?.status) };
+  }
   if (!season) return { state: 'CLOSED' };
   if (contract?.contactRequired) return { state: 'CONTACT' };
   if (!emailVerified) return { state: 'UNVERIFIED' };

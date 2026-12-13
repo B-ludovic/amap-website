@@ -1,5 +1,6 @@
 /* Commande d'un adhérent sur la saison épicerie ouverte, de la route à la base :
-   seules les livraisons à venir se commandent, le prix est copié sur chaque
+   la saison se lit et se commande avec l'accord de l'équipe pour elle, seules
+   les livraisons à venir se commandent, le prix est copié sur chaque
    ligne, un prix ou une saison qui a bougé renvoie au formulaire, une seule
    commande vivante par saison, seule une commande en attente se retire, et la
    commande qui compte remonte avec les contrats de l'adhérent. */
@@ -25,7 +26,8 @@ let ferme;
 let rang = 0;
 const s = {};
 
-const adherent = async (champs = {}) => {
+// Par défaut, l'équipe a accepté la demande de l'adhérent pour la saison ouverte.
+const adherent = async (champs = {}, { accord = true } = {}) => {
   rang += 1;
   const user = await prisma.user.create({
     data: {
@@ -38,6 +40,11 @@ const adherent = async (champs = {}) => {
       ...champs,
     },
   });
+  if (accord) {
+    await prisma.extraContractRequest.create({
+      data: { userId: user.id, contractId: await contratDe('epicerie'), status: 'APPROVED', seasonId: s.saison.id },
+    });
+  }
   const jeton = jwt.sign({ id: user.id, tokenVersion: user.tokenVersion }, process.env.JWT_SECRET);
   return { ...user, cookie: `authToken=${jeton}` };
 };
@@ -134,6 +141,7 @@ afterAll(async () => {
   await prisma.extraContractPayment.deleteMany({ where: { order: { user: users } } });
   await prisma.extraContractOrderLine.deleteMany({ where: { order: { user: users } } });
   await prisma.extraContractOrder.deleteMany({ where: { user: users } });
+  await prisma.extraContractRequest.deleteMany({ where: { user: users } });
   if (ferme) {
     await prisma.extraContractSeason.deleteMany({ where: { producerId: ferme.id } });
     await prisma.producer.delete({ where: { id: ferme.id } });
@@ -512,5 +520,71 @@ describe('La commande qui compte, lue avec les contrats de l\'adhérent', () => 
       { amountCents: 1000, status: 'RECEIVED', dueDate: s.mars.date.toISOString() },
       { amountCents: 800, status: 'EXPECTED', dueDate: echeance.toISOString() },
     ]);
+  });
+});
+
+describe('Accord de l\'équipe pour la saison', () => {
+  const SANS_ACCORD = 'Ce contrat se remplit une fois votre demande acceptée par l\'équipe.';
+  const lire = (user, slug = 'epicerie') => appel('GET', `/extra-contracts/${slug}/season`, { cookie: user.cookie });
+
+  it('sans accord, la saison ne se lit pas et la commande est refusée sans rien écrire ; sans saison ouverte, rien à refuser', async () => {
+    const sans = await adherent({}, { accord: false });
+
+    const lecture = await lire(sans);
+    expect(lecture).toMatchObject({ statut: 403, corps: { error: { code: 'REQUEST_REQUIRED', message: SANS_ACCORD } } });
+
+    const envoi = await commander(sans);
+    expect(envoi).toMatchObject({ statut: 403, corps: { error: { code: 'REQUEST_REQUIRED', message: SANS_ACCORD } } });
+    expect(await prisma.extraContractOrder.count({ where: { userId: sans.id } })).toBe(0);
+
+    expect(await lire(sans, 'oeufs')).toMatchObject({ statut: 200, corps: { data: { season: null } } });
+  });
+
+  it('une demande en attente, à l\'étude, refusée, ou acceptée pour une autre saison n\'ouvre rien', async () => {
+    const cas = [
+      { status: 'PENDING' },
+      { status: 'IN_PROGRESS' },
+      { status: 'REJECTED' },
+      { status: 'REJECTED', seasonId: s.saison.id },
+      { status: 'APPROVED', seasonId: s.autre.id },
+      { status: 'APPROVED', seasonId: null },
+    ];
+    for (const champs of cas) {
+      const user = await adherent({}, { accord: false });
+      await prisma.extraContractRequest.create({ data: { userId: user.id, contractId: await contratDe('epicerie'), ...champs } });
+
+      expect((await lire(user)).statut).toBe(403);
+      expect((await commander(user)).statut).toBe(403);
+    }
+  });
+
+  it('un accord sur un autre contrat n\'ouvre pas celui-ci', async () => {
+    const user = await adherent({}, { accord: false });
+    await prisma.extraContractRequest.create({
+      data: { userId: user.id, contractId: await contratDe('oeufs'), status: 'APPROVED', seasonId: s.saison.id },
+    });
+
+    expect((await lire(user)).statut).toBe(403);
+    expect((await commander(user)).statut).toBe(403);
+  });
+
+  it('une commande en cours sur la saison suffit à la lire, pas à en envoyer une autre', async () => {
+    const ancien = await adherent({}, { accord: false });
+    await prisma.extraContractOrder.create({
+      data: {
+        userId: ancien.id,
+        seasonId: s.saison.id,
+        status: 'ACCEPTED',
+        paymentCount: 1,
+        totalCents: 450,
+        lines: { create: [{ productId: s.confiture.id, dateId: s.mars.id, quantity: 1, unitPriceCents: 450 }] },
+      },
+    });
+
+    expect((await lire(ancien)).statut).toBe(200);
+    expect((await commander(ancien)).statut).toBe(403);
+
+    await prisma.extraContractOrder.updateMany({ where: { userId: ancien.id }, data: { status: 'WITHDRAWN' } });
+    expect((await lire(ancien)).statut).toBe(403);
   });
 });

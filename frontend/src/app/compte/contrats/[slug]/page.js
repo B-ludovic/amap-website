@@ -7,7 +7,13 @@ import { useAuth } from '../../../../contexts/AuthContext';
 import { useModal } from '../../../../contexts/ModalContext';
 import api from '../../../../lib/api';
 import { CONTACT_EMAIL } from '../../../../constants/association';
-import { CONTACT_PHRASE, producerLines, rejectedNote } from '../../../../lib/extraContracts';
+import {
+  CONTACT_PHRASE,
+  REQUEST_NEEDED,
+  REQUEST_WAITING,
+  producerLines,
+  rejectedNote,
+} from '../../../../lib/extraContracts';
 import { count, deliveryDay, euroCents, groupByFamily } from '../../../../lib/extraContractSeasons';
 import {
   cellKey,
@@ -34,13 +40,22 @@ const mailtoFor = (label) => `mailto:${CONTACT_EMAIL}?subject=${encodeURICompone
 const METHODS = { CHEQUE: 'Chèque', TRANSFER: 'Virement' };
 const NO_METHOD = 'Choisissez un moyen de règlement.';
 
+const REQUEST_REQUIRED = 'REQUEST_REQUIRED';
+
 async function readAll(slug) {
   const [season, contracts] = await Promise.all([
-    api.extraContracts.getOpenSeason(slug),
+    api.extraContracts.getOpenSeason(slug).then(
+      (response) => response.data.season,
+      (error) => {
+        if (error.code === REQUEST_REQUIRED) return REQUEST_REQUIRED;
+        throw error;
+      },
+    ),
     api.extraContracts.getMine(),
   ]);
   return {
-    season: season.data.season,
+    season: season === REQUEST_REQUIRED ? null : season,
+    requestRequired: season === REQUEST_REQUIRED,
     contract: contracts.data.find((contract) => contract.slug === slug) ?? null,
   };
 }
@@ -153,7 +168,8 @@ export default function ContratPage() {
     );
   }
 
-  const title = `${(view.order?.season ?? season).label}.`;
+  // Sans accord, la saison ouverte n'est connue que par la liste des contrats.
+  const title = `${(view.order?.season ?? season ?? data.contract.season).label}.`;
 
   if (view.state === 'ACCEPTED') {
     const { order } = view;
@@ -228,6 +244,14 @@ export default function ContratPage() {
           <ExtraOrderDetail lines={order.lines} headingLevel={2} />
         </div>
         <p className="extra-order-feedback" role="status">{feedback}</p>
+      </Panel>
+    );
+  }
+
+  if (view.state === 'REQUEST') {
+    return (
+      <Panel eyebrow={contractLabel} title={title}>
+        <p className="subrequest-lede">{view.waiting ? REQUEST_WAITING : REQUEST_NEEDED}</p>
       </Panel>
     );
   }

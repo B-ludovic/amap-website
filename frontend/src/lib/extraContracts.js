@@ -3,6 +3,7 @@ import { euroCents } from './extraContractSeasons';
 import { memberPayments, paymentTerms } from './extraContractOrder';
 
 const SOON = 'Bientôt disponible';
+const OPEN = 'Commandes ouvertes';
 
 export const orderPage = (slug) => `/compte/contrats/${slug}`;
 
@@ -11,7 +12,13 @@ const mailto = (email, subject) => `mailto:${email}?subject=${encodeURIComponent
 export const CONTACT_PHRASE = 'Pour ce contrat, l’équipe fait le point avec vous : écrivez-nous.';
 export const SUPPORT_NOTE = 'Vous êtes accompagné·e par le Secours Catholique ? Ne passez pas par ces boutons : écrivez-nous, l’équipe fait le point avec vous.';
 export const LOAD_ERROR = 'Les autres contrats n’ont pas pu être chargés. Réessayez dans un instant.';
-export const ARCHIVED_NOTE = 'L’équipe a clos le suivi de votre intérêt. Vous pouvez le redire à tout moment.';
+export const APPROVED_NOTE = 'Demande acceptée.';
+export const APPROVED_WAITING = 'Demande acceptée : le bouton « Remplir mon contrat » apparaîtra à l’ouverture de la saison.';
+export const REJECTED_REQUEST = 'Votre demande n’a pas été retenue. Vous pouvez en faire une nouvelle.';
+export const IN_PROGRESS_NOTE = 'Demande à l’étude.';
+export const REQUEST_NEEDED = 'Ce contrat se remplit une fois votre demande acceptée par l’équipe : faites-la depuis votre compte.';
+export const REQUEST_WAITING = 'Votre demande attend la réponse de l’équipe : ce formulaire s’ouvre dès qu’elle l’accepte.';
+export const WAITING_LABEL = { PENDING: 'Demande en attente', IN_PROGRESS: 'Demande à l’étude' };
 
 const LIVE = ['PENDING', 'ACCEPTED'];
 
@@ -28,6 +35,9 @@ export const producerLines = ({ name, address, postalCode, city, email }) =>
   [name, address, [postalCode, city].filter(Boolean).join(' '), email].filter(Boolean);
 
 export const rejectedNote = (order) => `Votre commande du ${dayMonthYearLong(order.createdAt)} n’a pas été retenue.`;
+
+// Une saison ouverte se nomme à la suite de sa disponibilité.
+const withSeason = (season, ...parts) => [season?.label, ...parts].filter(Boolean).join(' · ') || null;
 
 function itemView({ slug, label, contactRequired, myRequest, season, myOrder }, contactEmail) {
   const view = { slug, label, availability: SOON };
@@ -53,23 +63,32 @@ function itemView({ slug, label, contactRequired, myRequest, season, myOrder }, 
       mailto: mailto(contactEmail, label),
     };
   }
-  if (season) {
+
+  const availability = season ? OPEN : SOON;
+  const status = myRequest?.status;
+
+  // Le serveur ne renvoie qu'un accord valable : celui de la saison ouverte, ou de la prochaine.
+  if (status === 'APPROVED') {
+    if (!season) return { ...view, action: 'APPROVED', text: APPROVED_WAITING };
     return {
       ...view,
-      availability: 'Commandes ouvertes',
+      availability,
       action: 'ORDER',
-      text: season.label,
+      text: withSeason(season, APPROVED_NOTE),
       href: orderPage(slug),
       ...(myOrder?.status === 'REJECTED' && { rejected: rejectedNote(myOrder) }),
     };
   }
-  if (myRequest?.status === 'ARCHIVED') {
-    return { ...view, action: 'INTEREST', text: ARCHIVED_NOTE };
+  if (WAITING_LABEL[status]) {
+    const note = status === 'PENDING' ? `Demande envoyée le ${dayMonthYearLong(myRequest.createdAt)}.` : IN_PROGRESS_NOTE;
+    return { ...view, availability, action: 'WAITING', waiting: WAITING_LABEL[status], text: withSeason(season, note) };
   }
-  if (myRequest) {
-    return { ...view, action: 'WITHDRAW', text: `Intérêt enregistré le ${dayMonthYearLong(myRequest.createdAt)}.` };
-  }
-  return { ...view, action: 'INTEREST', text: null };
+  return {
+    ...view,
+    availability,
+    action: 'INTEREST',
+    text: withSeason(season, status === 'REJECTED' && REJECTED_REQUEST),
+  };
 }
 
 /* Le serveur a tout décidé, la carte traduit. La phrase qui nomme le partenaire

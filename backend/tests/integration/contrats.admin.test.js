@@ -13,6 +13,9 @@ import { errorHandler } from '../../src/middlewares/error.middleware.js';
 import extraContractsRoutes from '../../src/routes/extra-contracts.routes.js';
 import seasonsRoutes from '../../src/routes/extra-contract-seasons.routes.js';
 
+// Le courriel à l'équipe d'une demande se vérifie dans interet-contrat.routes.
+vi.mock('../../src/services/email.service.js', () => ({ default: { sendExtraContractRequestNotice: async () => ({ success: true }) } }));
+
 const MARQUE = `contrats-admin-${randomUUID()}`;
 const COURT = MARQUE.slice(-8);
 const JOUR = 24 * 60 * 60 * 1000;
@@ -283,7 +286,7 @@ describe('Suppression d\'un contrat', () => {
       body: { contractId: avecSaison.data.id, label: `À garder ${MARQUE}`, maxPaymentCount: 1, chequePayee: 'Ferme du test' },
     });
     const refus = await appel('DELETE', `/extra-contracts/${avecSaison.data.slug}`);
-    expect(refus).toMatchObject({ statut: 409, corps: { error: { message: 'Ce contrat a des saisons ou des intérêts : éteignez-le plutôt, rien ne sera effacé.' } } });
+    expect(refus).toMatchObject({ statut: 409, corps: { error: { message: 'Ce contrat a des saisons ou des demandes : éteignez-le plutôt, rien ne sera effacé.' } } });
 
     const { corps: vide } = await creer();
     expect((await appel('DELETE', `/extra-contracts/${vide.data.slug}`)).statut).toBe(200);

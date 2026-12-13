@@ -8,13 +8,14 @@ import { X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useModal } from '../../contexts/ModalContext';
 import api from '../../lib/api';
+import { REQUESTS_CHANGED } from '../../lib/extraContractRequests';
 
 const MENU_ITEMS = [
   { title: 'Tableau de bord', path: '/admin', exact: true },
   { title: 'Utilisateurs', path: '/admin/utilisateurs' },
   { title: 'Demandes abonnements', path: '/admin/demandes-abonnements', badge: 'subscriptions' },
   { title: 'Abonnements', path: '/admin/abonnements' },
-  { title: 'Contrats', path: '/admin/contrats' },
+  { title: 'Contrats', path: '/admin/contrats', badge: 'extraRequests' },
   { title: 'Trésorerie', path: '/admin/tresorerie' },
   { title: 'Tarifs', path: '/admin/tarifs' },
   { title: 'Candidatures de fermes', path: '/admin/demandes-producteurs', badge: 'producers' },
@@ -37,7 +38,7 @@ export default function AdminSidebar({ currentPath, isOpen, onClose }) {
   const router = useRouter();
   const { logout } = useAuth();
   const { showConfirm } = useModal();
-  const [counts, setCounts] = useState({ messages: 0, subscriptions: 0, producers: 0, access: 0, shifts: 0 });
+  const [counts, setCounts] = useState({ messages: 0, subscriptions: 0, producers: 0, access: 0, shifts: 0, extraRequests: 0 });
 
   useEffect(() => {
     const fetchUnreadCount = () => {
@@ -65,6 +66,13 @@ export default function AdminSidebar({ currentPath, isOpen, onClose }) {
         .catch(() => {});
     };
 
+    // Les demandes des autres contrats que personne n'a encore traitées.
+    const fetchExtraRequestCount = () => {
+      api.extraContracts.getAll({ status: 'PENDING' })
+        .then(data => setCounts(prev => ({ ...prev, extraRequests: data.data?.requests?.length ?? 0 })))
+        .catch(() => {});
+    };
+
     const fetchProposalCount = () => {
       api.shifts.getPendingProposals()
         .then(data => setCounts(prev => ({ ...prev, shifts: data.data?.length ?? 0 })))
@@ -75,13 +83,16 @@ export default function AdminSidebar({ currentPath, isOpen, onClose }) {
     fetchPendingCounts();
     fetchAccessCount();
     fetchProposalCount();
+    fetchExtraRequestCount();
     window.addEventListener('contact-unread-changed', fetchUnreadCount);
     window.addEventListener('producer-access-changed', fetchAccessCount);
     window.addEventListener('shift-proposals-changed', fetchProposalCount);
+    window.addEventListener(REQUESTS_CHANGED, fetchExtraRequestCount);
     return () => {
       window.removeEventListener('contact-unread-changed', fetchUnreadCount);
       window.removeEventListener('producer-access-changed', fetchAccessCount);
       window.removeEventListener('shift-proposals-changed', fetchProposalCount);
+      window.removeEventListener(REQUESTS_CHANGED, fetchExtraRequestCount);
     };
   }, []);
 

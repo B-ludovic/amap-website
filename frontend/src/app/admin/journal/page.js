@@ -66,6 +66,8 @@ const ACTION_LABELS = {
   DELETE_EXTRA_CONTRACT_PRODUCT:     'Produit de saison retiré',
   ACCEPT_EXTRA_CONTRACT_ORDER:       'Commande acceptée (autres contrats)',
   REJECT_EXTRA_CONTRACT_ORDER:       'Commande refusée (autres contrats)',
+  ACCEPT_EXTRA_CONTRACT_REQUEST:     'Demande acceptée (autres contrats)',
+  REJECT_EXTRA_CONTRACT_REQUEST:     'Demande refusée (autres contrats)',
   UPDATE_EXTRA_CONTRACT_PAYMENT:     'Règlement pointé (autres contrats)',
   FAILED_EXTRA_CONTRACT_PAYMENT_REAUTH: 'Mot de passe refusé (règlement, autres contrats)',
 };

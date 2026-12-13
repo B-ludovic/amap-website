@@ -789,6 +789,30 @@
   cursor: not-allowed;
 }
 
+.account-extra-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.account-extra-withdraw {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--terracotta);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.account-extra-withdraw:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .account-extra-note {
   margin: 8px 0 0;
   padding-top: 14px;
@@ -816,6 +840,10 @@
 
   .account-extra-btn {
     justify-self: start;
+  }
+
+  .account-extra-actions {
+    align-items: flex-start;
   }
 }
 

@@ -62,6 +62,10 @@ const KIND_LABELS = {
   EXTRA_CONTRACT_ORDER_REJECTED:    'Commande refusée (autres contrats)',
   EXTRA_CONTRACT_DELIVERY_NOTICE:   'Avis de livraison (autres contrats)',
   EXTRA_CONTRACT_PAYMENT_NOTICE:    'Avis de règlement (autres contrats)',
+  EXTRA_CONTRACT_REQUEST_NOTICE:    'Nouvelle demande (autres contrats)',
+  EXTRA_CONTRACT_REQUEST_IN_PROGRESS: 'Demande à l’étude (autres contrats)',
+  EXTRA_CONTRACT_REQUEST_APPROVED:  'Demande acceptée (autres contrats)',
+  EXTRA_CONTRACT_REQUEST_REJECTED:  'Demande refusée (autres contrats)',
 };
 
 /* Le vocabulaire du relais, traduit. « Rejet définitif » plutôt que
