@@ -182,8 +182,8 @@ export default async function HomePage() {
               </div>
               <h3 className="step-title">Je retire mon panier</h3>
               <p className="step-text">
-                Chaque mercredi de 18h15 à 19h15, garni des produits de la récolte :
-                c&apos;est elle qui décide du contenu de chaque panier.
+                Chaque mercredi de 18h15 à 19h15, je remplis mon panier des produits de la
+                récolte : c&apos;est elle qui décide du contenu.
               </p>
             </li>
           </ol>
