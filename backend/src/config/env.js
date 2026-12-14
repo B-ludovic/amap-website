@@ -61,6 +61,16 @@ if (!/^[0-9a-f]{64}$/i.test(process.env.TOTP_ENCRYPTION_KEY ?? '')) {
   console.warn('⚠️  TOTP_ENCRYPTION_KEY manquante ou invalide : la double authentification est indisponible.');
 }
 
+/* Secret que la règle de la zone Cloudflare pose sur chaque requête vers l'API.
+   Sans lui, la production refuserait tout : elle refuse plutôt de démarrer. */
+if ((process.env.CLOUDFLARE_ZONE_SECRET ?? '').length < 32) {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('❌ CLOUDFLARE_ZONE_SECRET manquant ou trop court (32 caractères au moins).');
+    console.error('   Le serveur refuse de démarrer : aucune requête passée par Cloudflare ne serait reconnue.');
+    process.exit(1);
+  }
+}
+
 /* Secret du webhook Brevo. Son absence ne casse rien de visible — le site
    envoie ses emails exactement comme avant — mais la route refuse alors tous
    les appels, et plus aucun rebond ne remonte : les adresses mortes

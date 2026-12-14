@@ -34,12 +34,16 @@ import extraContractSeasonsRoutes from './routes/extra-contract-seasons.routes.j
 import producerSpaceRoutes from './routes/producer-space.routes.js';
 import emailsRoutes from './routes/emails.routes.js';
 import jobsRoutes from './routes/jobs.routes.js';
-import { relaisDeConfiance } from './config/proxy.js';
+import { porteDeLaZone } from './config/proxy.js';
 
 const app = express();
 
-// Cloudflare puis le proxy de Render : la règle de lecture vit dans config/proxy.js.
-app.set('trust proxy', process.env.NODE_ENV === 'production' ? relaisDeConfiance : false);
+// Rang 0, le proxy de Render, pour le protocole et l'hôte ; l'adresse du client vient de la porte.
+app.set('trust proxy', process.env.NODE_ENV === 'production' ? 1 : false);
+
+if (process.env.NODE_ENV === 'production') {
+  app.use(porteDeLaZone(process.env.CLOUDFLARE_ZONE_SECRET));
+}
 
 // === MIDDLEWARES ===
 
