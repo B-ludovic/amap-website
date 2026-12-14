@@ -2,9 +2,9 @@
    la saison se lit et se commande avec l'accord de l'équipe pour elle, la case
    cochée valide le contrat avec son numéro, ses règlements, le journal et deux
    courriels, seules les livraisons à venir se commandent, le prix est copié sur
-   chaque ligne, un prix ou une saison qui a bougé renvoie au formulaire, une
-   seule commande vivante par saison, seule une commande d'avant la signature,
-   en attente, se retire, et la commande qui compte remonte avec les contrats
+   chaque ligne, un prix ou une saison qui a bougé renvoie au formulaire, un
+   seul contrat validé par saison, une commande d'avant la signature ne bloque
+   ni ne se retire plus, et la commande qui compte remonte avec les contrats
    de l'adhérent. L'aperçu rend le contrat rempli sous les mêmes contrôles,
    sans rien écrire. */
 
@@ -18,7 +18,6 @@ import { errorHandler } from '../../src/middlewares/error.middleware.js';
 import extraContractsRoutes from '../../src/routes/extra-contracts.routes.js';
 import { parisIsoDay, parisMidnight } from '../../src/utils/parisDate.js';
 import { addMonths } from '../../src/utils/extraContractPayments.js';
-import { CONTACT_EMAIL } from '../../src/config/association.js';
 
 import { contratDe } from '../helpers/contrats.js';
 
@@ -68,6 +67,9 @@ async function appel(methode, chemin, { cookie, body } = {}) {
   });
   return { statut: res.status, corps: await res.json() };
 }
+
+// Une route retirée ne répond pas en JSON : seul son statut se lit.
+const statut = async (chemin, cookie) => (await fetch(`${base}${chemin}`, { method: 'POST', headers: { cookie } })).status;
 
 // 2 confitures à 4,50 € en mars, 1 miel à 9 € en juin : 18 €, en 2 chèques, le 2e un mois après la livraison de mars.
 const commandeValide = (champs = {}) => ({
@@ -312,20 +314,17 @@ describe('Envoi d\'une commande', () => {
     }
   });
 
-  it('un contrat validé bloque une seconde signature ; une commande d\'avant la signature, en attente, se retire pour signer', async () => {
+  it('un contrat validé bloque une seconde signature ; une commande d\'avant la signature, en attente, ne bloque rien et reste telle quelle', async () => {
     const zoe = await adherent();
     expect((await commander(zoe)).statut).toBe(201);
     expect(await commander(zoe)).toMatchObject({ statut: 409, corps: { error: { message: 'Votre contrat pour cette saison est déjà validé' } } });
 
     const ana = await adherent();
     const ancienne = await enAttente(ana);
-    const bloquee = await commander(ana);
-    expect(bloquee.statut).toBe(409);
-    expect(bloquee.corps.error.message).toBe('Vous avez déjà une commande en attente pour cette saison : retirez-la pour en envoyer une autre');
-
-    const retrait = await appel('POST', `/extra-contracts/me/orders/${ancienne.id}/withdraw`, { cookie: ana.cookie });
-    expect(retrait).toMatchObject({ statut: 200, corps: { message: 'Commande retirée.' } });
     expect((await commander(ana)).statut).toBe(201);
+    expect(await prisma.extraContractOrder.findUnique({ where: { id: ancienne.id } }))
+      .toMatchObject({ status: 'PENDING', number: null });
+    expect((await commander(ana)).statut).toBe(409);
   });
 
   it('sans la case cochée, rien n\'est écrit, ni journal ni courriel', async () => {
@@ -487,12 +486,11 @@ describe('Envoi d\'une commande', () => {
   });
 });
 
-describe('Mes commandes et leur retrait', () => {
+describe('Mes commandes', () => {
   it('liste ses seules commandes, la plus récente d\'abord', async () => {
     const ines = await adherent();
     const intrus = await adherent();
-    const premiere = await enAttente(ines, { createdAt: new Date(Date.now() - JOUR) });
-    await appel('POST', `/extra-contracts/me/orders/${premiere.id}/withdraw`, { cookie: ines.cookie });
+    const premiere = await enAttente(ines, { createdAt: new Date(Date.now() - JOUR), status: 'WITHDRAWN' });
     const seconde = await commander(ines);
     await commander(intrus);
 
@@ -505,27 +503,12 @@ describe('Mes commandes et leur retrait', () => {
     expect(corps.data[0].season).toMatchObject({ id: s.saison.id, contractId: await contratDe('epicerie') });
   });
 
-  it('retire une seule fois, refuse un contrat validé ou une commande refusée, ignore celle d\'un autre', async () => {
+  it('une commande ne se retire plus : la route n\'existe pas, la commande reste telle quelle', async () => {
     const jade = await adherent();
-    const autre = await adherent();
     const { id } = await enAttente(jade);
-    const retirer = (user, cible = id) => appel('POST', `/extra-contracts/me/orders/${cible}/withdraw`, { cookie: user.cookie });
 
-    expect((await retirer(autre)).statut).toBe(404);
-    expect((await retirer(jade, 'inexistante')).statut).toBe(404);
-
-    expect((await retirer(jade)).statut).toBe(200);
-    expect(await retirer(jade)).toMatchObject({ statut: 200, corps: { message: 'Commande déjà retirée.' } });
-
-    await prisma.extraContractOrder.update({ where: { id }, data: { status: 'ACCEPTED' } });
-    expect(await retirer(jade)).toMatchObject({
-      statut: 409,
-      corps: { error: { message: `Votre contrat est validé : pour le modifier, écrivez-nous à ${CONTACT_EMAIL}.` } },
-    });
-
-    await prisma.extraContractOrder.update({ where: { id }, data: { status: 'REJECTED' } });
-    expect((await retirer(jade)).statut).toBe(409);
-    expect((await prisma.extraContractOrder.findUnique({ where: { id } })).status).toBe('REJECTED');
+    expect(await statut(`/extra-contracts/me/orders/${id}/withdraw`, jade.cookie)).toBe(404);
+    expect((await prisma.extraContractOrder.findUnique({ where: { id } })).status).toBe('PENDING');
   });
 
   it('le contrat ne se télécharge qu\'une fois validé', async () => {
@@ -545,7 +528,7 @@ describe('La commande qui compte, lue avec les contrats de l\'adhérent', () => 
     return corps.data.find((contrat) => contrat.slug === slug).myOrder;
   };
 
-  it('saison ouverte : montre la commande en attente avec son détail, plus rien une fois retirée, le contrat signé, puis refusé', async () => {
+  it('saison ouverte : montre la commande d\'avant la signature avec son détail, puis le contrat signé, le plus récent, même refusé ensuite', async () => {
     const lou = await adherent();
     const ancienne = await enAttente(lou);
 
@@ -555,9 +538,6 @@ describe('La commande qui compte, lue avec les contrats de l\'adhérent', () => 
       ['Confiture de test', 'Confitures', s.mars.date.toISOString(), 2],
       ['Miel de test', 'Miels', s.juin.date.toISOString(), 1],
     ]);
-
-    await appel('POST', `/extra-contracts/me/orders/${ancienne.id}/withdraw`, { cookie: lou.cookie });
-    expect(await maCommande(lou, 'epicerie')).toBeNull();
 
     const signee = await commander(lou);
     expect(await maCommande(lou, 'epicerie')).toMatchObject({ id: signee.corps.data.id, status: 'ACCEPTED', number: signee.corps.data.number });
@@ -793,9 +773,9 @@ describe('Aperçu du contrat rempli, avant la case', () => {
 
     const nina = await adherent();
     await enAttente(nina);
-    const bloquee = await apercu(nina);
-    expect(bloquee.statut).toBe(409);
-    expect(bloquee.corps.error.message).toBe('Vous avez déjà une commande en attente pour cette saison : retirez-la pour en envoyer une autre');
+    expect((await apercu(nina)).statut).toBe(200);
+    await commander(nina);
+    expect(await apercu(nina)).toMatchObject({ statut: 409, corps: { error: { message: 'Votre contrat pour cette saison est déjà validé' } } });
 
     const non = await adherent({ emailVerified: false });
     expect((await apercu(non)).statut).toBe(403);

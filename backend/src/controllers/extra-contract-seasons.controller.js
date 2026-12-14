@@ -94,7 +94,7 @@ async function garderUnElementSiOuverte(saison, compter, message) {
   if (saison.status === 'OPEN' && (await compter()) <= 1) throw new HttpConflictError(message);
 }
 
-const COMMANDES_VIVANTES = { where: { status: { in: ['PENDING', 'ACCEPTED'] } } };
+const COMMANDES_VIVANTES = { where: { status: 'ACCEPTED' } };
 
 // LISTE (ADMIN)
 export const listSeasons = asyncHandler(async (_req, res) => {

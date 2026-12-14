@@ -85,20 +85,15 @@ export function orderStatusLine(order) {
   return `${label}${at ? ` ${on} ${dayMonthYear(at)}` : ''}${payment ? `, ${payment.inline}` : ''}`;
 }
 
+// Les commandes d'avant la signature (en attente, refusées, retirées) ne se lisent que sous « Toutes ».
 export const ORDER_FILTERS = [
-  { key: 'PENDING', label: 'En attente' },
   { key: 'ACCEPTED', label: 'Validées' },
   { key: 'REOPENED', label: 'En correction' },
   { key: 'CANCELLED', label: 'Annulées' },
-  { key: 'REJECTED', label: 'Refusées' },
-  { key: 'WITHDRAWN', label: 'Retirées' },
   { key: 'ALL', label: 'Toutes' },
 ];
 
 export const filterOrders = (orders, key) => (key === 'ALL' ? orders : orders.filter((order) => order.status === key));
-
-// Une commande d'avant la signature, en attente, reste le seul travail de décision ; sinon le pointage.
-export const defaultOrderFilter = (counts) => (counts.PENDING ? 'PENDING' : 'ACCEPTED');
 
 export function orderCounts(orders) {
   const counts = Object.fromEntries(ORDER_FILTERS.map(({ key }) => [key, 0]));

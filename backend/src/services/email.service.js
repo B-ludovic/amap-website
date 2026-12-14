@@ -1287,29 +1287,6 @@ class EmailService {
     }, { kind: 'SHIFT_WITHDRAWAL', ref: shift.id });
   }
 
-  /* Commande acceptée : c'est le contrat. Les lignes viennent par date de
-     livraison ; les règlements, avec montant et échéance, tels que créés à
-     l'acceptation (le 1er à la première livraison, le 2e à sa date propre). */
-  async sendExtraContractOrderAccepted(order) {
-    const contrat = order.season.contract.label;
-
-    return this.#send({
-      from: EMAIL_FROM,
-      to: order.user.email,
-      subject: `${contrat} : votre commande est acceptée`,
-      html: renderEmail({
-        title: 'Votre commande est acceptée',
-        content: `
-            <p>Bonjour ${escapeHtml(order.user.firstName)},</p>
-            <p>Votre commande pour <strong>${escapeHtml(order.season.label)}</strong> est acceptée par l'équipe, au nom de la ferme : c'est votre contrat avec elle.</p>
-            ${contratEnDetail(order)}
-            <p>Pour modifier votre contrat, écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
-            <p>À très bientôt,<br>L'équipe Aux P'tits Pois</p>`,
-        footerNote: rgpdNote(order.user.email, 'suite à l\'acceptation de votre commande'),
-      }),
-    }, { kind: 'EXTRA_CONTRACT_ORDER_ACCEPTED', ref: order.id });
-  }
-
   async sendExtraContractOrderSigned(order) {
     const contrat = order.season.contract.label;
 
@@ -1426,26 +1403,6 @@ class EmailService {
         footerNote: rgpdNote(order.user.email, `parce qu'un règlement de votre ${contrat.toLowerCase()} arrive à échéance`),
       }),
     }, { kind: 'EXTRA_CONTRACT_PAYMENT_NOTICE', ref: payment.id });
-  }
-
-  // Sans motif : les notes de l'équipe restent internes.
-  async sendExtraContractOrderRejected(order) {
-    const contrat = order.season.contract.label;
-
-    return this.#send({
-      from: EMAIL_FROM,
-      to: order.user.email,
-      subject: `${contrat} : votre commande n'a pas été retenue`,
-      html: renderEmail({
-        title: 'Votre commande n\'a pas été retenue',
-        content: `
-            <p>Bonjour ${escapeHtml(order.user.firstName)},</p>
-            <p>Votre commande pour <strong>${escapeHtml(order.season.label)}</strong> n'a pas été retenue.</p>
-            <p>Tant que la saison est ouverte aux commandes, vous pouvez en envoyer une nouvelle depuis <a href="${escapeHtml(`${process.env.FRONTEND_URL}/compte`)}">votre espace adhérent</a>. Une question ? Écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
-            <p>L'équipe Aux P'tits Pois</p>`,
-        footerNote: rgpdNote(order.user.email, 'suite à votre commande'),
-      }),
-    }, { kind: 'EXTRA_CONTRACT_ORDER_REJECTED', ref: order.id });
   }
 
   // Sans motif, et sans rien promettre pour les règlements déjà remis.

@@ -13,7 +13,7 @@ const joursApres = (date, jours) => {
   return resultat;
 };
 
-// Moins de 30 jours entre l'acceptation et l'échéance : le courriel d'acceptation en tient lieu.
+// Moins de 30 jours entre la signature et l'échéance : le courriel de la signature en tient lieu.
 const annonceeParLAcceptation = (order, echeance) =>
   Boolean(order.processedAt) && echeance < joursApres(order.processedAt, LEAD_DAYS);
 

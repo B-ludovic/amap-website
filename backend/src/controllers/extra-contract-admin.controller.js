@@ -132,7 +132,7 @@ export const updateContract = asyncHandler(async (req, res) => {
     await fermeExistante(envoye.producerId);
   }
   if (change('productLabel') && fige.productLabel) {
-    throw new HttpConflictError('Une commande est acceptée : le type de produits imprimé sur le contrat ne change plus.');
+    throw new HttpConflictError('Un contrat est signé : le type de produits imprimé sur le contrat ne change plus.');
   }
   if (change('numberPrefix')) {
     if (fige.numberPrefix) throw new HttpConflictError('Des contrats portent déjà ce préfixe : il ne change plus.');

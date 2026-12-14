@@ -12,14 +12,14 @@ describe('Aide : contrats', () => {
     expect(aide).not.toContain('l’ordre des chèques et leur nombre maximum');
   });
 
-  it('la fiche de la commande : date du 2e règlement et pointage', () => {
-    expect(aide).toContain('Accepter une commande en 2 règlements en choisissant la date du 2e, 1 à 2 mois après la première livraison de l’adhérent.');
+  it('la fiche de la commande : pointage, plus de date du 2e règlement à choisir', () => {
+    expect(aide).not.toContain('en choisissant la date du 2e');
     expect(aide).toContain('Tout autre changement passe par « Corriger » et demande votre mot de passe.');
   });
 
   it('l’encadré dit le choix de l’adhérent, les règlements créés, les avis et l’espace adhérent', () => {
-    expect(aide).toContain('L’adhérent y choisit de régler par chèques ou par virements, en 1 ou 2 fois. Ce choix ne se change pas à l’acceptation');
-    expect(aide).toContain('L’acceptation crée ses règlements, attendus : le 1er à sa première livraison, le 2e à la date que vous choisissez.');
+    expect(aide).toContain('L’adhérent y choisit de régler par chèques ou par virements, en 1 ou 2 fois.');
+    expect(aide).toContain('La signature crée ses règlements, attendus : le 1er à sa première livraison, le 2e un mois plus tard, le même jour du mois (le dernier jour quand ce mois est plus court).');
     expect(aide).toContain('Trente jours avant chaque livraison commandée, l’adhérent reçoit un avis qui la détaille');
     expect(aide).toContain('L’adhérent suit ses règlements, leur état et leur date, depuis son espace.');
   });
@@ -30,9 +30,9 @@ describe('Aide : trésorerie', () => {
     expect(aide).toContain('Tous les chèques et virements de l’association, légumes et autres contrats, rangés par mois d’encaissement.');
     expect(aide).toContain('Choisir un contrat, les légumes ou l’un des autres : les chiffres et la liste suivent.');
     expect(aide).toContain('Filtrer par état : à traiter, chèques attendus, en main ou remis,');
-    expect(aide).toContain('Remettre à la ferme, d’un bouton par saison, tous les chèques en main d’une saison d’un autre contrat.');
+    expect(aide).toContain('Remettre à la ferme, d’un bouton par saison, tous les chèques en main d’une saison d’un autre contrat, sauf ceux d’un contrat annulé.');
     expect(aide).toContain('on les corrige depuis la fiche du contrat légumes, ou de la commande pour les autres contrats.');
-    expect(aide).toContain('Les chèques attendus sont ceux des autres contrats');
+    expect(aide).toContain('Les chèques attendus sont ceux des autres contrats : ils naissent à la signature du contrat');
     expect(aide).not.toMatch(/légumes et épicerie|chèques épicerie|ceux de l’épicerie/);
   });
 });

@@ -68,7 +68,7 @@ export default function AdminExtraSeasonSummaryPage() {
     return <p className="admin-empty">Chargement…</p>;
   }
 
-  const { season, acceptedCount, pendingCount, totalCents } = summary;
+  const { season, acceptedCount, totalCents } = summary;
 
   return (
     <div className="admin-extra">
@@ -80,8 +80,7 @@ export default function AdminExtraSeasonSummaryPage() {
           <p className="admin-title-lead">
             {season.contract.label} · {season.producer.name}. Ce que le producteur livre à chaque
             date pour les commandes acceptées, au prix de chaque commande :{' '}
-            {count(acceptedCount, 'commande acceptée', 'commandes acceptées')}
-            {pendingCount > 0 && `, ${count(pendingCount, 'commande en attente non comptée', 'commandes en attente non comptées')}`}.
+            {count(acceptedCount, 'commande acceptée', 'commandes acceptées')}.
           </p>
         </div>
         <div className="admin-season-actions">

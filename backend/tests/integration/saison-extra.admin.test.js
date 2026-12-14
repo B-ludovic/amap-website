@@ -248,17 +248,20 @@ describe('API admin des saisons œufs et épicerie', () => {
     expect(libelle).toMatchObject({ severity: 'IMPORTANT', details: { before: { label: 'Farine A' }, after: { label: 'Farine A, 1 kg' } } });
   });
 
-  it('marque ce qui est commandé dans le détail, et compte les commandes en cours dans la liste', async () => {
+  it('marque ce qui est commandé dans le détail, et ne compte dans la liste que les contrats validés', async () => {
     const detail = await appel('GET', `/extra-contract-seasons/${s.saison.id}`);
     expect(detail.json.data.dates.map((d) => d.ordered)).toEqual([true, false]);
     expect(detail.json.data.products.map((p) => [p.label, p.ordered])).toEqual([['Farine A, 1 kg', true], ['Son', false]]);
 
-    const liste = await appel('GET', '/extra-contract-seasons');
-    const ligne = liste.json.data.seasons.find((saison) => saison.id === s.saison.id);
-    expect(ligne).toMatchObject({
-      datesCount: 2, productsCount: 2, ordersCount: 1, producer: { name: ferme.name },
+    const ligneDeLaSaison = async () => (await appel('GET', '/extra-contract-seasons')).json.data.seasons.find((saison) => saison.id === s.saison.id);
+    // La commande de la saison date d'avant la signature, en attente : elle ne compte pas.
+    expect(await ligneDeLaSaison()).toMatchObject({
+      datesCount: 2, productsCount: 2, ordersCount: 0, producer: { name: ferme.name },
       contract: { slug: 'epicerie', label: 'Contrat épicerie' },
     });
+    await prisma.extraContractOrder.update({ where: { id: s.commande.id }, data: { status: 'ACCEPTED' } });
+    expect((await ligneDeLaSaison()).ordersCount).toBe(1);
+    await prisma.extraContractOrder.update({ where: { id: s.commande.id }, data: { status: 'PENDING' } });
     expect(detail.json.data.contract).toEqual({ id: epicerie, slug: 'epicerie', label: 'Contrat épicerie' });
   });
 

@@ -1,9 +1,9 @@
 /* Règlement d'une commande épicerie en 2 fois : le 1er arrondi à l'euro, le 2e
    prend le reste ; possible seulement si chaque part vaut quelque chose. Le 2e
-   tombe 1 à 2 mois après la première livraison commandée. */
+   tombe un mois après la première livraison commandée, au même quantième. */
 
 import { describe, it, expect } from 'vitest';
-import { addMonths, canPayInTwo, secondPaymentWindow, splitInTwo } from '../../src/utils/extraContractPayments.js';
+import { addMonths, canPayInTwo, splitInTwo } from '../../src/utils/extraContractPayments.js';
 
 describe('Partage en 2 règlements', () => {
   it('arrondit le 1er à l\'euro et laisse les centimes au 2e', () => {
@@ -26,9 +26,9 @@ describe('Partage en 2 règlements', () => {
   });
 });
 
-describe('Fenêtre du 2e règlement', () => {
-  it('va de 1 à 2 mois après la première livraison, au même quantième', () => {
-    expect(secondPaymentWindow('2027-06-02')).toEqual({ from: '2027-07-02', to: '2027-08-02' });
+describe('Mois ajoutés au jour du 1er règlement', () => {
+  it('garde le même quantième', () => {
+    expect(addMonths('2027-06-02', 1)).toBe('2027-07-02');
   });
 
   it('ramène un quantième absent au dernier jour du mois, années bissextiles comprises', () => {
@@ -39,7 +39,7 @@ describe('Fenêtre du 2e règlement', () => {
   });
 
   it('passe d\'une année à la suivante', () => {
-    expect(secondPaymentWindow('2027-12-15')).toEqual({ from: '2028-01-15', to: '2028-02-15' });
-    expect(secondPaymentWindow('2027-11-30')).toEqual({ from: '2027-12-30', to: '2028-01-30' });
+    expect(addMonths('2027-12-15', 1)).toBe('2028-01-15');
+    expect(addMonths('2027-11-30', 2)).toBe('2028-01-30');
   });
 });

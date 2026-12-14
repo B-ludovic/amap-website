@@ -94,8 +94,8 @@ describe('La carte de /compte', () => {
     expect(vue(acceptee).order.payments).toEqual(memberPayments(acceptee));
   });
 
-  it('n\'en porte aucun pour une commande en attente ou sans règlement', () => {
-    expect(vue(commande('CHEQUE', [['EXPECTED', JUIN, 14730]], { status: 'PENDING' })).order).not.toHaveProperty('payments');
+  it('n\'en porte aucun pour une commande sans règlement ; une commande d\'avant la signature n\'a pas de résumé', () => {
+    expect(vue(commande('CHEQUE', [['EXPECTED', JUIN, 14730]], { status: 'PENDING' }))).not.toHaveProperty('order');
     expect(vue(commande('CHEQUE', [])).order).not.toHaveProperty('payments');
   });
 });

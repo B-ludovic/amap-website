@@ -10,6 +10,7 @@ import { test, expect } from '@playwright/test';
 import { prisma } from '../helpers/base.js';
 import { creerCompte, seConnecter } from '../helpers/comptes.js';
 import { attendreCourriel } from '../helpers/courriels.js';
+import { TRANSFER_OPEN } from '../../frontend/src/lib/payments.js';
 
 const MARQUE = `parcours-legumes-${randomUUID()}`;
 const comptes = { email: { startsWith: MARQUE } };
@@ -61,6 +62,7 @@ test.afterAll(async () => {
 
 for (const moyen of MOYENS) {
   test(`${moyen.choix} : la demande devient un contrat actif dont le PDF se télécharge`, async ({ browser }) => {
+    test.skip(moyen.methode === 'TRANSFER' && !TRANSFER_OPEN, 'Virement fermé aux adhérents : TRANSFER_OPEN est faux');
     const email = `${MARQUE}-${moyen.methode.toLowerCase()}@example.invalid`;
     const nom = `Parcours ${moyen.choix}`;
     await creerCompte({ email, prenom: 'Adèle', nom });

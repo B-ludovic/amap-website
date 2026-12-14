@@ -1,17 +1,14 @@
-/* Commandes d'une saison vues par l'équipe : une commande d'avant la signature
-   encore en attente d'abord, sinon les contrats validés, un compteur par statut,
-   le détail de chaque commande rangé par livraison avec son total, la date du
-   2e règlement choisie en acceptant une commande d'avant la signature, 1 à 2
-   mois après la première livraison, le pointage des règlements, chaque
-   contrat validé dit payé ou en attente de paiement, son annulation et son
-   renvoi en correction. */
+/* Commandes d'une saison vues par l'équipe : les contrats validés d'abord, un
+   compteur par filtre, le détail de chaque commande rangé par livraison avec
+   son total, le pointage des règlements, chaque contrat validé dit payé ou en
+   attente de paiement, son annulation et son renvoi en correction. Une
+   commande d'avant la signature ne se décide plus : elle se lit sous « Toutes ». */
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   ORDER_FILTERS,
   ORDER_STATUS,
-  defaultOrderFilter,
   filterOrders,
   orderCounts,
   orderPayment,
@@ -20,14 +17,10 @@ import {
 import {
   addMonths,
   correctionTargets,
-  firstDeliveryDay,
-  inSecondPaymentWindow,
   linesByDate,
   nextPaymentState,
   paymentLine,
   paymentState,
-  secondPaymentHint,
-  secondPaymentWindow,
 } from '../../src/lib/extraContractOrder.js';
 
 const commandes = [
@@ -38,28 +31,46 @@ const commandes = [
 ];
 
 describe('Filtres de la liste', () => {
-  it('nomment les contrats validés à la signature', () => {
-    expect(ORDER_FILTERS.map((filtre) => filtre.key)).toEqual(['PENDING', 'ACCEPTED', 'REOPENED', 'CANCELLED', 'REJECTED', 'WITHDRAWN', 'ALL']);
-    expect(ORDER_FILTERS.map((filtre) => filtre.label)).toEqual(['En attente', 'Validées', 'En correction', 'Annulées', 'Refusées', 'Retirées', 'Toutes']);
+  const page = readFileSync(new URL('../../src/app/admin/contrats/saisons/[id]/commandes/page.js', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+
+  it('nomment les contrats validés à la signature, sans onglet pour les commandes d\'avant', () => {
+    expect(ORDER_FILTERS.map((filtre) => filtre.key)).toEqual(['ACCEPTED', 'REOPENED', 'CANCELLED', 'ALL']);
+    expect(ORDER_FILTERS.map((filtre) => filtre.label)).toEqual(['Validées', 'En correction', 'Annulées', 'Toutes']);
     expect(ORDER_STATUS.ACCEPTED.label).toBe('Validée');
     expect(ORDER_STATUS.CANCELLED.label).toBe('Annulée');
   });
 
-  it('ouvrent sur une commande d\'avant la signature encore en attente, sinon sur les contrats validés', () => {
-    expect(defaultOrderFilter(orderCounts(commandes))).toBe('PENDING');
-    expect(defaultOrderFilter(orderCounts(commandes.filter((c) => c.status !== 'PENDING')))).toBe('ACCEPTED');
-    expect(defaultOrderFilter(orderCounts([]))).toBe('ACCEPTED');
+  it('une commande d\'avant la signature garde son badge sous « Toutes »', () => {
+    expect(ORDER_STATUS.PENDING).toEqual({ label: 'En attente', tone: 'admin-badge-amber' });
+    expect(ORDER_STATUS.REJECTED).toEqual({ label: 'Refusée', tone: 'admin-badge-red' });
+    expect(ORDER_STATUS.WITHDRAWN).toEqual({ label: 'Retirée', tone: '' });
+  });
+
+  it('ouvrent sur les contrats validés', () => {
+    expect(page).toContain("const [filter, setFilter] = useState('ACCEPTED');");
   });
 
   it('gardent l\'ordre reçu, et « Toutes » rend tout', () => {
-    expect(filterOrders(commandes, 'PENDING').map((c) => c.id)).toEqual(['a', 'c']);
-    expect(filterOrders(commandes, 'REJECTED')).toEqual([]);
+    expect(filterOrders(commandes, 'ACCEPTED').map((c) => c.id)).toEqual(['b']);
+    expect(filterOrders(commandes, 'CANCELLED')).toEqual([]);
     expect(filterOrders(commandes, 'ALL')).toBe(commandes);
   });
 
-  it('comptent chaque statut, zéro compris', () => {
-    expect(orderCounts(commandes)).toEqual({ PENDING: 2, ACCEPTED: 1, REOPENED: 0, CANCELLED: 0, REJECTED: 0, WITHDRAWN: 1, ALL: 4 });
-    expect(orderCounts([])).toEqual({ PENDING: 0, ACCEPTED: 0, REOPENED: 0, CANCELLED: 0, REJECTED: 0, WITHDRAWN: 0, ALL: 0 });
+  it('comptent chaque filtre, zéro compris ; « Toutes » compte aussi les commandes d\'avant la signature', () => {
+    expect(orderCounts(commandes)).toEqual({ ACCEPTED: 1, REOPENED: 0, CANCELLED: 0, ALL: 4 });
+    expect(orderCounts([])).toEqual({ ACCEPTED: 0, REOPENED: 0, CANCELLED: 0, ALL: 0 });
+  });
+
+  it('chaque ligne s\'ouvre par « Voir », sans décision ni livraison passée à signaler', () => {
+    expect(page).toContain('onClick={() => setSelectedId(order.id)}> Voir <span className="sr-only">');
+    expect(page).not.toMatch(/Traiter|Livraison passée|pastDelivery|s’accepte|s&apos;accepte/);
+    expect(page).toContain('Chaque contrat est validé à la signature de l&apos;adhérent, avec son numéro et ses règlements : pointez-les à leur réception. </p>');
+  });
+
+  it('la fiche ne décide plus : ni Accepter, ni Refuser, ni date du 2e règlement ; la note interne d\'une commande ancienne se lit', () => {
+    const fiche = readFileSync(new URL('../../src/components/admin/ExtraOrderModal.js', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+    expect(fiche).not.toMatch(/Accepter|Refuser|acceptOrder|rejectOrder|textarea|Date du 2e règlement|pastDelivery/);
+    expect(fiche).toContain('{order.adminNotes && ( <div className="admin-order-block"> <span className="admin-field-label">Note interne</span> <p className="admin-order-notes">{order.adminNotes}</p>');
   });
 });
 
@@ -114,31 +125,12 @@ describe('Détail d\'une commande par livraison', () => {
   });
 });
 
-describe('Date du 2e règlement', () => {
-  const NBSP = '\u00a0';
-
-  it('part du jour de la première livraison de la commande', () => {
-    expect(firstDeliveryDay({ lines: [{ date: new Date(2027, 5, 2) }, { date: new Date(2027, 8, 1) }] })).toBe('2027-06-02');
-  });
-
-  it('s\'ouvre 1 mois après et se ferme 2 mois après, bornes comprises, comme le serveur', () => {
-    expect(secondPaymentWindow('2027-06-02')).toEqual({ from: '2027-07-02', to: '2027-08-02' });
+describe('Mois ajoutés, comme le serveur', () => {
+  it('même quantième, ramené au dernier jour du mois, année suivante comprise', () => {
+    expect(addMonths('2027-06-02', 1)).toBe('2027-07-02');
     expect(addMonths('2027-01-31', 1)).toBe('2027-02-28');
     expect(addMonths('2028-01-31', 1)).toBe('2028-02-29');
-    expect(secondPaymentWindow('2027-11-30')).toEqual({ from: '2027-12-30', to: '2028-01-30' });
-
-    expect(inSecondPaymentWindow('2027-06-02', '2027-07-02')).toBe(true);
-    expect(inSecondPaymentWindow('2027-06-02', '2027-08-02')).toBe(true);
-    expect(inSecondPaymentWindow('2027-06-02', '2027-07-01')).toBe(false);
-    expect(inSecondPaymentWindow('2027-06-02', '2027-08-03')).toBe(false);
-    expect(inSecondPaymentWindow('2027-06-02', '')).toBe(false);
-  });
-
-  it('dit la fenêtre et la première livraison, l\'année de la 1re borne seulement si elle change', () => {
-    expect(secondPaymentHint('2027-06-02'))
-      .toBe(`Entre le 2 juillet et le 2 août 2027${NBSP}: 1 à 2 mois après la première livraison de l’adhérent, le 2 juin 2027.`);
-    expect(secondPaymentHint('2027-11-30'))
-      .toBe(`Entre le 30 décembre 2027 et le 30 janvier 2028${NBSP}: 1 à 2 mois après la première livraison de l’adhérent, le 30 novembre 2027.`);
+    expect(addMonths('2027-11-30', 2)).toBe('2028-01-30');
   });
 });
 
@@ -252,5 +244,13 @@ describe('Contrat renvoyé en correction', () => {
     expect(fenetre).toContain("{busy ? 'Renvoi…' : 'Renvoyer en correction'}");
     expect(fenetre).toContain('Garder le contrat');
     expect(fenetre).toContain('disabled={busy || !password}');
+  });
+});
+
+describe('Récapitulatif d\'une saison', () => {
+  it('compte les commandes acceptées, sans plus rien dire de celles en attente', () => {
+    const page = readFileSync(new URL('../../src/app/admin/contrats/saisons/[id]/recapitulatif/page.js', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+    expect(page).toContain("{count(acceptedCount, 'commande acceptée', 'commandes acceptées')}. </p>");
+    expect(page).not.toMatch(/pendingCount|en attente non compt/);
   });
 });

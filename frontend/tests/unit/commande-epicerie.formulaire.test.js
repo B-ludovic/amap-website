@@ -85,21 +85,22 @@ describe('État de la page', () => {
     expect(orderPageState({ ...base, season: { ...saison, dates: [] } }).state).toBe('NO_DATES');
   });
 
-  it('une commande vivante passe avant tout, une acceptée même saison fermée', () => {
-    const enAttente = commande('PENDING');
-    expect(orderPageState(avec(enAttente, { contract: { contactRequired: true } }))).toEqual({ state: 'PENDING', order: enAttente });
-    expect(orderPageState(avec(commande('ACCEPTED'), { emailVerified: false })).state).toBe('ACCEPTED');
-    expect(orderPageState(avec(commande('ACCEPTED'), { season: null })).state).toBe('ACCEPTED');
+  it('un contrat signé passe avant tout, même saison fermée', () => {
+    const signee = commande('ACCEPTED');
+    expect(orderPageState(avec(signee, { contract: { contactRequired: true } }))).toEqual({ state: 'ACCEPTED', order: signee });
+    expect(orderPageState(avec(signee, { emailVerified: false })).state).toBe('ACCEPTED');
+    expect(orderPageState(avec(signee, { season: null })).state).toBe('ACCEPTED');
   });
 
-  it('une commande refusée rouvre le formulaire, qui l\'annonce ; contact requis et saison fermée l\'emportent', () => {
-    const refusee = commande('REJECTED');
-    expect(orderPageState(avec(refusee))).toEqual({ state: 'FORM', rejected: refusee });
-    expect(orderPageState(avec(refusee, { contract: { contactRequired: true } })).state).toBe('CONTACT');
-    expect(orderPageState(avec(refusee, { season: null })).state).toBe('CLOSED');
+  it('une commande d\'avant la signature, en attente, refusée ou retirée, laisse le formulaire vierge', () => {
+    for (const status of ['PENDING', 'REJECTED', 'WITHDRAWN']) {
+      expect(orderPageState(avec(commande(status)))).toEqual({ state: 'FORM' });
+      expect(orderPageState(avec(commande(status), { contract: { contactRequired: true } })).state).toBe('CONTACT');
+      expect(orderPageState(avec(commande(status), { season: null })).state).toBe('CLOSED');
+    }
   });
 
-  it('saison refusée par le serveur, faute d\'accord : la demande à faire, ou celle qui attend ; contact requis et commande vivante l\'emportent', () => {
+  it('saison refusée par le serveur, faute d\'accord : la demande à faire, ou celle qui attend ; contact requis et contrat signé l\'emportent', () => {
     const refusee = { ...base, season: null, requestRequired: true };
     const demande = (status) => ({ ...refusee, contract: { ...base.contract, myRequest: { status } } });
 
@@ -108,7 +109,8 @@ describe('État de la page', () => {
     expect(orderPageState(demande('PENDING'))).toEqual({ state: 'REQUEST', waiting: true });
     expect(orderPageState(demande('IN_PROGRESS'))).toEqual({ state: 'REQUEST', waiting: true });
     expect(orderPageState({ ...refusee, contract: { contactRequired: true } }).state).toBe('CONTACT');
-    expect(orderPageState(avec(commande('PENDING'), { season: null, requestRequired: true })).state).toBe('PENDING');
+    expect(orderPageState(avec(commande('ACCEPTED'), { season: null, requestRequired: true })).state).toBe('ACCEPTED');
+    expect(orderPageState(avec(commande('PENDING'), { season: null, requestRequired: true }))).toEqual({ state: 'REQUEST', waiting: false });
   });
 
   it('contrat annulé, accord tombé : la demande à refaire l\'annonce ; une nouvelle demande en attente, non', () => {

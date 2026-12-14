@@ -1,7 +1,7 @@
-/* Écran « Contrats » : l'adresse proposée depuis le nom, et le badge de visibilité. */
+/* Écran « Contrats » : l'adresse proposée depuis le nom, le badge de visibilité et les champs figés. */
 
 import { describe, it, expect } from 'vitest';
-import { contractPage, proposeSlug, visibility } from '../../src/lib/extraContractAdmin.js';
+import { LOCK_HINTS, contractPage, proposeSlug, visibility } from '../../src/lib/extraContractAdmin.js';
 
 describe('Adresse proposée depuis le nom', () => {
   it('retire le mot contrat, les accents et les espaces', () => {
@@ -28,5 +28,11 @@ describe('Badge de visibilité', () => {
   it('dit si le contrat est montré ou éteint', () => {
     expect(visibility(true)).toEqual({ label: 'Montré aux adhérents', tone: 'admin-badge-green' });
     expect(visibility(false)).toEqual({ label: 'Éteint', tone: '' });
+  });
+});
+
+describe('Champs figés', () => {
+  it('le type de produits se fige au premier contrat signé', () => {
+    expect(LOCK_HINTS.productLabel).toBe('Un contrat est signé : le type de produits imprimé ne change plus.');
   });
 });
