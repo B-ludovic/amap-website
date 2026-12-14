@@ -9,7 +9,7 @@ import { acceptWithNumber, orderNumberPrefix } from '../services/extraContractNu
 import { seasonSummary, summaryCsv } from '../services/extraContractSummary.service.js';
 import { loadContractOrder, sendExtraContractPdf } from '../services/extraContractPdf.service.js';
 import { parisIsoDay, parisLongDate, parisMidnight } from '../utils/parisDate.js';
-import { secondPaymentWindow, splitInTwo } from '../utils/extraContractPayments.js';
+import { isPaid, secondPaymentWindow, splitInTwo } from '../utils/extraContractPayments.js';
 import { sendCsv, toCsv } from '../utils/csv.js';
 import {
   ExtraContractOrderAcceptSchema,
@@ -62,6 +62,7 @@ const COMMANDE = {
 // Règlements dans l'ordre du contrat : celui de la première livraison, puis celui à date propre.
 const aplatir = ({ lines, payments, userId: _userId, ...commande }) => ({
   ...commande,
+  paid: commande.status === 'ACCEPTED' && isPaid(payments),
   lines: lines.map(({ product, date, ...ligne }) => ({ ...ligne, date: date.date, family: product.family, label: product.label })),
   payments: [...payments]
     .sort((a, b) => Number(Boolean(b.date)) - Number(Boolean(a.date)))

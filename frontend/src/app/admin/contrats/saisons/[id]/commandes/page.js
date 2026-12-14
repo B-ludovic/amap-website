@@ -14,6 +14,7 @@ import {
   euroCents,
   filterOrders,
   orderCounts,
+  orderPayment,
 } from '../../../../../../lib/extraContractSeasons';
 import '../../../../../../styles/admin/extra-contracts.css';
 import '../../../../../../styles/admin/subscriptions.css';
@@ -128,6 +129,7 @@ export default function AdminExtraSeasonOrdersPage() {
             <ul className="admin-extra-list">
               {rows.map((order) => {
                 const status = ORDER_STATUS[order.status] ?? { label: order.status, tone: '' };
+                const payment = orderPayment(order);
 
                 return (
                   <li key={order.id} className="admin-table-row admin-order-row">
@@ -143,6 +145,7 @@ export default function AdminExtraSeasonOrdersPage() {
                     <span className="admin-order-total">{euroCents(order.totalCents)}</span>
                     <div className="admin-order-status">
                       <span className={`admin-badge ${status.tone}`}>{status.label}</span>
+                      {payment && <span className={`admin-badge ${payment.tone}`}>{payment.label}</span>}
                       {order.number && <span className="admin-cell-muted admin-order-number">{order.number}</span>}
                       {order.pastDelivery && <span className="admin-badge admin-badge-red">Livraison passée</span>}
                     </div>

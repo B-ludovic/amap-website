@@ -27,7 +27,7 @@ describe('Les écrans', () => {
 
   it('la page du contrat validé dit le moyen à l\'adhérent', () => {
     expect(lire('src/app/compte/contrats/[slug]/page.js'))
-      .toContain('contrat avec la ferme, réglé en {paymentTerms(order, order.season.chequePayee)}. Pour le modifier,');
+      .toContain('contrat avec la ferme, {terms} en {paymentTerms(order, order.season.chequePayee)}. Pour le modifier,');
   });
 
   it('plus aucun écran épicerie n\'écrit des chèques sans regarder le moyen', () => {

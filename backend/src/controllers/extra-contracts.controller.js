@@ -25,7 +25,7 @@ import {
   sendExtraContractPdf,
 } from '../services/extraContractPdf.service.js';
 import { acceptWithNumber, orderNumberPrefix } from '../services/extraContractNumber.service.js';
-import { addMonths, canPayInTwo, splitInTwo } from '../utils/extraContractPayments.js';
+import { addMonths, canPayInTwo, isPaid, splitInTwo } from '../utils/extraContractPayments.js';
 
 const MA_DEMANDE = { status: true, createdAt: true };
 const DEMANDES_EN_COURS = ['PENDING', 'IN_PROGRESS'];
@@ -65,6 +65,7 @@ const MA_COMMANDE = {
 // Règlements dans l'ordre du contrat : celui de la première livraison, puis celui à date propre.
 const aplatir = ({ lines, payments = [], ...commande }) => ({
   ...commande,
+  paid: commande.status === 'ACCEPTED' && isPaid(payments),
   lines: lines.map(({ product, date, ...ligne }) => ({ ...ligne, date: date.date, family: product.family, label: product.label })),
   payments: [...payments]
     .sort((a, b) => Number(Boolean(b.date)) - Number(Boolean(a.date)))

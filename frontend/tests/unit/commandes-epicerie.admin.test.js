@@ -2,10 +2,20 @@
    encore en attente d'abord, sinon les contrats validés, un compteur par statut,
    le détail de chaque commande rangé par livraison avec son total, la date du
    2e règlement choisie en acceptant une commande d'avant la signature, 1 à 2
-   mois après la première livraison, et le pointage des règlements. */
+   mois après la première livraison, le pointage des règlements, et chaque
+   contrat validé dit payé ou en attente de paiement. */
 
 import { describe, it, expect } from 'vitest';
-import { ORDER_FILTERS, ORDER_STATUS, defaultOrderFilter, filterOrders, orderCounts } from '../../src/lib/extraContractSeasons.js';
+import { readFileSync } from 'node:fs';
+import {
+  ORDER_FILTERS,
+  ORDER_STATUS,
+  defaultOrderFilter,
+  filterOrders,
+  orderCounts,
+  orderPayment,
+  orderStatusLine,
+} from '../../src/lib/extraContractSeasons.js';
 import {
   addMonths,
   correctionTargets,
@@ -48,6 +58,34 @@ describe('Filtres de la liste', () => {
   it('comptent chaque statut, zéro compris', () => {
     expect(orderCounts(commandes)).toEqual({ PENDING: 2, ACCEPTED: 1, REJECTED: 0, WITHDRAWN: 1, ALL: 4 });
     expect(orderCounts([])).toEqual({ PENDING: 0, ACCEPTED: 0, REJECTED: 0, WITHDRAWN: 0, ALL: 0 });
+  });
+});
+
+describe('Payée ou en attente de paiement, d\'après le serveur', () => {
+  // Midi à Paris : le même jour quel que soit le fuseau de la machine.
+  const validee = (paid) => ({ status: 'ACCEPTED', paid, processedAt: '2026-12-13T11:00:00.000Z' });
+
+  it('badge de la liste : « Payée » en vert, « En attente de paiement » en ambre, rien hors d\'un contrat validé', () => {
+    expect(orderPayment(validee(true))).toMatchObject({ label: 'Payée', tone: 'admin-badge-green' });
+    expect(orderPayment(validee(false))).toMatchObject({ label: 'En attente de paiement', tone: 'admin-badge-amber' });
+    for (const status of ['PENDING', 'REJECTED', 'WITHDRAWN']) {
+      expect(orderPayment({ status, paid: true })).toBeNull();
+    }
+  });
+
+  it('la liste pose le badge après « Validée », la fiche le dit dans « Statut »', () => {
+    const lire = (chemin) => readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
+    expect(lire('src/app/admin/contrats/saisons/[id]/commandes/page.js'))
+      .toContain('<span className={`admin-badge ${status.tone}`}>{status.label}</span> {payment && <span className={`admin-badge ${payment.tone}`}>{payment.label}</span>}');
+    expect(lire('src/components/admin/ExtraOrderModal.js'))
+      .toContain('<span className="admin-field-label">Statut</span> <div className="admin-fact-value">{orderStatusLine(order)}</div>');
+  });
+
+  it('fait « Statut » de la fiche', () => {
+    expect(orderStatusLine(validee(false))).toBe('Validée le 13 déc. 2026, en attente de paiement');
+    expect(orderStatusLine(validee(true))).toBe('Validée le 13 déc. 2026, payée');
+    expect(orderStatusLine({ status: 'REJECTED', processedAt: '2026-12-13T11:00:00.000Z' })).toBe('Refusée le 13 déc. 2026');
+    expect(orderStatusLine({ status: 'PENDING', processedAt: null })).toBe('En attente');
   });
 });
 

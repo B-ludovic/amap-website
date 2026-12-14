@@ -11,6 +11,7 @@ import {
   LOAD_ERROR,
   APPROVED_WAITING,
   REJECTED_REQUEST,
+  acceptedState,
 } from '../../src/lib/extraContracts.js';
 import { euroCents } from '../../src/lib/extraContractSeasons.js';
 
@@ -187,7 +188,7 @@ describe('Carte des autres contrats', () => {
       expect(vue.items[1]).toEqual({
         slug: 'epicerie',
         label: 'Contrat épicerie',
-        availability: 'Contrat validé',
+        availability: 'Contrat validé, en attente de paiement',
         action: 'ACCEPTED',
         text: 'Contrat épicerie 2027',
         order: {
@@ -226,6 +227,23 @@ describe('Carte des autres contrats', () => {
       ).items;
 
       expect(epicerie.order.summary).toBe(`Contrat n° EPI-2027-001 · ${euroCents(1805)} · 1 virement sur le compte de « Ferme du test »`);
+    });
+
+    it('validée : payée quand le serveur le dit, en attente de paiement sinon', () => {
+      const carte = (champs) => extraContractsView([contrat('epicerie', 'Contrat épicerie', { myOrder: commande('ACCEPTED', champs) })], EMAIL).items[0];
+
+      expect(carte({ paid: true }).availability).toBe('Contrat payé');
+      expect(carte({ paid: false }).availability).toBe('Contrat validé, en attente de paiement');
+      expect(carte({}).availability).toBe('Contrat validé, en attente de paiement');
+    });
+
+    it('validée, sur la page du contrat : « réglé » une fois payée, « à régler » sinon', () => {
+      expect(acceptedState({ paid: true })).toEqual({ availability: 'Contrat payé', standing: 'est validé et payé', terms: 'réglé' });
+      expect(acceptedState({ paid: false })).toEqual({
+        availability: 'Contrat validé, en attente de paiement',
+        standing: 'est validé, en attente de paiement',
+        terms: 'à régler',
+      });
     });
 
     it('refusée, saison ouverte : annoncée au-dessus du formulaire ; sans accord, ni formulaire ni annonce ; le contact requis l\'emporte', () => {

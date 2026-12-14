@@ -11,6 +11,7 @@ import {
   CONTACT_PHRASE,
   REQUEST_NEEDED,
   REQUEST_WAITING,
+  acceptedState,
   producerLines,
   rejectedNote,
 } from '../../../../lib/extraContracts';
@@ -199,11 +200,12 @@ export default function ContratPage() {
 
   if (view.state === 'ACCEPTED') {
     const { order } = view;
+    const { standing, terms } = acceptedState(order);
     return (
       <Panel eyebrow={contractLabel} title={title} action={downloadButton(order)}>
         <p className="subrequest-lede">
-          Votre contrat n° {order.number}, de {euroCents(order.totalCents)}, est validé : c’est votre
-          contrat avec la ferme, réglé en {paymentTerms(order, order.season.chequePayee)}.
+          Votre contrat n° {order.number}, de {euroCents(order.totalCents)}, {standing} : c’est votre
+          contrat avec la ferme, {terms} en {paymentTerms(order, order.season.chequePayee)}.
           Pour le modifier, <a href={mailto}>écrivez à l’AMAP</a>.
         </p>
         <ExtraPaymentsList payments={memberPayments(order)} />

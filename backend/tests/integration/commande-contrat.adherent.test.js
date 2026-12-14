@@ -630,6 +630,33 @@ describe('La commande qui compte, lue avec les contrats de l\'adhérent', () => 
       { amountCents: 800, status: 'EXPECTED', dueDate: echeance.toISOString() },
     ]);
   });
+
+  it('dit le contrat payé quand chaque règlement est en main ou remis, en attente dès qu\'un est rejeté ou rendu', async () => {
+    const noe = await adherent();
+    const signee = await commander(noe);
+    expect(signee.corps.data.paid).toBe(false);
+    expect(await maCommande(noe, 'epicerie')).toMatchObject({ status: 'ACCEPTED', paid: false });
+
+    const [premier, second] = await prisma.extraContractPayment.findMany({ where: { orderId: signee.corps.data.id }, orderBy: { amountCents: 'desc' } });
+    const pointer = (reglement, status) => prisma.extraContractPayment.update({ where: { id: reglement.id }, data: { status } });
+
+    await pointer(premier, 'REMITTED');
+    expect((await maCommande(noe, 'epicerie')).paid).toBe(false);
+    await pointer(second, 'RECEIVED');
+    expect((await maCommande(noe, 'epicerie')).paid).toBe(true);
+    await pointer(premier, 'FAILED');
+    expect((await maCommande(noe, 'epicerie')).paid).toBe(false);
+    await pointer(premier, 'RETURNED');
+    expect((await maCommande(noe, 'epicerie')).paid).toBe(false);
+  });
+
+  it('ne dit jamais payée une commande d\'avant la signature, même avec ses règlements réglés', async () => {
+    const ines = await adherent();
+    const { id } = await enAttente(ines, { paymentCount: 1 });
+    await prisma.extraContractPayment.create({ data: { orderId: id, dateId: s.mars.id, amountCents: 1800, status: 'REMITTED' } });
+
+    expect(await maCommande(ines, 'epicerie')).toMatchObject({ id, status: 'PENDING', paid: false });
+  });
 });
 
 describe('Accord de l\'équipe pour la saison', () => {

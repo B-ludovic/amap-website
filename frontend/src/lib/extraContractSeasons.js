@@ -1,4 +1,4 @@
-import { DAYS_LONG, dayMonthYearLong, euro, plural, toDate } from './format';
+import { DAYS_LONG, dayMonthYear, dayMonthYearLong, euro, plural, toDate } from './format';
 
 export const SEASON_STATUS = {
   DRAFT: { label: 'Brouillon', tone: '' },
@@ -65,6 +65,21 @@ export const ORDER_STATUS = {
   REJECTED: { label: 'Refusée', tone: 'admin-badge-red' },
   WITHDRAWN: { label: 'Retirée', tone: '' },
 };
+
+// Un contrat validé, payé ou non d'après le pointage de ses règlements, déduit par le serveur.
+const PAYMENT_PROGRESS = {
+  paid: { label: 'Payée', tone: 'admin-badge-green', inline: 'payée' },
+  waiting: { label: 'En attente de paiement', tone: 'admin-badge-amber', inline: 'en attente de paiement' },
+};
+
+export const orderPayment = (order) => (order.status === 'ACCEPTED' ? PAYMENT_PROGRESS[order.paid ? 'paid' : 'waiting'] : null);
+
+// « Validée le 13 déc. 2026, en attente de paiement » : le fait « Statut » de la fiche.
+export function orderStatusLine(order) {
+  const { label } = ORDER_STATUS[order.status] ?? { label: order.status };
+  const payment = orderPayment(order);
+  return `${label}${order.processedAt ? ` le ${dayMonthYear(order.processedAt)}` : ''}${payment ? `, ${payment.inline}` : ''}`;
+}
 
 export const ORDER_FILTERS = [
   { key: 'PENDING', label: 'En attente' },

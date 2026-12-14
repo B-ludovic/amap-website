@@ -6,7 +6,7 @@ import { useModal } from '../../contexts/ModalContext';
 import AdminModal from './AdminModal';
 import ExtraPaymentCorrectionModal from './ExtraPaymentCorrectionModal';
 import { dayMonthYear, phone, time } from '../../lib/format';
-import { ORDER_STATUS, deliveryDay, euroCents } from '../../lib/extraContractSeasons';
+import { deliveryDay, euroCents, orderStatusLine } from '../../lib/extraContractSeasons';
 import {
   firstDeliveryDay,
   inSecondPaymentWindow,
@@ -47,7 +47,6 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
   const firstDay = pending && order.paymentCount === 2 ? firstDeliveryDay(order) : '';
   const paymentWindow = firstDay ? secondPaymentWindow(firstDay) : null;
   const secondDateReady = !paymentWindow || inSecondPaymentWindow(firstDay, secondDate);
-  const status = ORDER_STATUS[order.status] ?? { label: order.status, tone: '' };
   const { user } = order;
 
   const decide = (key) => showConfirm(DECISIONS[key].title, DECISIONS[key].message, async () => {
@@ -116,10 +115,7 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
           </div>
           <div>
             <span className="admin-field-label">Statut</span>
-            <div className="admin-fact-value">
-              {status.label}
-              {order.processedAt && ` le ${dayMonthYear(order.processedAt)}`}
-            </div>
+            <div className="admin-fact-value">{orderStatusLine(order)}</div>
           </div>
           {order.signedAt && (
             <div>

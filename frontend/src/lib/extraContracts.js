@@ -22,6 +22,11 @@ export const WAITING_LABEL = { PENDING: 'Demande en attente', IN_PROGRESS: 'Dema
 
 const LIVE = ['PENDING', 'ACCEPTED'];
 
+// Le serveur déduit « payé » du pointage des règlements ; la carte et la page du contrat le disent pareil.
+export const acceptedState = (order) => (order.paid
+  ? { availability: 'Contrat payé', standing: 'est validé et payé', terms: 'réglé' }
+  : { availability: 'Contrat validé, en attente de paiement', standing: 'est validé, en attente de paiement', terms: 'à régler' });
+
 function orderSummary(order) {
   const total = euroCents(order.totalCents);
   if (order.status === 'ACCEPTED') {
@@ -48,7 +53,7 @@ function itemView({ slug, label, contactRequired, myRequest, season, myOrder }, 
     const payments = accepted ? memberPayments(myOrder) : null;
     return {
       ...view,
-      availability: accepted ? 'Contrat validé' : 'Commande envoyée',
+      availability: accepted ? acceptedState(myOrder).availability : 'Commande envoyée',
       action: myOrder.status,
       text: myOrder.season.label,
       order: { summary: orderSummary(myOrder), lines: myOrder.lines, ...(payments && { payments }) },

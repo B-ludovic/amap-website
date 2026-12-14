@@ -138,9 +138,10 @@ test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ;
   await equipe.goto(`/admin/contrats/saisons/${saisonPommes.id}/commandes`);
   await expect(equipe.getByRole('button', { name: 'Voir — Lou Contrats' })).toBeVisible();
   await expect(equipe.getByText('Validée', { exact: true })).toBeVisible();
+  await expect(equipe.getByText('En attente de paiement', { exact: true })).toBeVisible();
 
   await lou.goto('/compte');
-  await expect(ligne).toContainText('Contrat validé');
+  await expect(ligne).toContainText('Contrat validé, en attente de paiement');
   const [telechargement] = await Promise.all([
     lou.waitForEvent('download'),
     ligne.getByRole('button', { name: `Télécharger mon contrat — ${NOM}` }).click(),
@@ -148,6 +149,13 @@ test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ;
   expect(telechargement.suggestedFilename()).toMatch(new RegExp(`^contrat-${PREFIXE}-\\d{4}-001\\.pdf$`));
   const pdf = await readFile(await telechargement.path());
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+
+  // Le chèque pointé en main, le contrat est payé, pour l'équipe comme pour l'adhérente.
+  await equipe.getByRole('button', { name: 'Voir — Lou Contrats' }).click();
+  await equipe.getByRole('button', { name: 'En main', exact: true }).click();
+  await expect(equipe.getByText(/^Validée le .+, payée$/)).toBeVisible();
+  await lou.reload();
+  await expect(ligne).toContainText('Contrat payé');
 
   await equipe.goto('/admin/contrats-oeufs-epicerie');
   await equipe.waitForURL('**/admin/contrats');
