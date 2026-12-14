@@ -120,7 +120,7 @@ export default async function HomePage() {
               />
             </div>
 
-            <aside className="basket-card">
+            <Link href="/panier-semaine" className="basket-card">
               <div className="eyebrow">Panier de la semaine</div>
               <div className="basket-card-title">{basket.title}</div>
               <div className="basket-card-tags">
@@ -131,7 +131,7 @@ export default async function HomePage() {
                   <span className="basket-tag">+{basket.extra} autre{basket.extra > 1 ? 's' : ''}</span>
                 )}
               </div>
-            </aside>
+            </Link>
           </div>
         </div>
       </section>

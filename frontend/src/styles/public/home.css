@@ -131,6 +131,8 @@
 }
 
 .basket-card {
+  display: block;
+  color: var(--text-primary);
   position: absolute;
   left: -32px;
   bottom: 40px;
@@ -140,6 +142,10 @@
   border-radius: var(--border-radius-md);
   padding: 18px 20px;
   box-shadow: var(--shadow-float);
+}
+
+.basket-card:hover {
+  color: var(--text-primary);
 }
 
 .basket-card .eyebrow {
