@@ -29,6 +29,7 @@ function Tile({ name, item, onToggle, onSize }) {
     <li className={`admin-stall-tile${item ? ' admin-stall-tile-in' : ''}`}>
       <button type="button" className="admin-stall-tile-name" aria-pressed={Boolean(item)} onClick={onToggle}>
         {name}
+        {item && <span className="admin-stall-remove" aria-hidden="true">×</span>}
       </button>
       {item && onSize && (
         <span className="admin-stall-sizes">

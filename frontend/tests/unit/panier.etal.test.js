@@ -18,6 +18,7 @@ const lire = (chemin) => readFileSync(new URL(`../../${chemin}`, import.meta.url
 const page = lire('src/app/admin/panier-hebdomadaire/[id]/page.js');
 const liste = lire('src/app/admin/panier-hebdomadaire/page.js');
 const api = lire('src/lib/api.js');
+const styles = lire('src/styles/admin/weekly-basket-da.css');
 
 const etal = {
   farms: [
@@ -129,6 +130,18 @@ describe('Écran de l\'étal', () => {
 
   it('ignore un clic pendant l\'aller-retour du précédent', () => {
     expect(page).toContain('if (pendingRef.current) return;');
+  });
+
+  it('marque d\'une croix muette la tuile d\'un produit du panier', () => {
+    expect(page).toContain('{name} {item && <span className="admin-stall-remove" aria-hidden="true">×</span>} </button>');
+  });
+
+  it('montre au survol ce que fera le clic, sans survol collé au doigt', () => {
+    const survol = styles.slice(styles.indexOf('@media (hover: hover)'));
+    expect(survol).toContain('.admin-stall-tile-name:hover { background-color: var(--surface-sand); }');
+    expect(survol).toContain('.admin-stall-tile-in .admin-stall-tile-name:hover { background-color: var(--error-bg-soft); }');
+    expect(survol).toContain('.admin-stall-tile-in .admin-stall-tile-name:hover .admin-stall-remove { color: var(--error-text); }');
+    expect(styles.slice(0, styles.indexOf('@media (hover: hover)'))).not.toContain('admin-stall-tile-name:hover');
   });
 });
 

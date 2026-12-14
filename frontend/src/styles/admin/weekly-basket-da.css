@@ -190,9 +190,13 @@
 }
 
 .admin-stall-tile-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 40px;
   padding: 0 14px;
   border: none;
+  border-radius: var(--border-radius-sm);
   background: none;
   font-family: inherit;
   font-size: 14px;
@@ -203,6 +207,28 @@
 .admin-stall-tile-in .admin-stall-tile-name {
   font-weight: var(--font-weight-semibold);
   color: var(--badge-live-strong);
+}
+
+.admin-stall-remove {
+  font-size: 16px;
+  font-weight: var(--font-weight-normal);
+  line-height: 1;
+  color: var(--text-light);
+}
+
+/* Au doigt, le survol resterait collé à la tuile après le toucher. */
+@media (hover: hover) {
+  .admin-stall-tile-name:hover {
+    background-color: var(--surface-sand);
+  }
+
+  .admin-stall-tile-in .admin-stall-tile-name:hover {
+    background-color: var(--error-bg-soft);
+  }
+
+  .admin-stall-tile-in .admin-stall-tile-name:hover .admin-stall-remove {
+    color: var(--error-text);
+  }
 }
 
 .admin-stall-sizes {
