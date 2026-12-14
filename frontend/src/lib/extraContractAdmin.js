@@ -22,7 +22,7 @@ export const contractPage = (slug) => `${SITE_URL.replace(/^https?:\/\//, '')}/c
 
 export const LOCK_HINTS = {
   producer: 'Des commandes existent : la ferme ne change plus. Pour une autre ferme, créez un nouveau contrat.',
-  productLabel: 'Une commande est acceptée : le type de produits imprimé ne change plus.',
+  productLabel: 'Un contrat est signé : le type de produits imprimé ne change plus.',
   numberPrefix: 'Des contrats portent ce préfixe : il ne change plus.',
 };
 

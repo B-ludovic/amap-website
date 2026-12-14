@@ -239,7 +239,7 @@ describe('Fiche et modification', () => {
     expect((await modifier({ productLabel: 'pommes à cidre' })).statut).toBe(200);
 
     await prisma.extraContractOrder.update({ where: { id: commande.id }, data: { status: 'ACCEPTED', number: `${cree.data.numberPrefix}-2091-001` } });
-    expect((await modifier({ productLabel: 'pommes à couteau' })).statut).toBe(409);
+    expect(await modifier({ productLabel: 'pommes à couteau' })).toMatchObject({ statut: 409, corps: { error: { message: 'Un contrat est signé : le type de produits imprimé sur le contrat ne change plus.' } } });
     expect((await modifier({ numberPrefix: 'QYY' })).statut).toBe(409);
     expect((await modifier({ label: 'Contrat pommes du verger' })).statut).toBe(200);
 

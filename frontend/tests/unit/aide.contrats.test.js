@@ -32,10 +32,32 @@ describe('Aide : carte Contrats', () => {
     expect(aide).not.toMatch(/Seul le contrat épicerie|une saison œufs ouverte|numéro, EPI- suivi/);
   });
 
-  it('le contrat imprimé décrit la ferme, et l’intérêt ne dimensionne que les contrats neufs', () => {
+  it('le contrat imprimé décrit la ferme', () => {
     expect(aide).toContain('Il imprime la ferme du contrat telle que sa fiche la décrit : rue et ville, exploitant·e, SIRET, et la mention bio qui suit sa certification.');
-    expect(aide).toContain('pour un contrat neuf, il aide à mesurer la demande avec la ferme.');
-    expect(aide).not.toContain('dimensionner les contrats');
+  });
+});
+
+describe('Aide : de la demande au contrat signé', () => {
+  it('la demande remplace l’intérêt, pour tous, saison ouverte ou non', () => {
+    expect(aide).toContain('Pour remplir un contrat, l’adhérent en fait d’abord la demande depuis son espace, que la saison soit ouverte ou non : chaque demande allume la pastille du menu et part par email à la boîte de l’AMAP.');
+    expect(aide).toContain('Traiter une demande : la mettre à l’étude, l’accepter ou la refuser, et écrire une note interne.');
+    expect(aide).toContain('L’accord vaut pour une seule saison : celle qui est ouverte quand vous acceptez, sinon la prochaine à ouvrir.');
+    expect(aide).toContain('l’équipe peut la refuser.');
+    expect(aide).not.toMatch(/intérêt|intéressé|« Contacté »|Archiver veut dire|l’équipe peut l’archiver/);
+  });
+
+  it('la signature valide le contrat, sans acceptation de l’équipe', () => {
+    expect(aide).toContain('La signature valide le contrat, sans geste de votre part');
+    expect(aide).toContain('Un contrat garde le prix du jour de sa signature');
+    expect(aide).toContain('leur prix du jour de la signature, daté du jour de la signature.');
+    expect(aide).not.toMatch(/commandes? acceptées?|L’accepter lui donne|La refuser le prévient|ne s’accepte plus/);
+  });
+
+  it('dit le « payé », la correction et l’annulation', () => {
+    expect(aide).toContain('Un contrat est payé quand chacun de ses règlements est en main ou remis à la ferme (chèque), ou reçu (virement)');
+    expect(aide).toContain('Renvoyer un contrat en correction, avec votre mot de passe,');
+    expect(aide).toContain('Annuler un contrat validé ou en correction, avec votre mot de passe.');
+    expect(aide).toContain('Le récapitulatif ne compte que les contrats validés, chacun à son prix : ni ceux en correction, ni ceux annulés.');
   });
 });
 
