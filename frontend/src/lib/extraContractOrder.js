@@ -1,6 +1,6 @@
 import { MONTHS_SHORT, dayMonth, dayMonthYearLong, euro, euroRound, inputDate, plural, toDate } from './format';
 
-const LIVE = ['PENDING', 'ACCEPTED'];
+const LIVE = ['ACCEPTED'];
 
 export const cellKey = (productId, dateId) => `${productId}|${dateId}`;
 
@@ -53,31 +53,10 @@ export function addMonths(day, months) {
   return `${target.getUTCFullYear()}-${pad(target.getUTCMonth() + 1)}-${pad(Math.min(date, lastDate))}`;
 }
 
-// Commande d'avant la signature : l'équipe fixe le 2e règlement 1 à 2 mois après la première livraison, bornes comprises.
-export const secondPaymentWindow = (firstDeliveryDay) => ({
-  from: addMonths(firstDeliveryDay, 1),
-  to: addMonths(firstDeliveryDay, 2),
-});
-
-// Jour de la première livraison d'une commande servie par l'API, lignes rangées par date.
-export const firstDeliveryDay = (order) => inputDate(order.lines[0]?.date);
-
-export function inSecondPaymentWindow(firstDay, day) {
-  const { from, to } = secondPaymentWindow(firstDay);
-  return Boolean(day) && day >= from && day <= to;
-}
-
 const localDay = (day) => {
   const [year, month, date] = day.split('-').map(Number);
   return new Date(year, month - 1, date);
 };
-
-// Aide du champ « Date du 2e règlement » ; l'année de la 1re borne seulement si elle diffère.
-export function secondPaymentHint(firstDay) {
-  const { from, to } = secondPaymentWindow(firstDay);
-  const start = from.slice(0, 4) === to.slice(0, 4) ? dayMonth(localDay(from)) : dayMonthYearLong(localDay(from));
-  return `Entre le ${start} et le ${dayMonthYearLong(localDay(to))}\u00a0: 1 à 2 mois après la première livraison de l’adhérent, le ${dayMonthYearLong(localDay(firstDay))}.`;
-}
 
 /* Règlement de la commande saisie : le 1er tombe à la première livraison
    commandée ; le 2e, si chaque part vaut quelque chose, un mois plus tard, même
@@ -190,7 +169,6 @@ export function orderPageState({ season, contract, emailVerified, requestRequire
   if (!season.dates.length) return { state: 'NO_DATES' };
   return {
     state: 'FORM',
-    ...(order?.status === 'REJECTED' && { rejected: order }),
     ...(order?.status === 'REOPENED' && { reopened: order }),
   };
 }

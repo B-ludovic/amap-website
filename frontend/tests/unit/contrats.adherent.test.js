@@ -19,7 +19,7 @@ describe('Page de commande d\'un contrat', () => {
   });
 
   it('porte le nom du contrat en sur-titre et en sujet du courriel, sans épicerie écrite en dur', () => {
-    expect(page.match(/eyebrow=\{contractLabel\}/g)).toHaveLength(7);
+    expect(page.match(/eyebrow=\{contractLabel\}/g)).toHaveLength(6);
     expect(page).toContain('<p className="eyebrow">{contractLabel} · {season.producer.name}</p>');
     expect(page).toContain('const mailto = mailtoFor(contractLabel);');
     expect(page).not.toMatch(/épicerie/i);

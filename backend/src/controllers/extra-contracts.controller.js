@@ -82,13 +82,12 @@ async function contratDemande(req) {
   return contrat;
 }
 
-/* La commande qui compte : celle de la saison ouverte, sauf retirée ; sans saison
-   ouverte, la dernière acceptée dont une livraison reste à venir, aujourd'hui compris. */
+/* La commande qui compte : celle de la saison ouverte ; sans saison ouverte, la
+   dernière acceptée dont une livraison reste à venir, aujourd'hui compris. */
 function commandeQuiCompte(commandes, contractId, saison, debutDuJour) {
   const duContrat = commandes.filter((commande) => commande.season.contractId === contractId);
   if (saison) {
-    const derniere = duContrat.find((commande) => commande.season.id === saison.id);
-    return derniere && derniere.status !== 'WITHDRAWN' ? derniere : null;
+    return duContrat.find((commande) => commande.season.id === saison.id) ?? null;
   }
   return duContrat.find((commande) => commande.status === 'ACCEPTED'
     && commande.lines.some((ligne) => ligne.date.date >= debutDuJour)) ?? null;
@@ -201,7 +200,7 @@ export const withdrawInterest = asyncHandler(async (req, res) => {
 
 // Le formulaire se recharge sur ce code : saison fermée, prix, date ou produit changés depuis son ouverture.
 const SAISON_CHANGEE = 'SEASON_CHANGED';
-const COMMANDES_VIVANTES = ['PENDING', 'ACCEPTED'];
+const COMMANDES_VIVANTES = ['ACCEPTED'];
 const INT_MAX = 2147483647;
 
 const sansAccord = () => new HttpForbiddenError('Ce contrat se remplit une fois votre demande acceptée par l\'équipe.', 'REQUEST_REQUIRED');
@@ -298,13 +297,9 @@ async function commandeVerifiee(client, contrat, userId, { seasonId, paymentCoun
 
   const vivante = await client.extraContractOrder.findFirst({
     where: { userId, seasonId, status: { in: COMMANDES_VIVANTES } },
-    select: { status: true },
+    select: { id: true },
   });
-  if (vivante) {
-    throw new HttpConflictError(vivante.status === 'PENDING'
-      ? 'Vous avez déjà une commande en attente pour cette saison : retirez-la pour en envoyer une autre'
-      : 'Votre contrat pour cette saison est déjà validé');
-  }
+  if (vivante) throw new HttpConflictError('Votre contrat pour cette saison est déjà validé');
 
   const produits = new Map(saison.products.map((produit) => [produit.id, produit]));
   const dates = new Map(saison.dates.map((date) => [date.id, date]));
@@ -452,28 +447,6 @@ export const getMyExtraContractOrders = asyncHandler(async (req, res) => {
   });
 
   res.json({ success: true, data: commandes.map(aplatir) });
-});
-
-// Seule une commande d'avant la signature, encore en attente, se retire : validée, elle est le contrat.
-export const withdrawExtraContractOrder = asyncHandler(async (req, res) => {
-  const where = { id: req.params.id, userId: req.user.id };
-
-  const { count } = await prisma.extraContractOrder.updateMany({
-    where: { ...where, status: 'PENDING' },
-    data: { status: 'WITHDRAWN' },
-  });
-
-  if (!count) {
-    const commande = await prisma.extraContractOrder.findFirst({ where, select: { status: true } });
-    if (!commande) throw new HttpNotFoundError('Commande introuvable');
-    if (commande.status === 'ACCEPTED') {
-      throw new HttpConflictError(`Votre contrat est validé : pour le modifier, écrivez-nous à ${CONTACT_EMAIL}.`);
-    }
-    if (commande.status === 'REJECTED') throw new HttpConflictError('Cette commande a été refusée : rien à retirer');
-    return res.json({ success: true, message: 'Commande déjà retirée.' });
-  }
-
-  res.json({ success: true, message: 'Commande retirée.' });
 });
 
 // CONTRAT PDF : l'adhérent, sur sa commande acceptée.

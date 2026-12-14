@@ -125,7 +125,7 @@ const FAMILIES = [
           'Voir, pour chaque contrat, les demandes des adhérents : leur nombre en cours, les coordonnées de chaque personne et la date de sa demande. La pastille du menu « Contrats » compte celles qui attendent.',
           'Traiter une demande : la mettre à l’étude, l’accepter ou la refuser, et écrire une note interne.',
           'Repérer au badge « Solidaire » l’adhérent dont le contrat légumes est au tarif solidaire.',
-          'Lire les contrats d’une saison, validés à la signature de l’adhérent, et écrire une note interne.',
+          'Lire les contrats d’une saison, validés à la signature de l’adhérent.',
           'Pointer chaque règlement dans la fiche de la commande : un chèque passe d’un clic d’attendu à en main, puis à remis à la ferme ; un virement, d’attendu à reçu. Tout autre changement passe par « Corriger » et demande votre mot de passe.',
           'Voir d’un badge si un contrat validé est payé ou en attente de paiement.',
           'Télécharger depuis sa fiche le contrat PDF d’un contrat validé.',

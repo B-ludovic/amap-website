@@ -65,7 +65,7 @@ export async function seasonSummary(seasonId) {
   });
   if (!season) return null;
 
-  const [dates, products, lines, acceptedCount, pendingCount] = await Promise.all([
+  const [dates, products, lines, acceptedCount] = await Promise.all([
     prisma.extraContractDate.findMany({ where: { seasonId }, orderBy: { date: 'asc' }, select: { id: true, date: true } }),
     prisma.extraContractProduct.findMany({
       where: { seasonId },
@@ -77,8 +77,7 @@ export async function seasonSummary(seasonId) {
       select: { productId: true, dateId: true, quantity: true, unitPriceCents: true },
     }),
     prisma.extraContractOrder.count({ where: acceptees(seasonId) }),
-    prisma.extraContractOrder.count({ where: { seasonId, status: 'PENDING', user: { deletedAt: null } } }),
   ]);
 
-  return { season, acceptedCount, pendingCount, ...summarize(dates, products, lines) };
+  return { season, acceptedCount, ...summarize(dates, products, lines) };
 }

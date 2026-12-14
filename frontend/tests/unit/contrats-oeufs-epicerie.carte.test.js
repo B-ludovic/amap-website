@@ -158,33 +158,38 @@ describe('Carte des autres contrats', () => {
       ...champs,
     });
 
-    it('en attente : son résumé, le lien vers la page et le détail, devant le contact requis', () => {
-      const enAttente = commande('PENDING');
-      const vue = extraContractsView(
-        [contrat('epicerie', 'Contrat épicerie', { season: ouverte, contactRequired: true, myOrder: enAttente })],
-        EMAIL,
-      );
+    it('d\'avant la signature, en attente, refusée ou retirée : la carte suit la demande, sans résumé ni annonce', () => {
+      const accord = { status: 'APPROVED', createdAt: '2026-12-01T10:00:00.000Z' };
+      for (const status of ['PENDING', 'REJECTED', 'WITHDRAWN']) {
+        const carte = (champs) => extraContractsView(
+          [contrat('epicerie', 'Contrat épicerie', { season: ouverte, myOrder: commande(status), ...champs })],
+          EMAIL,
+        ).items[0];
 
-      expect(vue.items[0]).toEqual({
-        slug: 'epicerie',
-        label: 'Contrat épicerie',
-        availability: 'Commande envoyée',
-        action: 'PENDING',
-        text: 'Contrat épicerie 2027',
-        href: '/compte/contrats/epicerie',
-        order: { summary: `Commande du 8 décembre 2026 · ${euroCents(1805)} · attend l’équipe`, lines: enAttente.lines },
-      });
+        expect(carte({ myRequest: accord })).toEqual({
+          slug: 'epicerie',
+          label: 'Contrat épicerie',
+          availability: 'Commandes ouvertes',
+          action: 'ORDER',
+          text: 'Contrat épicerie 2027 · Demande acceptée.',
+          href: '/compte/contrats/epicerie',
+        });
+        expect(carte({})).toMatchObject({ action: 'INTEREST' });
+        expect(carte({})).not.toHaveProperty('order');
+        expect(carte({ contactRequired: true, myRequest: accord }).action).toBe('CONTACT');
+      }
     });
 
-    it('acceptée, saison fermée : numéro, total, chèques et contrat PDF ; l\'autre contrat garde le lien vers sa commande', () => {
+    it('acceptée, saison fermée : numéro, total, chèques et contrat PDF ; une commande d\'avant la signature ne montre rien', () => {
       const acceptee = commande('ACCEPTED');
       const vue = extraContractsView([
         contrat('oeufs', 'Contrat œufs', { myOrder: commande('PENDING', { season: { id: 's2', label: 'Œufs 2027' } }) }),
         contrat('epicerie', 'Contrat épicerie', { myOrder: acceptee }),
       ], EMAIL);
 
-      expect(vue.items[0]).toMatchObject({ action: 'PENDING', text: 'Œufs 2027', href: '/compte/contrats/oeufs' });
+      expect(vue.items[0]).toMatchObject({ action: 'INTEREST' });
       expect(vue.items[0]).not.toHaveProperty('contract');
+      expect(vue.items[0]).not.toHaveProperty('order');
       expect(vue.items[1]).toEqual({
         slug: 'epicerie',
         label: 'Contrat épicerie',
@@ -214,8 +219,6 @@ describe('Carte des autres contrats', () => {
         text: 'Pommes 2027 · Demande acceptée.',
         href: '/compte/contrats/pommes',
       });
-      expect(extraContractsView([pommes({ season: saisonPommes, myOrder: dePommes('PENDING') })], EMAIL).items[0])
-        .toMatchObject({ action: 'PENDING', href: '/compte/contrats/pommes' });
       expect(extraContractsView([pommes({ myOrder: dePommes('ACCEPTED', { number: 'POM-2027-001' }) })], EMAIL).items[0])
         .toMatchObject({ action: 'ACCEPTED', contract: { id: 'c3', number: 'POM-2027-001' } });
     });
@@ -244,28 +247,6 @@ describe('Carte des autres contrats', () => {
         standing: 'est validé, en attente de paiement',
         terms: 'à régler',
       });
-    });
-
-    it('refusée, saison ouverte : annoncée au-dessus du formulaire ; sans accord, ni formulaire ni annonce ; le contact requis l\'emporte', () => {
-      const refusee = commande('REJECTED');
-      const accord = { status: 'APPROVED', createdAt: '2026-12-01T10:00:00.000Z' };
-      const sansAccord = extraContractsView([contrat('epicerie', 'Contrat épicerie', { season: ouverte, myOrder: refusee })], EMAIL);
-      expect(sansAccord.items[0]).toMatchObject({ action: 'INTEREST' });
-      expect(sansAccord.items[0]).not.toHaveProperty('rejected');
-
-      const vue = extraContractsView([contrat('epicerie', 'Contrat épicerie', { season: ouverte, myOrder: refusee, myRequest: accord })], EMAIL);
-      expect(vue.items[0]).toMatchObject({
-        action: 'ORDER',
-        href: '/compte/contrats/epicerie',
-        rejected: 'Votre commande du 8 décembre 2026 n’a pas été retenue.',
-      });
-
-      const contact = extraContractsView(
-        [contrat('epicerie', 'Contrat épicerie', { season: ouverte, contactRequired: true, myOrder: refusee, myRequest: accord })],
-        EMAIL,
-      );
-      expect(contact.items[0].action).toBe('CONTACT');
-      expect(contact.items[0]).not.toHaveProperty('rejected');
     });
 
     it('annulée par l\'équipe : l\'accord tombé, la carte dit le contrat annulé et rouvre la demande', () => {

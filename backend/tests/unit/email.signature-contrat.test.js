@@ -61,14 +61,6 @@ describe('Contrat validé, à l\'adhérent', () => {
     expect(html).toContain('<p>Libellé à indiquer : <strong>EPI-2027-001</strong>.</p>');
     expect(html).toContain('attendu pour le 2 juillet 2027.</p>');
   });
-
-  it('le courriel de l\'acceptation par l\'équipe, pour une commande d\'avant la signature, ne dit pas de statut', async () => {
-    await emails.sendExtraContractOrderAccepted(contratSigne);
-    const { html } = dernierMessage();
-
-    expect(html).toContain('<h3>Votre contrat</h3>\n              <p><strong>N° :</strong> EPI-2027-001</p>');
-    expect(html).not.toContain('Statut');
-  });
 });
 
 describe('Contrat signé, à la boîte de l\'AMAP', () => {

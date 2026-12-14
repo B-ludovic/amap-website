@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../../contexts/AuthContext';
-import { useModal } from '../../../../contexts/ModalContext';
 import api from '../../../../lib/api';
 import { CONTACT_EMAIL } from '../../../../constants/association';
 import {
@@ -14,7 +13,6 @@ import {
   acceptedState,
   cancelledNote,
   producerLines,
-  rejectedNote,
   reopenedPageNote,
 } from '../../../../lib/extraContracts';
 import { count, deliveryDay, euroCents, groupByFamily } from '../../../../lib/extraContractSeasons';
@@ -92,7 +90,6 @@ export default function ContratPage() {
   const { slug } = useParams();
   const router = useRouter();
   const { user, loading, isAuthenticated } = useAuth();
-  const { showConfirm } = useModal();
 
   const [data, setData] = useState(null);
   const [failure, setFailure] = useState(null);
@@ -223,47 +220,6 @@ export default function ContratPage() {
           Pour le modifier, <a href={mailto}>écrivez à l’AMAP</a>.
         </p>
         <ExtraPaymentsList payments={memberPayments(order)} />
-        <div className="extra-order-recap">
-          <ExtraOrderDetail lines={order.lines} headingLevel={2} />
-        </div>
-        <p className="extra-order-feedback" role="status">{feedback}</p>
-      </Panel>
-    );
-  }
-
-  if (view.state === 'PENDING') {
-    const { order } = view;
-    const withdraw = () => showConfirm(
-      'Retirer votre commande pour la modifier ?',
-      'Le formulaire se rouvre avec vos quantités ; la nouvelle commande prend les prix du jour.',
-      async () => {
-        setFeedback('');
-        try {
-          await api.extraContracts.withdrawOrder(order.id);
-          setQuantities(quantitiesFromOrder(order));
-          setPaymentMethod(openMethod(order.paymentMethod));
-          setPaymentCount(order.paymentCount);
-          setNotes(order.notes ?? '');
-        } catch (error) {
-          setFeedback(error.message);
-        }
-        await reload();
-      }
-    );
-    return (
-      <Panel
-        eyebrow={contractLabel}
-        title={title}
-        action={(
-          <button type="button" className="btn btn-primary btn-lg" onClick={withdraw}>
-            Retirer pour la modifier
-          </button>
-        )}
-      >
-        <p className="subrequest-lede">
-          Votre commande du {dayMonthYearLong(order.createdAt)}, de {euroCents(order.totalCents)},
-          attend la validation de l’équipe.
-        </p>
         <div className="extra-order-recap">
           <ExtraOrderDetail lines={order.lines} headingLevel={2} />
         </div>
@@ -470,7 +426,6 @@ export default function ContratPage() {
             à l’autre. Vous relisez ensuite votre contrat rempli avant de le signer : il est validé
             à la signature, c’est votre contrat avec la ferme.
           </p>
-          {view.rejected && <p className="extra-order-rejected">{rejectedNote(view.rejected)}</p>}
           {view.reopened && <p className="extra-order-rejected">{reopenedPageNote(view.reopened)}</p>}
         </div>
 

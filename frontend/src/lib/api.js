@@ -1070,11 +1070,6 @@ const api = {
       requiresAuth: true,
     }),
 
-    withdrawOrder: async (id) => fetchAPI(`/extra-contracts/me/orders/${id}/withdraw`, {
-      method: 'POST',
-      requiresAuth: true,
-    }),
-
     downloadContract: async (order) => downloadPdf(`/extra-contracts/me/orders/${order.id}/contract`, `contrat-${order.number}.pdf`),
 
     getAll: async (params = {}) => {
@@ -1123,19 +1118,6 @@ const api = {
     // Les chèques en main de la saison passent ensemble « remis à la ferme ».
     remitCheques: async (id) => fetchAPI(`/extra-contract-seasons/${id}/payments/remit`, {
       method: 'POST',
-      requiresAuth: true,
-    }),
-
-    // secondPaymentDate « AAAA-MM-JJ » : seulement pour une commande en 2 fois.
-    acceptOrder: async (id, orderId, adminNotes, secondPaymentDate) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/accept`, {
-      method: 'POST',
-      body: { adminNotes, secondPaymentDate },
-      requiresAuth: true,
-    }),
-
-    rejectOrder: async (id, orderId, adminNotes) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/reject`, {
-      method: 'POST',
-      body: { adminNotes },
       requiresAuth: true,
     }),
 

@@ -420,16 +420,6 @@ export const ExtraContractOrderSchema = z.object({
 // Aperçu du contrat rempli, avant la case : la même commande, sans la signature.
 export const ExtraContractOrderPreviewSchema = ExtraContractOrderSchema.omit({ signed: true });
 
-// Acceptation ou refus d'une commande : la note reste à l'équipe.
-export const ExtraContractOrderDecisionSchema = z.object({
-  adminNotes: texteFacultatif(2000, 'Note interne'),
-});
-
-// La date du 2e règlement n'est requise que pour une commande en 2 fois : le contrôleur le vérifie.
-export const ExtraContractOrderAcceptSchema = ExtraContractOrderDecisionSchema.extend({
-  secondPaymentDate: z.iso.date({ error: (issue) => (issue.input ? 'Date du 2e règlement invalide' : 'Date du 2e règlement requise') }).optional(),
-});
-
 // Un statut absent ou inconnu tombe sur le refus propre au moyen, écrit par le contrôleur.
 export const ExtraContractPaymentUpdateSchema = z.object({
   status: z.enum(['EXPECTED', 'RECEIVED', 'REMITTED', 'FAILED', 'RETURNED']).optional().catch(undefined),

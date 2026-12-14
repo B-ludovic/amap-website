@@ -4,13 +4,11 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import api from '../../../../../../lib/api';
-import { useModal } from '../../../../../../contexts/ModalContext';
 import ExtraOrderModal from '../../../../../../components/admin/ExtraOrderModal';
 import { dayMonthYear, phone } from '../../../../../../lib/format';
 import {
   ORDER_FILTERS,
   ORDER_STATUS,
-  defaultOrderFilter,
   euroCents,
   filterOrders,
   orderCounts,
@@ -21,14 +19,12 @@ import '../../../../../../styles/admin/subscriptions.css';
 
 export default function AdminExtraSeasonOrdersPage() {
   const { id } = useParams();
-  const { showSuccess } = useModal();
 
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState(null);
-  // null : l'onglet d'ouverture, choisi d'après les commandes lues.
-  const [filter, setFilter] = useState(null);
+  const [filter, setFilter] = useState('ACCEPTED');
   const [selectedId, setSelectedId] = useState(null);
-  // Incrémenté pour relire les commandes après chaque décision.
+  // Incrémenté pour relire les commandes après chaque geste.
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
@@ -44,12 +40,6 @@ export default function AdminExtraSeasonOrdersPage() {
       });
     return () => { current = false; };
   }, [id, version]);
-
-  const closeModal = (refresh, message) => {
-    setSelectedId(null);
-    if (message) showSuccess('Commande mise à jour', message);
-    if (refresh) setVersion((value) => value + 1);
-  };
 
   const back = (
     <Link href={`/admin/contrats/saisons/${id}`} className="admin-btn-link admin-season-back">
@@ -75,8 +65,7 @@ export default function AdminExtraSeasonOrdersPage() {
 
   const { season, orders } = data;
   const counts = orderCounts(orders);
-  const active = filter ?? defaultOrderFilter(counts);
-  const rows = filterOrders(orders, active);
+  const rows = filterOrders(orders, filter);
   const selected = orders.find((order) => order.id === selectedId) ?? null;
 
   return (
@@ -88,9 +77,7 @@ export default function AdminExtraSeasonOrdersPage() {
           <h1 className="admin-title">Commandes · {season.label}</h1>
           <p className="admin-title-lead">
             {season.contract.label}. Chaque contrat est validé à la signature de l&apos;adhérent, avec
-            son numéro et ses règlements : pointez-les à leur réception. Une commande envoyée avant la
-            signature en ligne et restée en attente s&apos;accepte ou se refuse encore ici ; celle dont
-            une livraison est passée ne s&apos;accepte plus.
+            son numéro et ses règlements : pointez-les à leur réception.
           </p>
         </div>
         <div className="admin-season-actions">
@@ -105,7 +92,7 @@ export default function AdminExtraSeasonOrdersPage() {
           <button
             key={item.key}
             type="button"
-            className={`admin-pill ${active === item.key ? 'admin-pill-active' : ''}`}
+            className={`admin-pill ${filter === item.key ? 'admin-pill-active' : ''}`}
             onClick={() => setFilter(item.key)}
           >
             {item.label} ({counts[item.key]})
@@ -147,10 +134,9 @@ export default function AdminExtraSeasonOrdersPage() {
                       <span className={`admin-badge ${status.tone}`}>{status.label}</span>
                       {payment && <span className={`admin-badge ${payment.tone}`}>{payment.label}</span>}
                       {order.number && <span className="admin-cell-muted admin-order-number">{order.number}</span>}
-                      {order.pastDelivery && <span className="admin-badge admin-badge-red">Livraison passée</span>}
                     </div>
                     <button type="button" className="admin-btn-link" onClick={() => setSelectedId(order.id)}>
-                      {order.status === 'PENDING' ? 'Traiter' : 'Voir'}
+                      Voir
                       <span className="sr-only"> — {order.user.firstName} {order.user.lastName}</span>
                     </button>
                   </li>
@@ -161,7 +147,7 @@ export default function AdminExtraSeasonOrdersPage() {
         )}
       </section>
 
-      {selected && <ExtraOrderModal key={selected.id} season={season} order={selected} onClose={closeModal} onChanged={() => setVersion((value) => value + 1)} />}
+      {selected && <ExtraOrderModal key={selected.id} season={season} order={selected} onClose={() => setSelectedId(null)} onChanged={() => setVersion((value) => value + 1)} />}
     </div>
   );
 }

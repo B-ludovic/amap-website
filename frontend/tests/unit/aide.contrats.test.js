@@ -53,6 +53,11 @@ describe('Aide : de la demande au contrat signé', () => {
     expect(aide).not.toMatch(/commandes? acceptées?|L’accepter lui donne|La refuser le prévient|ne s’accepte plus/);
   });
 
+  it('un contrat signé se lit, sans note interne à écrire', () => {
+    expect(aide).toContain('Lire les contrats d’une saison, validés à la signature de l’adhérent.');
+    expect(aide).not.toContain('validés à la signature de l’adhérent, et écrire une note interne');
+  });
+
   it('dit le « payé », la correction et l’annulation', () => {
     expect(aide).toContain('Un contrat est payé quand chacun de ses règlements est en main ou remis à la ferme (chèque), ou reçu (virement)');
     expect(aide).toContain('Renvoyer un contrat en correction, avec votre mot de passe,');

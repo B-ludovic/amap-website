@@ -20,28 +20,18 @@ export const REQUEST_NEEDED = 'Ce contrat se remplit une fois votre demande acce
 export const REQUEST_WAITING = 'Votre demande attend la réponse de l’équipe : ce formulaire s’ouvre dès qu’elle l’accepte.';
 export const WAITING_LABEL = { PENDING: 'Demande en attente', IN_PROGRESS: 'Demande à l’étude' };
 
-const LIVE = ['PENDING', 'ACCEPTED'];
-
 // Le serveur déduit « payé » du pointage des règlements ; la carte et la page du contrat le disent pareil.
 export const acceptedState = (order) => (order.paid
   ? { availability: 'Contrat payé', standing: 'est validé et payé', terms: 'réglé' }
   : { availability: 'Contrat validé, en attente de paiement', standing: 'est validé, en attente de paiement', terms: 'à régler' });
 
-function orderSummary(order) {
-  const total = euroCents(order.totalCents);
-  if (order.status === 'ACCEPTED') {
-    return `Contrat n° ${order.number} · ${total} · ${paymentTerms(order, order.season.chequePayee)}`;
-  }
-  return `Commande du ${dayMonthYearLong(order.createdAt)} · ${total} · attend l’équipe`;
-}
+const orderSummary = (order) => `Contrat n° ${order.number} · ${euroCents(order.totalCents)} · ${paymentTerms(order, order.season.chequePayee)}`;
 
 // Le producteur tel que son contrat le nomme.
 export const producerLines = ({ name, address, postalCode, city, email }) =>
   [name, address, [postalCode, city].filter(Boolean).join(' '), email].filter(Boolean);
 
 export const cancelledNote = (order) => `Votre contrat n° ${order.number} a été annulé.`;
-
-export const rejectedNote = (order) => `Votre commande du ${dayMonthYearLong(order.createdAt)} n’a pas été retenue.`;
 
 export const REOPENED_AVAILABILITY = 'Contrat à corriger';
 export const reopenedCardNote = (order) => `Votre contrat n° ${order.number} vous est renvoyé en correction : modifiez-le, puis signez-le à nouveau.`;
@@ -53,17 +43,16 @@ const withSeason = (season, ...parts) => [season?.label, ...parts].filter(Boolea
 function itemView({ slug, label, contactRequired, myRequest, season, myOrder }, contactEmail) {
   const view = { slug, label, availability: SOON };
 
-  // Une commande vivante passe avant tout, comme sur la page du contrat.
-  if (myOrder && LIVE.includes(myOrder.status)) {
-    const accepted = myOrder.status === 'ACCEPTED';
-    const payments = accepted ? memberPayments(myOrder) : null;
+  // Un contrat signé passe avant tout, comme sur la page du contrat.
+  if (myOrder?.status === 'ACCEPTED') {
+    const payments = memberPayments(myOrder);
     return {
       ...view,
-      availability: accepted ? acceptedState(myOrder).availability : 'Commande envoyée',
-      action: myOrder.status,
+      availability: acceptedState(myOrder).availability,
+      action: 'ACCEPTED',
       text: myOrder.season.label,
       order: { summary: orderSummary(myOrder), lines: myOrder.lines, ...(payments && { payments }) },
-      ...(accepted ? { contract: { id: myOrder.id, number: myOrder.number } } : { href: orderPage(slug) }),
+      contract: { id: myOrder.id, number: myOrder.number },
     };
   }
   if (contactRequired) {
@@ -96,7 +85,6 @@ function itemView({ slug, label, contactRequired, myRequest, season, myOrder }, 
       action: 'ORDER',
       text: withSeason(season, APPROVED_NOTE),
       href: orderPage(slug),
-      ...(myOrder?.status === 'REJECTED' && { rejected: rejectedNote(myOrder) }),
     };
   }
   if (WAITING_LABEL[status]) {
