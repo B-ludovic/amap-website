@@ -46,13 +46,18 @@ const __dirname = path.dirname(__filename);
    avant chaque contrat. */
 const SANDBOX_DISABLED_ARGS = ['--no-sandbox', '--disable-setuid-sandbox'];
 
+/* chrome-headless-shell plutôt que Chrome complet : le binaire fait pour
+   l'impression sans fenêtre, plus léger, sur une instance qui plafonne à 512 Mo
+   pour le serveur et ses Chromium réunis. Téléchargé par la Build Command. */
+const HEADLESS = 'shell';
+
 async function launchBrowser() {
   if (process.env.PUPPETEER_DISABLE_SANDBOX === 'true') {
-    return puppeteer.launch({ headless: 'new', args: SANDBOX_DISABLED_ARGS });
+    return puppeteer.launch({ headless: HEADLESS, args: SANDBOX_DISABLED_ARGS });
   }
 
   try {
-    return await puppeteer.launch({ headless: 'new' });
+    return await puppeteer.launch({ headless: HEADLESS });
   } catch (error) {
     console.warn(
       '[Contrat] Chromium n\'a pas pu démarrer avec son bac à sable, repli sans isolation. ' +
@@ -60,7 +65,7 @@ async function launchBrowser() {
       safeMessage(error).split('\n')[0]
     );
 
-    return puppeteer.launch({ headless: 'new', args: SANDBOX_DISABLED_ARGS });
+    return puppeteer.launch({ headless: HEADLESS, args: SANDBOX_DISABLED_ARGS });
   }
 }
 
@@ -71,13 +76,25 @@ export function logoDataUri() {
   return `data:image/png;base64,${fs.readFileSync(logoPath).toString('base64')}`;
 }
 
+/* Un PDF à la fois : chaque rendu lance son propre Chromium, et deux en même
+   temps dépassent la mémoire de l'instance, qui tue alors le serveur entier.
+   Le suivant attend la fin du précédent, réussi ou non. */
+let fileDesRendus = Promise.resolve();
+
 // HTML déjà compilé → PDF A4, mêmes marges pour tous les contrats.
-export async function renderPdf(html) {
+export function renderPdf(html) {
+  const rendu = fileDesRendus.then(() => rendreUnPdf(html));
+  fileDesRendus = rendu.catch(() => {});
+  return rendu;
+}
+
+async function rendreUnPdf(html) {
   let browser;
   try {
     browser = await launchBrowser();
 
-    const page = await browser.newPage();
+    // L'onglet ouvert au lancement : un second onglet coûterait un processus de rendu de plus.
+    const page = (await browser.pages())[0] ?? await browser.newPage();
     page.setDefaultTimeout(30000);
 
     await page.setContent(html, { waitUntil: 'load' });

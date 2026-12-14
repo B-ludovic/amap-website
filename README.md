@@ -124,12 +124,13 @@ npm run install:all
 # Équivaut à npm install à la racine, dans frontend/ puis dans backend/
 ```
 
-Puppeteer range son Chrome dans `backend/.cache/puppeteer` (voir
-`backend/.puppeteerrc.cjs`), pas dans le cache du dossier personnel. Une copie
-du projet déjà installée avant ce réglage le télécharge une fois :
+Les contrats PDF s'impriment avec `chrome-headless-shell`, le Chrome sans
+fenêtre de Puppeteer, rangé dans `backend/.cache/puppeteer` (voir
+`backend/.puppeteerrc.cjs`), pas dans le cache du dossier personnel. Il se
+télécharge une fois :
 
 ```bash
-cd backend && npx puppeteer browsers install chrome
+cd backend && npx puppeteer browsers install chrome-headless-shell
 ```
 
 3. **Configuration Backend**
@@ -310,8 +311,8 @@ PUPPETEER_DISABLE_SANDBOX= # « true » seulement si Chromium refuse de démarre
 > avant chaque contrat.
 >
 > Ce message paraît pour tout échec de démarrage : lire sa cause. `Could not find
-> Chrome` ne vient pas du bac à sable mais d'un Chrome absent du serveur, que la
-> Build Command doit télécharger (voir plus bas).
+> chrome-headless-shell` ne vient pas du bac à sable mais d'un Chrome absent du
+> serveur, que la Build Command doit télécharger (voir plus bas).
 
 **Sur Vercel (frontend) :**
 ```
@@ -462,16 +463,20 @@ serveur, sans plus. C'est la **Build Command** de Render qui doit s'en charger,
 et elle doit contenir les deux gestes, dans cet ordre :
 
 ```
-npm install && npx puppeteer browsers install chrome && npx prisma generate && npx prisma migrate deploy
+npm install && npx puppeteer browsers install chrome-headless-shell && npx prisma generate && npx prisma migrate deploy
 ```
 
-`npx puppeteer browsers install chrome` télécharge le Chrome des contrats PDF
-dans `backend/.cache/puppeteer`, à l'intérieur du projet : Render n'emporte pas
-le cache du dossier personnel (`/opt/render/.cache`) du build jusqu'au serveur,
-et un Chrome rangé là rend chaque PDF en erreur 500 (`Could not find Chrome`).
-La commande est explicite : puppeteer ne télécharge Chrome qu'au moment où son
-paquet s'installe, ce qu'un `npm install` sur des dépendances déjà en place
-ne refait pas.
+`npx puppeteer browsers install chrome-headless-shell` télécharge le Chrome des
+contrats PDF dans `backend/.cache/puppeteer`, à l'intérieur du projet : Render
+n'emporte pas le cache du dossier personnel (`/opt/render/.cache`) du build
+jusqu'au serveur, et un Chrome rangé là rend chaque PDF en erreur 500
+(`Could not find chrome-headless-shell`). La commande est explicite : puppeteer
+ne télécharge Chrome qu'au moment où son paquet s'installe, ce qu'un
+`npm install` sur des dépendances déjà en place ne refait pas.
+
+C'est `chrome-headless-shell` et non Chrome complet, et un contrat à la fois
+(`renderPdf`) : l'instance plafonne à 512 Mo pour le serveur et ses Chromium
+réunis, et deux Chrome complets lancés ensemble la dépassent.
 
 `prisma generate` régénère le client à partir du schéma ; `prisma migrate deploy`
 applique au schéma de la base les migrations qui n'y sont pas encore. Sans le
