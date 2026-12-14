@@ -32,11 +32,18 @@ const farmFields = (data) => ({
   farmDetailLabel: data.farmDetailLabel || null,
   farmDetail: data.farmDetail || null,
   partnerSince: data.partnerSince ?? null,
+  website: data.website || null,
   address: data.address || null,
   representative: data.representative || null,
   siret: data.siret || null,
 });
 
+// Une seule ferme principale : en cocher une décoche l'autre, dans la même transaction.
+const releaseMainPartner = (tx, keepId) =>
+  tx.producer.updateMany({
+    where: { isMainPartner: true, ...(keepId && { id: { not: keepId } }) },
+    data: { isMainPartner: false },
+  });
 
 // CRÉER UN PRODUCTEUR
 const createProducer = asyncHandler(async (req, res) => {
@@ -44,7 +51,7 @@ const createProducer = asyncHandler(async (req, res) => {
   if (!parsed.success) {
     throw new HttpBadRequestError(parsed.error.issues[0].message);
   }
-  const { name, description, email, phone, specialty, image } = parsed.data;
+  const { name, description, email, phone, specialty, image, isMainPartner } = parsed.data;
 
   // Vérifier que l'email n'existe pas déjà
   const existingProducer = await prisma.producer.findUnique({
@@ -55,16 +62,21 @@ const createProducer = asyncHandler(async (req, res) => {
     throw new HttpConflictError('Cet email est déjà utilisé');
   }
 
-  const producer = await prisma.producer.create({
-    data: {
-      name: normalizeTitleCase(name),
-      description,
-      email,
-      phone,
-      specialty,
-      image,
-      ...farmFields(parsed.data)
-    }
+  const producer = await prisma.$transaction(async (tx) => {
+    if (isMainPartner) await releaseMainPartner(tx);
+
+    return tx.producer.create({
+      data: {
+        name: normalizeTitleCase(name),
+        description,
+        email,
+        phone,
+        specialty,
+        image,
+        isMainPartner: isMainPartner ?? false,
+        ...farmFields(parsed.data)
+      }
+    });
   });
 
   await logAudit(req, 'CREATE_PRODUCER', 'IMPORTANT', { type: 'PRODUCER', id: producer.id, label: producer.name });
@@ -81,7 +93,7 @@ const updateProducer = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const parsed = UpdateProducerSchema.safeParse(req.body);
   if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
-  const { name, description, email, phone, specialty, image, isActive } = parsed.data;
+  const { name, description, email, phone, specialty, image, isActive, isMainPartner } = parsed.data;
 
   const producer = await prisma.producer.findUnique({
     where: { id }
@@ -111,6 +123,8 @@ const updateProducer = asyncHandler(async (req, res) => {
       return null;
     }
 
+    if (isMainPartner) await releaseMainPartner(tx, id);
+
     return tx.producer.update({
       where: { id },
       data: {
@@ -121,6 +135,7 @@ const updateProducer = asyncHandler(async (req, res) => {
         specialty,
         image,
         isActive,
+        isMainPartner,
         ...farmFields(parsed.data)
       }
     });
@@ -139,8 +154,8 @@ const updateProducer = asyncHandler(async (req, res) => {
     id,
     label: producer.name
   }, {
-    before: { name: producer.name, isActive: producer.isActive },
-    after: { name: updatedProducer.name, isActive: updatedProducer.isActive }
+    before: { name: producer.name, isActive: producer.isActive, isMainPartner: producer.isMainPartner },
+    after: { name: updatedProducer.name, isActive: updatedProducer.isActive, isMainPartner: updatedProducer.isMainPartner }
   });
 
   res.json({

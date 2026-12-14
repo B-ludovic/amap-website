@@ -1,5 +1,6 @@
+import { ArrowUpRight } from 'lucide-react';
 import { spellNumber, spellNumberLower } from '../../constants/numberWords';
-import { fetchPublicProducers, producerPhoto, producerPlace } from '../../lib/producers';
+import { fetchPublicProducers, producerPhoto, producerPlace, producerWebsite } from '../../lib/producers';
 import '../../styles/public/producers.css';
 
 const CERTIFICATIONS = {
@@ -17,12 +18,123 @@ function buildTitle(count) {
   return `${word} fermes, ${lower} noms, ${lower} visages.`;
 }
 
+function WebsiteLink({ producer }) {
+  const website = producerWebsite(producer);
+  if (!website) return null;
+  return (
+    <a href={website.href} target="_blank" rel="noopener noreferrer" className="farm-link">
+      {website.label}
+      <ArrowUpRight size={14} aria-hidden="true" />
+    </a>
+  );
+}
+
+function FarmPhoto({ producer, index, className }) {
+  const certification = CERTIFICATIONS[producer.certification];
+  const photo = producerPhoto(producer, index);
+  return (
+    <div className={className}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- chemin ou URL libre saisi par l'admin : hôte et dimensions inconnus d'avance. */}
+      <img src={photo.src} alt={photo.alt} loading="lazy" />
+      {certification && (
+        <span className={`${certification.className} farm-badge`}>{certification.label}</span>
+      )}
+    </div>
+  );
+}
+
+function MainFarm({ producer }) {
+  const place = producerPlace(producer);
+  const crops = producer.products || [];
+  const visible = crops.slice(0, 6);
+  const extra = crops.length - visible.length;
+  const website = producerWebsite(producer);
+
+  return (
+    <section className="farm-lead">
+      <FarmPhoto producer={producer} index={0} className="farm-lead-frame" />
+
+      <div className="farm-lead-body">
+        <div className="eyebrow">Ferme partenaire principale</div>
+        <h2 className="farm-lead-name">{producer.name}</h2>
+        {producer.representative && (
+          <p className="farm-lead-farmer">{producer.representative}</p>
+        )}
+        {(producer.specialty || place) && (
+          <div className="farm-lead-meta">
+            {[producer.specialty, place].filter(Boolean).join(' · ')}
+          </div>
+        )}
+
+        {producer.description && <p className="farm-lead-text">{producer.description}</p>}
+
+        {crops.length > 0 && (
+          <div className="farm-crops">
+            <div className="farm-crops-label">Productions</div>
+            <div className="farm-crops-list">
+              {visible.map((product) => (
+                <span className="farm-crop" key={product.id || product.name}>
+                  {product.name}
+                </span>
+              ))}
+              {extra > 0 && (
+                <span className="farm-crop farm-crop-more">
+                  + {extra} autre{extra > 1 ? 's' : ''}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {(producer.farmDetail || producer.partnerSince || website) && (
+          <dl className="def-list farm-lead-specs">
+            {producer.farmDetail && (
+              <div className="def-row">
+                <dt className="def-label">{producer.farmDetailLabel || 'Exploitation'}</dt>
+                <dd className="def-value">{producer.farmDetail}</dd>
+              </div>
+            )}
+            {producer.partnerSince && (
+              <div className="def-row">
+                <dt className="def-label">Partenaire depuis</dt>
+                <dd className="def-value farm-lead-mono">{producer.partnerSince}</dd>
+              </div>
+            )}
+            {website && (
+              <div className="def-row">
+                <dt className="def-label">En ligne</dt>
+                <dd className="def-value"><WebsiteLink producer={producer} /></dd>
+              </div>
+            )}
+          </dl>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function FarmTile({ producer, index }) {
+  const eyebrow = [producer.specialty, producerPlace(producer)].filter(Boolean).join(' · ');
+  return (
+    <article className="farm-tile">
+      <FarmPhoto producer={producer} index={index} className="farm-tile-frame" />
+      <div className="farm-tile-body">
+        {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+        <h3 className="farm-tile-name">{producer.name}</h3>
+        {producer.description && <p className="farm-tile-text">{producer.description}</p>}
+        <WebsiteLink producer={producer} />
+      </div>
+    </article>
+  );
+}
 
 /* Rendu sur le serveur : les fiches partent dans le HTML. Les robots des
    moteurs génératifs n'exécutent pas le JavaScript, et la page qui répond à
    « qui fournit cette AMAP ? » leur arrivait vide. */
 export default async function ProducersPage() {
   const producers = await fetchPublicProducers();
+  const main = producers.find((producer) => producer.isMainPartner);
+  const others = producers.filter((producer) => producer !== main);
 
   /* Chiffres du hero : chacun n'apparaît que si la donnée existe derrière. */
   const certified = producers.filter((p) => p.certification && p.certification !== 'NONE');
@@ -74,6 +186,8 @@ export default async function ProducersPage() {
         </div>
       </section>
 
+      {main && <MainFarm producer={main} />}
+
       {/* L'engagement */}
       <section className="band-sand">
         <div className="farms-pledge">
@@ -88,7 +202,6 @@ export default async function ProducersPage() {
         </div>
       </section>
 
-      {/* Les fiches */}
       {producers.length === 0 ? (
         <section className="farms-empty">
           <div className="farms-empty-card">
@@ -98,93 +211,16 @@ export default async function ProducersPage() {
             </p>
           </div>
         </section>
-      ) : (
-        <section className="farms-list">
-          {producers.map((producer, index) => {
-            const certification = CERTIFICATIONS[producer.certification];
-            const place = producerPlace(producer);
-            const crops = producer.products || [];
-            const visible = crops.slice(0, 6);
-            const extra = crops.length - visible.length;
-            const photo = producerPhoto(producer, index);
-
-            return (
-              <article className="farm" key={producer.id}>
-                <div className="farm-visual">
-                  <div className="farm-frame">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- chemin ou URL libre saisi par l'admin : hôte et dimensions inconnus d'avance. */}
-                    <img
-                      src={photo.src}
-                      alt={photo.alt}
-                      loading="lazy"
-                      className="farm-photo"
-                    />
-                    {certification && (
-                      <span className={`${certification.className} farm-badge`}>
-                        {certification.label}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="farm-body">
-                  <div className="farm-head">
-                    <span className="farm-index">{String(index + 1).padStart(2, '0')}</span>
-                    {producer.specialty && (
-                      <span className="farm-specialty">{producer.specialty}</span>
-                    )}
-                  </div>
-
-                  <h2 className="farm-name">{producer.name}</h2>
-
-                  {place && <div className="farm-place">{place}</div>}
-
-                  {producer.description && (
-                    <p className="farm-text">{producer.description}</p>
-                  )}
-
-                  {crops.length > 0 && (
-                    <div className="farm-crops">
-                      <div className="farm-crops-label">Productions</div>
-                      <div className="farm-crops-list">
-                        {visible.map((product) => (
-                          <span className="farm-crop" key={product.id || product.name}>
-                            {product.name}
-                          </span>
-                        ))}
-                        {extra > 0 && (
-                          <span className="farm-crop farm-crop-more">
-                            + {extra} autre{extra > 1 ? 's' : ''}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  <dl className="def-list farm-specs">
-                    {producer.farmDetail && (
-                      <div className="def-row">
-                        <dt className="def-label">
-                          {producer.farmDetailLabel || 'Exploitation'}
-                        </dt>
-                        <dd className="def-value">{producer.farmDetail}</dd>
-                      </div>
-                    )}
-
-                    {producer.partnerSince && (
-                      <div className="def-row">
-                        <dt className="def-label">Partenaire depuis</dt>
-                        <dd className="def-value farm-spec-mono">
-                          {producer.partnerSince}
-                        </dd>
-                      </div>
-                    )}
-
-                  </dl>
-                </div>
-              </article>
-            );
-          })}
+      ) : others.length > 0 && (
+        <section className="farm-tiles-section">
+          <h2 className="farm-tiles-title">
+            {main ? 'Les autres fermes partenaires' : 'Les fermes partenaires'}
+          </h2>
+          <div className="farm-tiles">
+            {others.map((producer, index) => (
+              <FarmTile key={producer.id} producer={producer} index={index + (main ? 1 : 0)} />
+            ))}
+          </div>
         </section>
       )}
     </div>

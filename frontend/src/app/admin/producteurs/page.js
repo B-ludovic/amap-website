@@ -50,6 +50,8 @@ const EMPTY_FORM = {
   farmDetailLabel: '',
   farmDetail: '',
   partnerSince: '',
+  website: '',
+  isMainPartner: false,
   address: '',
   representative: '',
   siret: '',
@@ -71,6 +73,8 @@ function toForm(producer) {
     farmDetailLabel: producer.farmDetailLabel ?? '',
     farmDetail: producer.farmDetail ?? '',
     partnerSince: producer.partnerSince ?? '',
+    website: producer.website ?? '',
+    isMainPartner: producer.isMainPartner ?? false,
     address: producer.address ?? '',
     representative: producer.representative ?? '',
     siret: producer.siret ?? '',
@@ -498,12 +502,33 @@ export default function AdminProducersPage() {
                     />
                   </div>
                 </div>
+
+                <div className="admin-form-field">
+                  <label htmlFor="pr-website" className="admin-field-label">Site ou réseau</label>
+                  <input
+                    id="pr-website"
+                    type="url"
+                    className="admin-input"
+                    maxLength={300}
+                    placeholder="https://"
+                    value={form.website}
+                    onChange={setField('website')}
+                  />
+                </div>
+
+                <label className="admin-check">
+                  <input type="checkbox" checked={form.isMainPartner} onChange={setField('isMainPartner')} />
+                  <span>Ferme principale — mise en avant en tête de la page des producteurs</span>
+                </label>
+                <p className="admin-field-hint">
+                  Une seule à la fois : la cocher ici la retire de la ferme qui l&apos;était.
+                </p>
               </div>
             </div>
 
             <div className="admin-farm-section">
               <span className="admin-mono-label admin-farm-section-label">
-                Contrats — jamais sur la page publique
+                Contrats
               </span>
 
               <div className="admin-form">
@@ -554,7 +579,8 @@ export default function AdminProducersPage() {
                   </div>
                 </div>
                 <p id="pr-legal-hint" className="admin-field-hint">
-                  Imprimés sur les autres contrats, jamais sur la fiche publique.
+                  Imprimés sur les autres contrats. Le SIRET ne paraît jamais sur la page
+                  publique ; l&apos;exploitant·e, seulement pour la ferme principale.
                 </p>
               </div>
             </div>

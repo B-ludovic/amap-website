@@ -11,6 +11,8 @@ const emptyToUndefined = (schema) =>
     schema.optional()
   );
 
+const isHttpUrl = (value) => URL.canParse(value) && ['http:', 'https:'].includes(new URL(value).protocol);
+
 export const PasswordSchema = z.string()
   .min(12, 'Le mot de passe doit contenir au moins 12 caractères')
   .regex(/[A-Z]/, 'Doit contenir au moins une majuscule')
@@ -81,6 +83,11 @@ export const ProducerSchema = z.object({
   farmDetailLabel: z.string().max(40, 'Libellé : 40 caractères maximum').optional().or(z.literal('')),
   farmDetail:      z.string().max(200, 'Détail : 200 caractères maximum').optional().or(z.literal('')),
   partnerSince:    emptyToUndefined(z.coerce.number().int().min(1900, 'Année invalide').max(2200, 'Année invalide')),
+  // Le lien part tel quel dans un href public : http(s) seulement.
+  website:         z.string().trim().max(300, 'Lien : 300 caractères maximum')
+                     .refine((v) => v === '' || isHttpUrl(v), 'Lien invalide : il doit commencer par https://')
+                     .optional(),
+  isMainPartner:   z.boolean().optional(),
   address:         z.string().trim().max(200, 'Adresse : 200 caractères maximum').optional().or(z.literal('')),
   representative:  z.string().trim().max(120, 'Exploitant·e : 120 caractères maximum').optional().or(z.literal('')),
   // Saisi groupé ou non, enregistré sans espaces.

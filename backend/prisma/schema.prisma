@@ -425,10 +425,13 @@ model Producer {
   farmDetailLabel String?   // « Surface », « Cheptel »…
   farmDetail      String?   // « 4 hectares · 2 serres froides »
   partnerSince    Int?      // année d'entrée dans l'AMAP
+  website         String?   // site ou réseau de la ferme, http(s) seulement
+  // Ferme mise en avant en tête de la page publique : une seule à la fois, tenu par le contrôleur admin.
+  isMainPartner   Boolean   @default(false)
 
   // Rue de la ferme : imprimée sur les contrats annexes, absente de la page publique.
   address         String?
-  // Exploitant·e et SIRET : imprimés sur les autres contrats, absents de la page publique.
+  // Exploitant·e et SIRET : imprimés sur les autres contrats. Seul l'exploitant·e de la ferme principale paraît sur la page publique.
   representative  String?
   siret           String?   // 14 chiffres, sans espaces
 

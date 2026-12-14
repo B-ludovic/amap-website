@@ -10,8 +10,8 @@ const chemin = (relatif) => fileURLToPath(new URL(`../../${relatif}`, import.met
 const page = readFileSync(chemin('src/app/admin/producteurs/page.js'), 'utf8').replace(/\s+/g, ' ');
 
 describe('Fiche d\'une ferme, section Contrats', () => {
-  it('a sa section, hors de la page publique', () => {
-    expect(page).toContain('Contrats — jamais sur la page publique');
+  it('a sa section', () => {
+    expect(page).toContain('<span className="admin-mono-label admin-farm-section-label"> Contrats </span>');
   });
 
   it('lit et renvoie la rue, l\'exploitant·e et le SIRET avec la fiche', () => {
@@ -27,7 +27,7 @@ describe('Fiche d\'une ferme, section Contrats', () => {
     expect(page).toContain('<label htmlFor="pr-representative" className="admin-field-label">Exploitant·e</label>');
     expect(page).toContain('<label htmlFor="pr-siret" className="admin-field-label">SIRET</label>');
     expect(page).toContain('Figure avec la ville sur les autres contrats, jamais sur la fiche publique.');
-    expect(page).toContain('Imprimés sur les autres contrats, jamais sur la fiche publique.');
+    expect(page).toContain('Imprimés sur les autres contrats. Le SIRET ne paraît jamais sur la page publique ; l&apos;exploitant·e, seulement pour la ferme principale.');
   });
 
   it('n\'a plus de double mort : la modale jamais montée est retirée', () => {

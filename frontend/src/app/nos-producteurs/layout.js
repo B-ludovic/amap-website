@@ -28,6 +28,7 @@ export default async function Layout({ children }) {
         '@type': 'Organization',
         name: producer.name,
         description: producer.description || producer.specialty || undefined,
+        ...(producer.website && { url: producer.website }),
         ...(producer.city || producer.postalCode
           ? {
               address: {

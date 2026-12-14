@@ -16,6 +16,9 @@ const publicProducerSelect = {
   farmDetailLabel: true,
   farmDetail: true,
   partnerSince: true,
+  website: true,
+  isMainPartner: true,
+  representative: true,
   products: {
     where: { deletedAt: null, isActive: true },
     select: {
@@ -27,6 +30,10 @@ const publicProducerSelect = {
     },
   },
 };
+
+// L'exploitant·e ne paraît que sur la fiche de la ferme principale.
+const toPublic = ({ representative, ...producer }) =>
+  producer.isMainPartner ? { ...producer, representative } : producer;
 
 // RÉCUPÉRER TOUS LES PRODUCTEURS 
 const getAllProducers = asyncHandler(async (_req, res) => {
@@ -44,7 +51,7 @@ const getAllProducers = asyncHandler(async (_req, res) => {
   res.json({
     success: true,
     data: {
-      producers,
+      producers: producers.map(toPublic),
       count: producers.length
     }
   });
@@ -71,7 +78,7 @@ const getProducerById = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    data: { producer }
+    data: { producer: toPublic(producer) }
   });
 });
 
