@@ -87,6 +87,13 @@
   margin-top: 20px;
 }
 
+/* Étape du code : chiffres espacés, lisibles d'un coup d'œil sur le téléphone. */
+.login-code-input {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  letter-spacing: 0.2em;
+}
+
 /* ---------- Liens sous le formulaire ---------- */
 
 .login-links {

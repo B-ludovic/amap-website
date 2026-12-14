@@ -8,6 +8,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { auth as authApi } from '../../../lib/api';
 import { useModal } from '../../../contexts/ModalContext';
 import LoginForm from '../../../components/auth/LoginForm';
+import TotpForm from '../../../components/auth/TotpForm';
 import { safeRedirectPath } from '../../../lib/redirect';
 import '../../../styles/public/login.css';
 
@@ -17,6 +18,14 @@ function LoginPage() {
   const { showError } = useModal();
   const [loading, setLoading] = useState(false);
   const [unconfirmedEmail, setUnconfirmedEmail] = useState('');
+  const [etapeCode, setEtapeCode] = useState(false);
+  const [codeError, setCodeError] = useState('');
+
+  // Mettre à jour le contexte (le cookie est posé automatiquement par le backend)
+  const entrer = (userData) => {
+    login(userData);
+    router.push(safeRedirectPath(new URLSearchParams(window.location.search).get('redirect')));
+  };
 
   const handleLogin = async (credentials) => {
     setLoading(true);
@@ -25,10 +34,13 @@ function LoginPage() {
     try {
       const data = await authApi.login(credentials);
 
-      // Mettre à jour le contexte (le cookie est posé automatiquement par le backend)
-      login(data.data.user);
+      if (data.data.totpRequired) {
+        setCodeError('');
+        setEtapeCode(true);
+        return;
+      }
 
-      router.push(safeRedirectPath(new URLSearchParams(window.location.search).get('redirect')));
+      entrer(data.data.user);
     } catch (err) {
       /* Une adresse non confirmée n'est pas une faute de saisie : réessayer n'y
          changera rien. On garde donc la page ouverte sur le recours plutôt que
@@ -37,6 +49,26 @@ function LoginPage() {
         setUnconfirmedEmail(credentials.email);
       } else {
         showError('Erreur de connexion', err.message);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCode = async (facteur) => {
+    setLoading(true);
+    setCodeError('');
+
+    try {
+      const data = await authApi.loginTotp(facteur);
+      entrer(data.data.user);
+    } catch (err) {
+      // Cinq minutes passées, ou mot de passe changé entre-temps : tout reprendre.
+      if (err.code === 'TOTP_STEP_EXPIRED') {
+        setEtapeCode(false);
+        showError('Connexion à reprendre', err.message);
+      } else {
+        setCodeError(err.message);
       }
     } finally {
       setLoading(false);
@@ -69,6 +101,22 @@ function LoginPage() {
                   Changer de compte
                 </button>
               </div>
+            </div>
+          ) : etapeCode ? (
+            <div>
+              <div className="login-eyebrow">Double authentification</div>
+              <h1 className="login-title">Code de vérification.</h1>
+              <p className="login-lede">
+                Ouvrez votre application d&apos;authentification et saisissez le code à six
+                chiffres affiché pour Aux P&apos;tits Pois.
+              </p>
+
+              <TotpForm
+                onSubmit={handleCode}
+                onBack={() => setEtapeCode(false)}
+                loading={loading}
+                error={codeError}
+              />
             </div>
           ) : (
             <div>

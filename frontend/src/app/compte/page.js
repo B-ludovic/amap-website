@@ -13,6 +13,8 @@ import { CONTACT_EMAIL } from '../../constants/association';
 import PermanencesCard from '../../components/account/PermanencesCard';
 import ExtraContractsCard from '../../components/account/ExtraContractsCard';
 import ProfileCard from '../../components/account/ProfileCard';
+import TwoFactorCard from '../../components/account/TwoFactorCard';
+import { carteDoubleAuthVisible } from '../../lib/twoFactor';
 import '../../styles/public/compte.css';
 
 /* Formatage maison plutôt qu'Intl : le rendu doit être identique côté serveur
@@ -679,6 +681,10 @@ export default function ComptePage() {
             roleLabel={ROLE_LABEL[user.role] ?? user.role}
             onSaved={(next) => updateUser({ ...user, ...next })}
           />
+
+          {carteDoubleAuthVisible(user) && (
+            <TwoFactorCard user={user} onChange={(next) => updateUser({ ...user, ...next })} />
+          )}
 
           {/* Emails */}
           <article className="account-card">

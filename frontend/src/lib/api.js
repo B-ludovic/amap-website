@@ -373,6 +373,36 @@ export const auth = {
     });
   },
 
+  // { code } ou { recoveryCode }, après un mot de passe accepté.
+  loginTotp: async (facteur) => {
+    return fetchAPI('/auth/login/totp', {
+      method: 'POST',
+      body: facteur,
+    });
+  },
+
+  totpSetup: async (password) => {
+    return fetchAPI('/auth/totp/setup', {
+      method: 'POST',
+      body: { password },
+    });
+  },
+
+  totpEnable: async (code) => {
+    return fetchAPI('/auth/totp/enable', {
+      method: 'POST',
+      body: { code },
+    });
+  },
+
+  // { password, code } ou { password, recoveryCode }
+  totpDisable: async (body) => {
+    return fetchAPI('/auth/totp/disable', {
+      method: 'POST',
+      body,
+    });
+  },
+
   logout: async () => {
     return fetchAPI('/auth/logout', {
       method: 'POST',
