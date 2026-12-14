@@ -34,6 +34,16 @@ export function producerPhoto(producer, index) {
   };
 }
 
+/* Le lien s'affiche par son adresse lisible (« lestroisparcelles.fr »,
+   « instagram.com/ferme ») : on sait où l'on part, site ou réseau. */
+export function producerWebsite(producer) {
+  if (!producer?.website || !URL.canParse(producer.website)) return null;
+  const url = new URL(producer.website);
+  if (!['http:', 'https:'].includes(url.protocol)) return null;
+  const path = url.pathname.replace(/\/+$/, '');
+  return { href: url.href, label: `${url.host.replace(/^www\./, '')}${path}` };
+}
+
 /* Situe la ferme sans avancer de distance : la commune est vérifiable, un
    nombre de kilomètres se contredit dès qu'une ferme entre ou sort. */
 export function producerPlace(producer) {
