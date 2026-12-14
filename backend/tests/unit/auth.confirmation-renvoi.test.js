@@ -12,14 +12,17 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import bcrypt from 'bcryptjs';
 import { appeler } from '../helpers/expressFactice.js';
 
-const { base, envois } = vi.hoisted(() => ({
+const { base, envois, relais } = vi.hoisted(() => ({
   base: { adherente: null },
   envois: [],
+  // relais.porte : une promesse posée par un test retient l'envoi jusqu'à sa résolution.
+  relais: { porte: null },
 }));
 
 vi.mock('../../src/services/email.service.js', () => ({
   default: {
     sendEmailVerification: async (user, token) => {
+      await relais.porte;
       envois.push({ email: user.email, token });
 
       return { success: true };
@@ -47,6 +50,8 @@ vi.mock('../../src/config/database.js', () => ({
 
         return cible;
       },
+
+      updateMany: async () => ({ count: 1 }),
     },
   },
 }));
@@ -101,6 +106,25 @@ describe('Le lien de confirmation se redemande', () => {
 });
 
 describe('La réponse ne dit pas qui possède un compte', () => {
+  it('arrive sans attendre l\'envoi, comme pour une adresse inconnue', async () => {
+    let ouvrir;
+    relais.porte = new Promise((resolve) => { ouvrir = resolve; });
+
+    try {
+      const { statut, message } = await appeler(resendConfirmationEmail, requete({ email: 'camille@example.org' }));
+
+      expect(statut).toBe(200);
+      expect(message).toBe(REPONSE_MUETTE);
+      expect(envois).toHaveLength(0);
+    } finally {
+      ouvrir();
+      relais.porte = null;
+    }
+
+    await laisserFiler();
+    expect(envois).toHaveLength(1);
+  });
+
   it('répond la même chose pour une adresse inconnue', async () => {
     const { statut, message } = await appelerRenvoi({ email: 'inconnu@example.org' });
 
@@ -155,6 +179,14 @@ describe('Le refus de connexion nomme sa cause', () => {
   });
 });
 
-function appelerRenvoi(body) {
-  return appeler(resendConfirmationEmail, requete(body));
+// Le lien part après la réponse : on laisse finir ce travail avant de regarder.
+function laisserFiler() {
+  return new Promise((resolve) => setTimeout(resolve, 20));
+}
+
+async function appelerRenvoi(body) {
+  const reponse = await appeler(resendConfirmationEmail, requete(body));
+  await laisserFiler();
+
+  return reponse;
 }

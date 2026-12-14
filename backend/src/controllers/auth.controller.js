@@ -42,34 +42,45 @@ import { DELETED_ACCOUNT_RETENTION_DAYS } from '../jobs/dataRetention.job.js';
 import { CONTACT_EMAIL } from '../config/association.js';
 import { parisIsoDay, parisMidnight } from '../utils/parisDate.js';
 import { safeMessage } from '../utils/safeMessage.js';
+import { BCRYPT_COST } from '../config/bcrypt.js';
 
-/* Coût du hachage des mots de passe.
+// Lancé sans être attendu ; un échec ne va qu'aux logs.
+const sansAttendre = (travail, quoi) => {
+    void Promise.resolve().then(travail).catch((error) => console.error(`[Auth] ${quoi} : ${safeMessage(error)}`));
+};
 
-   Le coût est un exposant : chaque unité double le travail. Passer de 10 à 12
-   quadruple donc le temps qu'il faut pour essayer un mot de passe, ce qui est
-   exactement le but — c'est ce qui sépare un fichier de mots de passe volé d'une
-   liste de mots de passe en clair.
+const hachagesFactices = new Map();
+const hachageFactice = (cout) => {
+    if (!hachagesFactices.has(cout)) hachagesFactices.set(cout, bcrypt.hash(crypto.randomBytes(16).toString('hex'), cout));
+    return hachagesFactices.get(cout);
+};
+// Dès le démarrage, du plus faible coût en base (10, avant le 15/08/2026) au coût en vigueur.
+for (let cout = 10; cout <= BCRYPT_COST; cout++) hachageFactice(cout);
 
-   Mesuré sur cette base de code, avec bcryptjs qui est du JavaScript pur : un
-   hachage passe de 58 à 197 ms. Le vrai coût n'est pas là, il est dans la boucle
-   d'événements — cinq connexions simultanées retardent les autres requêtes de
-   245 ms au coût 10, de 495 ms au coût 12. La version asynchrone de bcryptjs
-   découpe son travail en tranches, mais elle ne le sort pas du processus.
+/* Même travail pour tout refus, sans quoi le temps de réponse dirait si l'adresse a
+   un compte : sans compte actif, un hachage factice ; un hachage ancien, moins
+   coûteux, se complète aux coûts suivants (2^c + 2^c + … + 2^(n-1) = 2^n). */
+async function comparerMotDePasse(password, hachage) {
+    if (!hachage) {
+        await bcrypt.compare(password, await hachageFactice(BCRYPT_COST));
+        return false;
+    }
 
-   Le compromis reste bon pour une AMAP : cinq personnes qui se connectent dans
-   la même seconde est un pic rare pour une centaine d'adhérents, et le limiteur
-   d'authentification plafonne déjà les tentatives à dix par quart d'heure. Si un
-   jour cela pèse, la réponse n'est pas de redescendre le coût mais de passer au
-   paquet bcrypt natif, qui travaille dans le pool de threads de libuv et rend la
-   boucle libre pendant le calcul.
+    const valide = await bcrypt.compare(password, hachage);
+    for (let cout = bcrypt.getRounds(hachage); cout < BCRYPT_COST; cout++) {
+        await bcrypt.compare(password, await hachageFactice(cout));
+    }
 
-   Les mots de passe déjà en base ne bougent pas : bcrypt inscrit le coût dans le
-   hachage lui-même ($2a$10$...), donc les anciens restent vérifiables et se
-   voient rehaussés au prochain changement de mot de passe. */
-const BCRYPT_COST = 12;
+    return valide;
+}
 
-// Comparé quand l'adresse n'a pas de compte actif, pour répondre dans le même temps.
-const HACHAGE_FACTICE = bcrypt.hash(crypto.randomBytes(16).toString('hex'), BCRYPT_COST);
+// Seulement si le mot de passe n'a pas changé entre-temps.
+const rehausserHachage = async (user, password) => {
+    await prisma.user.updateMany({
+        where: { id: user.id, password: user.password },
+        data: { password: await bcrypt.hash(password, BCRYPT_COST) },
+    });
+};
 
 // Token JWT
 const generateToken = (userId, tokenVersion) => {
@@ -172,36 +183,13 @@ const cguAcceptees = async (userId) => Boolean(await prisma.cguAcceptance.findUn
     select: { id: true },
 }));
 
-// Inscription d'un nouvel utilisateur
-const register = asyncHandler(async (req, res) => {
-    const { password } = req.body;
+async function prevenirAdresseDejaPrise(user) {
+    if (await envoiPublicRetenu(user.email, 'ACCOUNT_ALREADY_EXISTS')) return;
 
-    const registerCheck = RegisterSchema.safeParse(req.body);
-    if (!registerCheck.success) throw new HttpBadRequestError(registerCheck.error.issues[0].message);
+    await emailService.sendAccountAlreadyExists(user);
+}
 
-    const { email, firstName, lastName, phone, cguVersion, newsletterOptIn } = registerCheck.data;
-
-    const pwdCheck = PasswordSchema.safeParse(password);
-    if (!pwdCheck.success) throw new HttpBadRequestError(pwdCheck.error.issues[0].message);
-
-    // Réponse identique que l'email soit libre ou déjà pris : un 409 « existe déjà »
-    // permettrait à un tiers de vérifier qui est adhérent, simplement en tentant
-    // une inscription à son adresse. Même statut, même corps, dans les deux cas.
-    const registrationAccepted = {
-        success: true,
-        message: 'Inscription réussie ! Consultez votre email pour confirmer votre adresse.',
-    };
-
-    // Adresse déjà enregistrée : on prévient son propriétaire au lieu de créer un compte
-    const existingUser = await prisma.user.findUnique({ where: { email } });
-    if (existingUser) {
-        if (!(await envoiPublicRetenu(existingUser.email, 'ACCOUNT_ALREADY_EXISTS'))) {
-            await emailService.sendAccountAlreadyExists(existingUser);
-        }
-        return res.status(httpStatusCodes.CREATED).json(registrationAccepted);
-    }
-
-    // Hasher le mot de passe
+async function creerCompte({ email, password, firstName, lastName, phone, cguVersion, newsletterOptIn }) {
     const hashedPassword = await bcrypt.hash(password, BCRYPT_COST);
 
     // Générer un token de vérification email
@@ -209,7 +197,6 @@ const register = asyncHandler(async (req, res) => {
     const emailVerifyTokenHash = crypto.createHash('sha256').update(emailVerifyToken).digest('hex');
     const emailVerifyTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 heures
 
-    // Créer l'utilisateur
     const user = await prisma.user.create({
         data: {
             email,
@@ -225,7 +212,6 @@ const register = asyncHandler(async (req, res) => {
         }
     });
 
-    // Envoyer email de vérification
     if (!(await envoiPublicRetenu(user.email, 'EMAIL_VERIFICATION'))) {
         await emailService.sendEmailVerification(user, emailVerifyToken);
     }
@@ -235,8 +221,32 @@ const register = asyncHandler(async (req, res) => {
         const verifyUrl = `${process.env.FRONTEND_URL}/auth/confirm-email/${emailVerifyToken}`;
         console.log(`\n🔗 [DEV] URL de confirmation email pour ${email}:\n   ${verifyUrl}\n`);
     }
+}
 
-    res.status(httpStatusCodes.CREATED).json(registrationAccepted);
+// Inscription d'un nouvel utilisateur
+const register = asyncHandler(async (req, res) => {
+    const { password } = req.body;
+
+    const registerCheck = RegisterSchema.safeParse(req.body);
+    if (!registerCheck.success) throw new HttpBadRequestError(registerCheck.error.issues[0].message);
+
+    const pwdCheck = PasswordSchema.safeParse(password);
+    if (!pwdCheck.success) throw new HttpBadRequestError(pwdCheck.error.issues[0].message);
+
+    // Réponse identique, et dans le même temps, que l'email soit libre ou déjà pris :
+    // un 409 « existe déjà » ou une réponse plus lente permettrait à un tiers de
+    // vérifier qui est adhérent, simplement en tentant une inscription à son adresse.
+    const existingUser = await prisma.user.findUnique({ where: { email: registerCheck.data.email } });
+    if (existingUser) {
+        sansAttendre(() => prevenirAdresseDejaPrise(existingUser), 'avis d\'adresse déjà prise non envoyé');
+    } else {
+        sansAttendre(() => creerCompte({ ...registerCheck.data, password }), 'compte non créé');
+    }
+
+    res.status(httpStatusCodes.CREATED).json({
+        success: true,
+        message: 'Inscription réussie ! Consultez votre email pour confirmer votre adresse.',
+    });
 });
 
 // Connexion d'un utilisateur
@@ -252,7 +262,7 @@ const login = asyncHandler(async (req, res) => {
     // vrai mot de passe, sinon la réponse dirait si celui-ci était le bon.
     const user = await prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
     const compteActif = Boolean(user && !user.deletedAt);
-    const isPasswordValid = await bcrypt.compare(password, compteActif ? user.password : await HACHAGE_FACTICE);
+    const isPasswordValid = await comparerMotDePasse(password, compteActif ? user.password : null);
 
     if (!compteActif) {
         await consignerEchecDeConnexion(req, null);
@@ -262,6 +272,10 @@ const login = asyncHandler(async (req, res) => {
     if (!isPasswordValid) {
         await consignerEchecDeConnexion(req, user);
         throw new HttpUnauthorizedError('Email ou mot de passe incorrect.');
+    }
+
+    if (bcrypt.getRounds(user.password) < BCRYPT_COST) {
+        sansAttendre(() => rehausserHachage(user, password), 'hachage non rehaussé');
     }
 
     if (!user.emailVerified) {
@@ -502,8 +516,21 @@ const updateMe = asyncHandler(async (req, res) => {
 const EMAIL_CHANGE_DEMANDE = 'Si cette adresse n\'est pas déjà celle d\'un autre compte, un lien de confirmation vient d\'y être envoyé. Votre compte garde l\'adresse actuelle jusqu\'au clic sur ce lien, valable 24 heures.';
 const EMAIL_CHANGE_LIEN_INVALIDE = 'Lien invalide ou expiré : refaites la demande depuis votre espace adhérent.';
 
-/* Une adresse déjà prise reçoit la même réponse et aucun courriel : personne ne
-   peut tester ici qu'une personne a un compte. */
+async function envoyerLienDeChangement(user, email) {
+    const token = crypto.randomBytes(32).toString('hex');
+    await prisma.user.update({
+        where: { id: user.id },
+        data: {
+            pendingEmail: email,
+            pendingEmailToken: crypto.createHash('sha256').update(token).digest('hex'),
+            pendingEmailTokenExpiry: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        },
+    });
+    await emailService.sendEmailChangeConfirmation(user, email, token);
+}
+
+/* Une adresse déjà prise reçoit la même réponse, dans le même temps, et aucun
+   courriel : personne ne peut tester ici qu'une personne a un compte. */
 const requestEmailChange = asyncHandler(async (req, res) => {
     const parsed = EmailChangeSchema.safeParse(req.body ?? {});
     if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
@@ -520,18 +547,7 @@ const requestEmailChange = asyncHandler(async (req, res) => {
     });
 
     const prise = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-    if (!prise) {
-        const token = crypto.randomBytes(32).toString('hex');
-        await prisma.user.update({
-            where: { id: req.user.id },
-            data: {
-                pendingEmail: email,
-                pendingEmailToken: crypto.createHash('sha256').update(token).digest('hex'),
-                pendingEmailTokenExpiry: new Date(Date.now() + 24 * 60 * 60 * 1000),
-            },
-        });
-        await emailService.sendEmailChangeConfirmation(req.user, email, token);
-    }
+    if (!prise) sansAttendre(() => envoyerLienDeChangement(req.user, email), 'lien de changement d\'adresse non envoyé');
 
     res.json({ success: true, message: EMAIL_CHANGE_DEMANDE });
 });
@@ -617,24 +633,9 @@ const confirmEmail = asyncHandler(async (req, res) => {
     });
 });
 
-// Renvoyer l'email de confirmation
-const resendConfirmationEmail = asyncHandler(async (req, res) => {
-    const { email } = req.body;
+const RENVOI_MUET = 'Si un compte non confirmé existe avec cet email, un nouveau lien a été envoyé.';
 
-    if (!email) {
-        throw new HttpBadRequestError('Email est requis.');
-    }
-
-    const user = await prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
-
-    // Ne pas révéler si l'utilisateur existe ou non
-    if (!user || user.emailVerified) {
-        return res.json({
-            success: true,
-            message: 'Si un compte non confirmé existe avec cet email, un nouveau lien a été envoyé.',
-        });
-    }
-
+async function renvoyerLienDeConfirmation(user) {
     // Cooldown : 5 minutes entre chaque renvoi
     // emailVerifyTokenExpiry = createdAt + 24h
     // Le token a moins de 5 min si expiry > now + (24h - 5min)
@@ -642,10 +643,7 @@ const resendConfirmationEmail = asyncHandler(async (req, res) => {
     const DAY_MS = 24 * 60 * 60 * 1000;
     if ((user.emailVerifyTokenExpiry && user.emailVerifyTokenExpiry.getTime() > Date.now() + (DAY_MS - COOLDOWN_MS))
         || await envoiPublicRetenu(user.email, 'EMAIL_VERIFICATION')) {
-        return res.json({
-            success: true,
-            message: 'Si un compte non confirmé existe avec cet email, un nouveau lien a été envoyé.',
-        });
+        return;
     }
 
     // Générer un nouveau token
@@ -667,11 +665,24 @@ const resendConfirmationEmail = asyncHandler(async (req, res) => {
         const verifyUrl = `${process.env.FRONTEND_URL}/auth/confirm-email/${emailVerifyToken}`;
         console.log(`\n🔗 [DEV] URL de confirmation email pour ${user.email}:\n   ${verifyUrl}\n`);
     }
+}
 
-    res.json({
-        success: true,
-        message: 'Si un compte non confirmé existe avec cet email, un nouveau lien a été envoyé.',
-    });
+// Renvoyer l'email de confirmation
+const resendConfirmationEmail = asyncHandler(async (req, res) => {
+    const { email } = req.body;
+
+    if (!email) {
+        throw new HttpBadRequestError('Email est requis.');
+    }
+
+    const user = await prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
+
+    // Ne pas révéler si l'utilisateur existe ou non, ni par la réponse ni par son délai
+    if (user && !user.emailVerified) {
+        sansAttendre(() => renvoyerLienDeConfirmation(user), 'lien de confirmation non renvoyé');
+    }
+
+    res.json({ success: true, message: RENVOI_MUET });
 });
 
 async function envoyerLienDeReinitialisation(user) {
@@ -703,11 +714,8 @@ const forgotPassword = asyncHandler(async (req, res) => {
 
     const user = await prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
 
-    // Hors de la requête : attendre l'écriture et l'envoi dirait que l'adresse a un compte.
-    if (user) {
-        void envoyerLienDeReinitialisation(user)
-            .catch((error) => console.error(`[Mot de passe oublié] lien non envoyé : ${safeMessage(error)}`));
-    }
+    // Après la réponse : attendre l'écriture et l'envoi dirait que l'adresse a un compte.
+    if (user) sansAttendre(() => envoyerLienDeReinitialisation(user), 'lien de réinitialisation non envoyé');
 
     res.json({
         success: true,

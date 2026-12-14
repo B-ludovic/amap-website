@@ -8,6 +8,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import { prisma } from '../../src/config/database.js';
 import { CGU_VERSION } from '../../src/config/cgu.js';
+import { attendreQue } from '../helpers/attente.js';
 
 vi.mock('../../src/services/email.service.js', () => ({
   default: {
@@ -42,10 +43,16 @@ const inscrire = async (suffixe, champs = {}) => {
   return res.status;
 };
 
-const lettre = async (suffixe) => (await prisma.user.findUnique({
+const lire = (suffixe) => prisma.user.findUnique({
   where: { email: `${MARQUE}-${suffixe}@example.invalid` },
   select: { newsletterOptIn: true },
-}))?.newsletterOptIn;
+});
+
+// Le compte se crée après la réponse.
+const lettre = async (suffixe) => {
+  await attendreQue(() => lire(suffixe), { delaiMs: 5000, intitule: `le compte ${suffixe}` });
+  return (await lire(suffixe)).newsletterOptIn;
+};
 
 beforeAll(async () => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -86,7 +93,7 @@ describe('Inscription et lettre d\'information', () => {
 
   it('refuse une valeur qui n\'est pas une case', async () => {
     expect(await inscrire('texte', { newsletterOptIn: 'oui' })).toBe(400);
-    expect(await lettre('texte')).toBeUndefined();
+    expect(await lire('texte')).toBeNull();
   });
 });
 

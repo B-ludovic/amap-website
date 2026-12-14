@@ -32,6 +32,8 @@ test('un visiteur s\'inscrit, confirme son adresse par le lien reçu et se conne
   await expect(page.getByRole('checkbox', { name: /lettre d'information/ })).not.toBeChecked();
   await page.getByRole('button', { name: 'Créer mon compte' }).click();
   await expect(page.getByRole('heading', { name: 'Vérifiez votre boîte mail.' })).toBeVisible();
+  // Le compte se crée après la réponse : un robot le devancerait.
+  await expect.poll(() => prisma.user.count({ where: { email } })).toBe(1);
 
   // Pressé, il essaie de se connecter avant d'avoir ouvert le courriel.
   await page.goto('/auth/login');

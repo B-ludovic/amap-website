@@ -8,12 +8,13 @@
 
    La boucle rend la main à la file d'événements entre deux essais, sans quoi le
    travail de fond n'avancerait jamais. Le délai de garde évite qu'un effet qui
-   ne se produit pas fige la suite au lieu d'échouer en la nommant. */
+   ne se produit pas fige la suite au lieu d'échouer en la nommant. Le prédicat
+   peut être asynchrone, pour un effet qui se lit en base. */
 export async function attendreQue(predicat, { delaiMs = 2000, intitule = 'la condition attendue' } = {}) {
   const echeance = Date.now() + delaiMs;
 
   while (Date.now() < echeance) {
-    if (predicat()) return;
+    if (await predicat()) return;
 
     await new Promise((resolve) => setImmediate(resolve));
   }

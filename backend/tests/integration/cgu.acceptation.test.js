@@ -9,6 +9,7 @@ import cookieParser from 'cookie-parser';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../../src/config/database.js';
 import { CGU_VERSION } from '../../src/config/cgu.js';
+import { attendreQue } from '../helpers/attente.js';
 
 vi.mock('../../src/services/email.service.js', () => ({
   default: {
@@ -72,10 +73,15 @@ describe('Inscription', () => {
     const { statut } = await appel('POST', '/auth/register', { body: inscription('inscrite', { cguVersion: CGU_VERSION }) });
     expect(statut).toBe(201);
 
-    const compte = await prisma.user.findUnique({
-      where: { email: `${MARQUE}-inscrite@example.invalid` },
-      include: { cguAcceptances: true },
-    });
+    // Le compte se crée après la réponse.
+    let compte;
+    await attendreQue(async () => {
+      compte = await prisma.user.findUnique({
+        where: { email: `${MARQUE}-inscrite@example.invalid` },
+        include: { cguAcceptances: true },
+      });
+      return compte;
+    }, { delaiMs: 5000, intitule: 'le compte' });
     expect(compte.cguAcceptances).toHaveLength(1);
     expect(compte.cguAcceptances[0].version).toBe(CGU_VERSION);
     expect(compte.cguAcceptances[0].acceptedAt.getTime()).toBeGreaterThanOrEqual(avant.getTime() - 1000);

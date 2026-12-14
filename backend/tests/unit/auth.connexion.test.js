@@ -6,9 +6,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import bcrypt from 'bcryptjs';
 import { appeler } from '../helpers/expressFactice.js';
+import { attendreQue } from '../helpers/attente.js';
 import { CGU_VERSION } from '../../src/config/cgu.js';
 
-const { base } = vi.hoisted(() => ({ base: { adherente: null, cgu: [] } }));
+const { base } = vi.hoisted(() => ({ base: { adherente: null, cgu: [], rehaussements: [] } }));
 
 vi.mock('../../src/services/email.service.js', () => ({ default: {} }));
 vi.mock('../../src/services/audit.service.js', () => ({ logAudit: async () => {} }));
@@ -20,6 +21,11 @@ vi.mock('../../src/config/database.js', () => ({
         const cible = base.adherente;
 
         return cible && cible.email === where.email ? { ...cible } : null;
+      },
+      updateMany: async (requete) => {
+        base.rehaussements.push(requete);
+
+        return { count: 1 };
       },
     },
     cguAcceptance: {
@@ -35,6 +41,7 @@ const { login } = await import('../../src/controllers/auth.controller.js');
 const REFUS = 'Email ou mot de passe incorrect.';
 const MOT_DE_PASSE = 'Fenouil-2026!';
 const HACHAGE = bcrypt.hashSync(MOT_DE_PASSE, 10);
+const HACHAGE_COUT_12 = bcrypt.hashSync(MOT_DE_PASSE, 12);
 
 const connexion = (body) => appeler(login, { body, ip: '203.0.113.10', get: () => undefined });
 
@@ -51,6 +58,7 @@ beforeEach(() => {
     tokenVersion: 1,
   };
   base.cgu = [];
+  base.rehaussements = [];
 });
 
 describe('Un compte supprimé répond comme une adresse inconnue', () => {
@@ -94,37 +102,64 @@ describe('Un compte supprimé répond comme une adresse inconnue', () => {
   });
 });
 
-// Sans ce calcul, la réponse arriverait 200 ms plus tôt et dirait que l'adresse n'a pas de compte.
-describe('Une adresse sans compte actif paie le même hachage qu\'un compte', () => {
-  const hachagesCompares = async (email) => {
+// Sans ce calcul, un refus arriverait plus tôt pour une adresse sans compte, ou pour un hachage ancien.
+describe('Tout refus coûte le travail d\'un hachage au coût en vigueur', () => {
+  // bcrypt double son travail à chaque unité de coût : 2^coût par comparaison.
+  const travailDuRefus = async (email, password = 'Persil-2025?') => {
     const comparaison = vi.spyOn(bcrypt, 'compare');
-    await connexion({ email, password: MOT_DE_PASSE });
+    const { statut } = await connexion({ email, password });
     const hachages = comparaison.mock.calls.map(([, hachage]) => hachage);
     comparaison.mockRestore();
 
-    return hachages;
+    expect(statut).toBe(401);
+    return hachages.reduce((total, hachage) => total + 2 ** bcrypt.getRounds(hachage), 0);
   };
 
-  it('compare à un hachage factice du coût en vigueur quand l\'adresse est inconnue', async () => {
-    const hachages = await hachagesCompares('inconnu@example.org');
-
-    expect(hachages).toHaveLength(1);
-    expect(bcrypt.getRounds(hachages[0])).toBe(12);
+  it('adresse inconnue', async () => {
+    expect(await travailDuRefus('inconnu@example.org')).toBe(2 ** 12);
   });
 
-  it('fait de même pour un compte supprimé', async () => {
+  it('compte supprimé', async () => {
     base.adherente.deletedAt = new Date();
 
-    const hachages = await hachagesCompares('camille@example.org');
+    expect(await travailDuRefus('camille@example.org', MOT_DE_PASSE)).toBe(2 ** 12);
+  });
 
-    expect(hachages).toHaveLength(1);
-    expect(bcrypt.getRounds(hachages[0])).toBe(12);
+  it('compte haché au coût 10, complété aux coûts 10 et 11', async () => {
+    expect(await travailDuRefus('camille@example.org')).toBe(2 ** 12);
+  });
+
+  it('compte haché au coût 12, sans complément', async () => {
+    base.adherente.password = HACHAGE_COUT_12;
+
+    expect(await travailDuRefus('camille@example.org')).toBe(2 ** 12);
   });
 
   it('refuse un mot de passe qui n\'est pas une chaîne avant toute recherche', async () => {
     const { statut } = await connexion({ email: 'inconnu@example.org', password: 12345678 });
 
     expect(statut).toBe(400);
+  });
+});
+
+describe('Un hachage ancien passe au coût en vigueur à la connexion', () => {
+  it('rehausse le hachage, seulement s\'il n\'a pas changé entre-temps', async () => {
+    await connexion({ email: 'camille@example.org', password: MOT_DE_PASSE });
+    await attendreQue(() => base.rehaussements.length === 1, { intitule: 'le rehaussement' });
+
+    const [{ where, data }] = base.rehaussements;
+    expect(where).toEqual({ id: 'user-0001', password: HACHAGE });
+    expect(bcrypt.getRounds(data.password)).toBe(12);
+    expect(await bcrypt.compare(MOT_DE_PASSE, data.password)).toBe(true);
+  });
+
+  it('ne touche à rien sur un mot de passe faux, ni sur un hachage déjà au coût', async () => {
+    await connexion({ email: 'camille@example.org', password: 'Persil-2025?' });
+    base.adherente.password = HACHAGE_COUT_12;
+    await connexion({ email: 'camille@example.org', password: MOT_DE_PASSE });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(base.rehaussements).toHaveLength(0);
   });
 });
 

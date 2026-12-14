@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { BCRYPT_COST } from '../src/config/bcrypt.js';
 import { assertLocalDatabase, drawAdminPassword } from './seedSafety.js';
 
 const prisma = new PrismaClient({
@@ -45,7 +46,7 @@ async function main() {
   console.log('👤 Création du compte admin...');
 
   const adminPassword = drawAdminPassword();
-  const hashedPassword = await bcrypt.hash(adminPassword, 10);
+  const hashedPassword = await bcrypt.hash(adminPassword, BCRYPT_COST);
 
   await prisma.user.create({
     data: {

@@ -202,10 +202,33 @@ describe('Inscription sur une adresse déjà prise', () => {
     await trace(user.email, 'ACCOUNT_ALREADY_EXISTS');
 
     const { statut, corps } = await poster('/auth/register', inscription(user.email));
+    await laisserFiler();
 
     expect(statut).toBe(201);
     expect(corps.success).toBe(true);
     expect(envois).toHaveLength(0);
+  });
+});
+
+describe('Inscription : même délai, adresse libre ou prise', () => {
+  it('répond avant de créer le compte comme avant de prévenir le titulaire', async () => {
+    const prise = await compte('inscription-prise');
+    let ouvrir;
+    relais.porte = new Promise((resolve) => { ouvrir = resolve; });
+
+    try {
+      const libre = await poster('/auth/register', inscription(adresse('inscription-libre')));
+      expect(await prisma.user.findUnique({ where: { email: adresse('inscription-libre') } })).toBeNull();
+
+      const dejaPrise = await poster('/auth/register', inscription(prise.email));
+      expect(dejaPrise).toEqual(libre);
+      expect(envois).toHaveLength(0);
+    } finally {
+      ouvrir();
+      relais.porte = null;
+    }
+
+    await attendreQue(() => envois.length === 2, { delaiMs: 5000, intitule: 'les deux envois' });
   });
 });
 
@@ -219,6 +242,7 @@ describe('Renvoi du lien de confirmation', () => {
     await trace(user.email, 'EMAIL_VERIFICATION', { ilYa: 30 * MINUTE });
 
     const { statut } = await poster('/auth/resend-confirmation', { email: user.email });
+    await laisserFiler();
 
     expect(statut).toBe(200);
     expect(envois).toHaveLength(0);
@@ -247,6 +271,8 @@ describe('Plafond du jour', () => {
 
     const premier = await poster('/auth/register', inscription(adresse('plafond-1')));
     await poster('/auth/register', inscription(adresse('plafond-2')));
+    await attendreQue(() => avertissement.mock.calls.length > 0, { delaiMs: 5000, intitule: 'l\'avertissement' });
+    await laisserFiler();
 
     expect(premier.statut).toBe(201);
     expect(await prisma.user.findUnique({ where: { email: adresse('plafond-1') } })).not.toBeNull();
@@ -259,6 +285,7 @@ describe('Plafond du jour', () => {
     process.env.PUBLIC_EMAIL_DAILY_CAP = String(await envoyesDuJour() + 1);
 
     await poster('/auth/register', inscription(adresse('sous-plafond')));
+    await attendreQue(() => envois.length === 1, { delaiMs: 5000, intitule: 'l\'envoi' });
 
     expect(envois).toEqual([{ kind: 'EMAIL_VERIFICATION', to: adresse('sous-plafond') }]);
   });

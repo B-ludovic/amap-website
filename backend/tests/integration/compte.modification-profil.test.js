@@ -9,6 +9,7 @@ import cookieParser from 'cookie-parser';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../../src/config/database.js';
+import { attendreQue } from '../helpers/attente.js';
 
 vi.mock('../../src/services/email.service.js', () => ({
   default: {
@@ -64,7 +65,13 @@ const appel = async (chemin, { method = 'POST', cookie, body } = {}) => {
 };
 
 const modifier = (user, body) => appel('/me', { method: 'PATCH', cookie: user?.cookie, body });
-const demander = (user, email, password = MDP) => appel('/me/email', { cookie: user.cookie, body: { email, password } });
+// Le lien part après la réponse : on laisse finir ce travail avant de regarder.
+const laisserFiler = () => new Promise((resolve) => setTimeout(resolve, 200));
+const demander = async (user, email, password = MDP) => {
+  const reponse = await appel('/me/email', { cookie: user.cookie, body: { email, password } });
+  await laisserFiler();
+  return reponse;
+};
 const confirmer = (token) => appel(`/confirm-email-change/${token}`);
 const relire = (user) => prisma.user.findUnique({ where: { id: user.id } });
 
@@ -184,6 +191,22 @@ describe('POST /auth/me/email', () => {
     );
     expect(apres.pendingEmailToken).toBe(createHash('sha256').update(jetonEnvoye()).digest('hex'));
     expect(apres.pendingEmailTokenExpiry.getTime()).toBeGreaterThan(Date.now() + 23 * 60 * 60 * 1000);
+  });
+});
+
+describe('Le délai de réponse ne dit pas si l\'adresse est prise', () => {
+  it('répond sans attendre l\'envoi du lien', async () => {
+    const mia = await adherent();
+    let ouvrir;
+    emailService.sendEmailChangeConfirmation.mockImplementationOnce(
+      () => new Promise((resolve) => { ouvrir = () => resolve({ success: true }); })
+    );
+
+    const { statut } = await appel('/me/email', { cookie: mia.cookie, body: { email: adresse('mia-nouvelle'), password: MDP } });
+
+    expect(statut).toBe(200);
+    await attendreQue(() => emailService.sendEmailChangeConfirmation.mock.calls.length === 1, { intitule: 'l\'envoi retenu' });
+    ouvrir();
   });
 });
 
