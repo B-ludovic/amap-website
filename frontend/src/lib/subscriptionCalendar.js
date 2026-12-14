@@ -1,4 +1,5 @@
 import { parisYear, plural } from './format';
+import { openMethod } from './payments';
 
 /* Ce que le formulaire de demande annonce d'une formule, lu dans
    GET /subscription-requests/calendar. Le serveur décide de l'ouverture, de la
@@ -22,7 +23,7 @@ export const readPrefill = (params) => ({
   type: readParam(params.get('type'), TYPES, 'ANNUAL'),
   basketSize: readParam(params.get('size'), SIZES, 'SMALL'),
   paymentType: readParam(params.get('payment'), PAYMENTS, ''),
-  paymentMethod: readParam(params.get('method'), METHODS, ''),
+  paymentMethod: openMethod(readParam(params.get('method'), METHODS, '')),
 });
 
 export const isClosed = (offers, type) => offers?.[type]?.open === false;

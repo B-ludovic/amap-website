@@ -22,6 +22,11 @@ export const WAITING_LABEL = { PENDING: 'Demande en attente', IN_PROGRESS: 'Dema
 
 const LIVE = ['PENDING', 'ACCEPTED'];
 
+// Le serveur déduit « payé » du pointage des règlements ; la carte et la page du contrat le disent pareil.
+export const acceptedState = (order) => (order.paid
+  ? { availability: 'Contrat payé', standing: 'est validé et payé', terms: 'réglé' }
+  : { availability: 'Contrat validé, en attente de paiement', standing: 'est validé, en attente de paiement', terms: 'à régler' });
+
 function orderSummary(order) {
   const total = euroCents(order.totalCents);
   if (order.status === 'ACCEPTED') {
@@ -34,7 +39,13 @@ function orderSummary(order) {
 export const producerLines = ({ name, address, postalCode, city, email }) =>
   [name, address, [postalCode, city].filter(Boolean).join(' '), email].filter(Boolean);
 
+export const cancelledNote = (order) => `Votre contrat n° ${order.number} a été annulé.`;
+
 export const rejectedNote = (order) => `Votre commande du ${dayMonthYearLong(order.createdAt)} n’a pas été retenue.`;
+
+export const REOPENED_AVAILABILITY = 'Contrat à corriger';
+export const reopenedCardNote = (order) => `Votre contrat n° ${order.number} vous est renvoyé en correction : modifiez-le, puis signez-le à nouveau.`;
+export const reopenedPageNote = (order) => `Votre contrat n° ${order.number} vous est renvoyé en correction : vos quantités sont reprises. Modifiez-les, relisez votre contrat, puis signez-le à nouveau ; il garde son numéro et prend les prix du jour.`;
 
 // Une saison ouverte se nomme à la suite de sa disponibilité.
 const withSeason = (season, ...parts) => [season?.label, ...parts].filter(Boolean).join(' · ') || null;
@@ -48,7 +59,7 @@ function itemView({ slug, label, contactRequired, myRequest, season, myOrder }, 
     const payments = accepted ? memberPayments(myOrder) : null;
     return {
       ...view,
-      availability: accepted ? 'Contrat validé' : 'Commande envoyée',
+      availability: accepted ? acceptedState(myOrder).availability : 'Commande envoyée',
       action: myOrder.status,
       text: myOrder.season.label,
       order: { summary: orderSummary(myOrder), lines: myOrder.lines, ...(payments && { payments }) },
@@ -70,6 +81,15 @@ function itemView({ slug, label, contactRequired, myRequest, season, myOrder }, 
   // Le serveur ne renvoie qu'un accord valable : celui de la saison ouverte, ou de la prochaine.
   if (status === 'APPROVED') {
     if (!season) return { ...view, action: 'APPROVED', text: APPROVED_WAITING };
+    if (myOrder?.status === 'REOPENED') {
+      return {
+        ...view,
+        availability: REOPENED_AVAILABILITY,
+        action: 'REOPENED',
+        text: withSeason(season, reopenedCardNote(myOrder)),
+        href: orderPage(slug),
+      };
+    }
     return {
       ...view,
       availability,
@@ -83,11 +103,15 @@ function itemView({ slug, label, contactRequired, myRequest, season, myOrder }, 
     const note = status === 'PENDING' ? `Demande envoyée le ${dayMonthYearLong(myRequest.createdAt)}.` : IN_PROGRESS_NOTE;
     return { ...view, availability, action: 'WAITING', waiting: WAITING_LABEL[status], text: withSeason(season, note) };
   }
+  // Un contrat annulé fait tomber l'accord de sa saison : la carte le dit à la place du refus.
+  const refusal = myOrder?.status === 'CANCELLED'
+    ? `${cancelledNote(myOrder)} Vous pouvez faire une nouvelle demande.`
+    : REJECTED_REQUEST;
   return {
     ...view,
     availability,
     action: 'INTEREST',
-    text: withSeason(season, status === 'REJECTED' && REJECTED_REQUEST),
+    text: withSeason(season, status === 'REJECTED' && refusal),
   };
 }
 

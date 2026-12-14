@@ -1139,6 +1139,17 @@ const api = {
       requiresAuth: true,
     }),
 
+    cancelOrder: async (id, orderId, password) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/cancel`, {
+      method: 'POST',
+      body: { password },
+      requiresAuth: true,
+    }),
+    reopenOrder: async (id, orderId, password) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/reopen`, {
+      method: 'POST',
+      body: { password },
+      requiresAuth: true,
+    }),
+
     /* Pointer un règlement : un pas en avant sans rien, toute autre destination
        avec le mot de passe de la session. */
     updateOrderPayment: async (id, orderId, paymentId, changes) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/payments/${paymentId}`, {

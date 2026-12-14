@@ -1,0 +1,15 @@
+-- AlterEnum
+ALTER TYPE "ExtraContractOrderStatus" ADD VALUE 'CANCELLED';
+
+-- AlterEnum
+ALTER TYPE "PaymentStatus" ADD VALUE 'CANCELLED';
+
+-- AlterEnum
+ALTER TYPE "AuditAction" ADD VALUE 'CANCEL_EXTRA_CONTRACT_ORDER';
+ALTER TYPE "AuditAction" ADD VALUE 'FAILED_EXTRA_CONTRACT_ORDER_REAUTH';
+
+-- AlterEnum
+ALTER TYPE "EmailKind" ADD VALUE 'EXTRA_CONTRACT_ORDER_CANCELLED';
+
+-- AlterTable
+ALTER TABLE "ExtraContractOrder" ADD COLUMN "cancelledAt" TIMESTAMP(3);

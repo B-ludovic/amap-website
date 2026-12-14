@@ -177,6 +177,14 @@ export function messagesSortants(emails) {
       envoyer: () => emails.sendExtraContractOrderRejected({ ...commandeEpicerie, number: null, status: 'REJECTED' }),
     },
     {
+      nom: 'contrat annulé', methode: 'sendExtraContractOrderCancelled', kind: 'EXTRA_CONTRACT_ORDER_CANCELLED', public: 'adherent',
+      envoyer: () => emails.sendExtraContractOrderCancelled({ ...contratSigne, status: 'CANCELLED' }),
+    },
+    {
+      nom: 'contrat à corriger', methode: 'sendExtraContractOrderReopened', kind: 'EXTRA_CONTRACT_ORDER_REOPENED', public: 'adherent',
+      envoyer: () => emails.sendExtraContractOrderReopened({ ...contratSigne, status: 'REOPENED', payments: [] }),
+    },
+    {
       nom: 'avis de livraison épicerie', methode: 'sendExtraContractDeliveryNotice', kind: 'EXTRA_CONTRACT_DELIVERY_NOTICE', public: 'adherent',
       envoyer: () => emails.sendExtraContractDeliveryNotice({
         order: commandeEpicerie,

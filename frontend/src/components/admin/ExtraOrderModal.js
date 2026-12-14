@@ -4,9 +4,11 @@ import { useState } from 'react';
 import api from '../../lib/api';
 import { useModal } from '../../contexts/ModalContext';
 import AdminModal from './AdminModal';
+import ExtraOrderCancelModal from './ExtraOrderCancelModal';
+import ExtraOrderReopenModal from './ExtraOrderReopenModal';
 import ExtraPaymentCorrectionModal from './ExtraPaymentCorrectionModal';
 import { dayMonthYear, phone, time } from '../../lib/format';
-import { ORDER_STATUS, deliveryDay, euroCents } from '../../lib/extraContractSeasons';
+import { deliveryDay, euroCents, orderStatusLine } from '../../lib/extraContractSeasons';
 import {
   firstDeliveryDay,
   inSecondPaymentWindow,
@@ -40,14 +42,16 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
   const [secondDate, setSecondDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [correction, setCorrection] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [reopening, setReopening] = useState(false);
 
   // Seule une commande d'avant la signature attend encore l'équipe.
   const pending = order.status === 'PENDING';
+  const signed = ['ACCEPTED', 'CANCELLED'].includes(order.status);
   // En 2 fois, l'équipe fixe la date du 2e règlement en acceptant.
   const firstDay = pending && order.paymentCount === 2 ? firstDeliveryDay(order) : '';
   const paymentWindow = firstDay ? secondPaymentWindow(firstDay) : null;
   const secondDateReady = !paymentWindow || inSecondPaymentWindow(firstDay, secondDate);
-  const status = ORDER_STATUS[order.status] ?? { label: order.status, tone: '' };
   const { user } = order;
 
   const decide = (key) => showConfirm(DECISIONS[key].title, DECISIONS[key].message, async () => {
@@ -116,10 +120,7 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
           </div>
           <div>
             <span className="admin-field-label">Statut</span>
-            <div className="admin-fact-value">
-              {status.label}
-              {order.processedAt && ` le ${dayMonthYear(order.processedAt)}`}
-            </div>
+            <div className="admin-fact-value">{orderStatusLine(order)}</div>
           </div>
           {order.signedAt && (
             <div>
@@ -134,6 +135,18 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
             </div>
           )}
         </div>
+
+        {order.status === 'CANCELLED' && (
+          <p className="admin-order-pending">
+            Contrat annulé : ses règlements attendus sont annulés ; ceux en main, remis ou reçus se règlent à la main.
+          </p>
+        )}
+
+        {order.status === 'REOPENED' && (
+          <p className="admin-order-pending">
+            Contrat renvoyé en correction : l’adhérent le modifie et le signe à nouveau ; ses règlements naîtront à sa signature.
+          </p>
+        )}
 
         {order.notes && (
           <div className="admin-order-block">
@@ -168,7 +181,7 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
           ))}
         </div>
 
-        {order.status === 'ACCEPTED' && order.payments.length > 0 && (
+        {signed && order.payments.length > 0 && (
           <div className="admin-order-block">
             <span className="admin-field-label">Règlements</span>
             <div className="admin-cheques-list">
@@ -272,19 +285,57 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
           )
         )}
 
-        {order.status === 'ACCEPTED' && (
+        {['ACCEPTED', 'REOPENED'].includes(order.status) && (
           <div className="admin-modal-actions">
-            <button
-              type="button"
-              className="admin-btn-ghost"
-              onClick={() => api.extraContractSeasons.downloadOrderContract(season.id, order)
-                .catch((error) => showError('Erreur', error.message))}
-            >
-              Télécharger le contrat
-            </button>
+            {order.status === 'ACCEPTED' && (
+              <>
+                <button
+                  type="button"
+                  className="admin-btn-ghost"
+                  onClick={() => api.extraContractSeasons.downloadOrderContract(season.id, order)
+                    .catch((error) => showError('Erreur', error.message))}
+                >
+                  Télécharger le contrat
+                </button>
+                <button type="button" className="admin-btn-ghost" onClick={() => setReopening(true)} disabled={busy}>
+                  Renvoyer en correction
+                </button>
+              </>
+            )}
+            <span className="admin-modal-actions-end">
+              <button type="button" className="admin-btn-danger" onClick={() => setCancelling(true)} disabled={busy}>
+                Annuler le contrat
+              </button>
+            </span>
           </div>
         )}
       </AdminModal>
+
+      {cancelling && (
+        <ExtraOrderCancelModal
+          seasonId={season.id}
+          order={order}
+          onClose={() => setCancelling(false)}
+          onCancelled={(message) => {
+            setCancelling(false);
+            showSuccess('Contrat annulé', message);
+            onChanged();
+          }}
+        />
+      )}
+
+      {reopening && (
+        <ExtraOrderReopenModal
+          seasonId={season.id}
+          order={order}
+          onClose={() => setReopening(false)}
+          onReopened={(message) => {
+            setReopening(false);
+            showSuccess('Contrat renvoyé en correction', message);
+            onChanged();
+          }}
+        />
+      )}
 
       {correction && (
         <ExtraPaymentCorrectionModal

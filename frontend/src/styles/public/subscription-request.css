@@ -190,8 +190,19 @@
   transition: background-color var(--transition-base), color var(--transition-base);
 }
 
-.subrequest-method-btn:hover {
+.subrequest-method-btn:hover:not(:disabled) {
   color: var(--text-primary);
+}
+
+.subrequest-method-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.subrequest-method-soon {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  color: var(--text-light);
 }
 
 .subrequest-method-btn.is-active {

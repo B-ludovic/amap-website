@@ -1,11 +1,12 @@
 /* Formulaire de commande du contrat épicerie : la quantité saisie reste un
    entier de deux chiffres, totaux et lignes ne comptent que les cases de la
    saison lue, la page montre une commande vivante avant tout, saison fermée
-   comprise, annonce une commande refusée, nomme le producteur avec son
+   comprise, annonce une commande refusée ou un contrat annulé, nomme le producteur avec son
    adresse, et la carte de /compte mène au formulaire quand une saison est
    ouverte. */
 
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import {
   cellKey,
   cellsTotal,
@@ -16,7 +17,7 @@ import {
   shortDay,
 } from '../../src/lib/extraContractOrder.js';
 import { deliveryDay } from '../../src/lib/extraContractSeasons.js';
-import { extraContractsView, producerLines } from '../../src/lib/extraContracts.js';
+import { REQUEST_NEEDED, cancelledNote, extraContractsView, producerLines, reopenedPageNote } from '../../src/lib/extraContracts.js';
 
 const juin = { id: 'juin', date: new Date(2027, 5, 2) };
 const septembre = { id: 'sept', date: new Date(2027, 8, 1) };
@@ -108,6 +109,39 @@ describe('État de la page', () => {
     expect(orderPageState(demande('IN_PROGRESS'))).toEqual({ state: 'REQUEST', waiting: true });
     expect(orderPageState({ ...refusee, contract: { contactRequired: true } }).state).toBe('CONTACT');
     expect(orderPageState(avec(commande('PENDING'), { season: null, requestRequired: true })).state).toBe('PENDING');
+  });
+
+  it('contrat annulé, accord tombé : la demande à refaire l\'annonce ; une nouvelle demande en attente, non', () => {
+    const annulee = { ...commande('CANCELLED'), number: 'EPI-2027-001' };
+    const refusee = { ...base, season: null, requestRequired: true };
+    const demande = (status) => ({ ...refusee, contract: { ...base.contract, myOrder: annulee, myRequest: { status } } });
+
+    expect(orderPageState(demande('REJECTED'))).toEqual({ state: 'REQUEST', waiting: false, cancelled: annulee });
+    expect(orderPageState(demande('PENDING'))).toEqual({ state: 'REQUEST', waiting: true, cancelled: annulee });
+    expect(orderPageState({ ...avec(annulee), contract: { ...base.contract, myOrder: annulee, myRequest: { status: 'APPROVED' } } }))
+      .toEqual({ state: 'FORM' });
+  });
+
+  it('la page fait précéder la demande à faire du contrat annulé', () => {
+    const page = readFileSync(new URL('../../src/app/compte/contrats/[slug]/page.js', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+    expect(page).toContain("{view.waiting ? REQUEST_WAITING : `${view.cancelled ? `${cancelledNote(view.cancelled)} ` : ''}${REQUEST_NEEDED}`}");
+    expect(cancelledNote({ number: 'EPI-2027-001' })).toBe('Votre contrat n° EPI-2027-001 a été annulé.');
+    expect(`${cancelledNote({ number: 'EPI-2027-001' })} ${REQUEST_NEEDED}`)
+      .toBe('Votre contrat n° EPI-2027-001 a été annulé. Ce contrat se remplit une fois votre demande acceptée par l’équipe : faites-la depuis votre compte.');
+  });
+
+  it('renvoyé en correction : le formulaire, avec le contrat à reprendre ; sans accord, la demande', () => {
+    const rouverte = { ...commande('REOPENED'), number: 'EPI-2027-001' };
+    expect(orderPageState(avec(rouverte))).toEqual({ state: 'FORM', reopened: rouverte });
+    expect(orderPageState(avec(rouverte, { season: null, requestRequired: true }))).toEqual({ state: 'REQUEST', waiting: false });
+  });
+
+  it('la page reprend les quantités, le règlement et les précisions du contrat renvoyé, et le dit sous l\'introduction', () => {
+    const page = readFileSync(new URL('../../src/app/compte/contrats/[slug]/page.js', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+    expect(page).toContain("if (order?.status === 'REOPENED') { setQuantities(quantitiesFromOrder(order)); setPaymentMethod(openMethod(order.paymentMethod)); setPaymentCount(order.paymentCount); setNotes(order.notes ?? ''); } setData(next);");
+    expect(page).toContain('{view.reopened && <p className="extra-order-rejected">{reopenedPageNote(view.reopened)}</p>}');
+    expect(reopenedPageNote({ number: 'EPI-2027-001' }))
+      .toBe('Votre contrat n° EPI-2027-001 vous est renvoyé en correction : vos quantités sont reprises. Modifiez-les, relisez votre contrat, puis signez-le à nouveau ; il garde son numéro et prend les prix du jour.');
   });
 });
 

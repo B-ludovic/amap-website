@@ -20,6 +20,8 @@ import {
   listSeasonOrders,
   acceptSeasonOrder,
   rejectSeasonOrder,
+  cancelSeasonOrder,
+  reopenSeasonOrder,
   updateSeasonOrderPayment,
   listExtraContractPayments,
   remitSeasonCheques,
@@ -53,6 +55,8 @@ router.get('/:id/orders', ...admin, listSeasonOrders);
 router.post('/:id/orders/:orderId/accept', ...admin, acceptSeasonOrder);
 router.post('/:id/orders/:orderId/reject', ...admin, rejectSeasonOrder);
 router.patch('/:id/orders/:orderId/payments/:paymentId', paymentPasswordLimiter, ...admin, updateSeasonOrderPayment);
+router.post('/:id/orders/:orderId/cancel', paymentPasswordLimiter, ...admin, cancelSeasonOrder);
+router.post('/:id/orders/:orderId/reopen', paymentPasswordLimiter, ...admin, reopenSeasonOrder);
 router.get('/:id/orders/:orderId/contract', ...admin, downloadSeasonOrderContract);
 router.post('/:id/payments/remit', ...admin, remitSeasonCheques);
 

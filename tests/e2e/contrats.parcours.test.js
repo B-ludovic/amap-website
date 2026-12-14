@@ -2,14 +2,16 @@
    proposée depuis le nom, une saison qui prend sa ferme, puis le contrat montré,
    que l'adhérent découvre alors dans son espace : introuvable tant qu'il est
    éteint, il a ensuite sa page à son nom, se remplit quand la saison s'ouvre et
-   donne son contrat PDF une fois relu et signé. L'ancienne adresse de l'écran
-   redirige vers la nouvelle. */
+   donne son contrat PDF une fois relu et signé ; l'équipe le renvoie en
+   correction, l'adhérent le signe à nouveau sous son numéro, puis l'équipe
+   l'annule. L'ancienne adresse de l'écran redirige vers la nouvelle. */
 
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { prisma } from '../helpers/base.js';
-import { creerCompte, ouvrirSession } from '../helpers/comptes.js';
+import { MOT_DE_PASSE, creerCompte, ouvrirSession } from '../helpers/comptes.js';
+import { attendreCourriel } from '../helpers/courriels.js';
 import { parisIsoDay, parisMidnight } from '../../backend/src/utils/parisDate.js';
 
 const MARQUE = `parcours-contrats-${randomUUID()}`;
@@ -138,9 +140,10 @@ test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ;
   await equipe.goto(`/admin/contrats/saisons/${saisonPommes.id}/commandes`);
   await expect(equipe.getByRole('button', { name: 'Voir — Lou Contrats' })).toBeVisible();
   await expect(equipe.getByText('Validée', { exact: true })).toBeVisible();
+  await expect(equipe.getByText('En attente de paiement', { exact: true })).toBeVisible();
 
   await lou.goto('/compte');
-  await expect(ligne).toContainText('Contrat validé');
+  await expect(ligne).toContainText('Contrat validé, en attente de paiement');
   const [telechargement] = await Promise.all([
     lou.waitForEvent('download'),
     ligne.getByRole('button', { name: `Télécharger mon contrat — ${NOM}` }).click(),
@@ -148,6 +151,72 @@ test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ;
   expect(telechargement.suggestedFilename()).toMatch(new RegExp(`^contrat-${PREFIXE}-\\d{4}-001\\.pdf$`));
   const pdf = await readFile(await telechargement.path());
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+
+  // L'équipe renvoie le contrat en correction ; l'adhérente le corrige et le signe à nouveau, sous le même numéro.
+  const { number } = await prisma.extraContractOrder.findFirstOrThrow({ where: { userId: adherente.id }, select: { number: true } });
+  await equipe.getByRole('button', { name: 'Voir — Lou Contrats' }).click();
+  await equipe.getByRole('button', { name: 'Renvoyer en correction' }).click();
+  const renvoi = equipe.getByRole('dialog', { name: 'Renvoyer ce contrat en correction ?' });
+  await renvoi.getByLabel('Votre mot de passe').fill(MOT_DE_PASSE);
+  await renvoi.getByRole('button', { name: 'Renvoyer en correction' }).click();
+  const renvoye = equipe.getByRole('dialog', { name: 'Contrat renvoyé en correction' });
+  await expect(renvoye).toContainText(`Contrat renvoyé en correction : n° ${number}.`);
+  await renvoye.getByRole('button', { name: 'OK' }).click();
+  await expect(equipe.getByText(/^En correction depuis le .+$/)).toBeVisible();
+  await expect(equipe.getByRole('button', { name: 'Renvoyer en correction' })).toHaveCount(0);
+  await expect(equipe.getByRole('button', { name: 'Annuler le contrat' })).toBeVisible();
+
+  const aCorriger = await attendreCourriel({ a: adherente.email, objet: 'votre contrat est à corriger' });
+  expect(aCorriger.Subject).toBe(`${NOM} : votre contrat est à corriger`);
+  expect(aCorriger.Text).toContain(`L'équipe vous renvoie votre contrat n° ${number} pour`);
+
+  await lou.reload();
+  await expect(ligne).toContainText('Contrat à corriger');
+  await expect(ligne).toContainText(`Votre contrat n° ${number} vous est renvoyé en correction : modifiez-le, puis signez-le à nouveau.`);
+  await ligne.getByRole('link', { name: `Corriger mon contrat — ${NOM}` }).click();
+  await lou.waitForURL(`**/compte/contrats/${ADRESSE}`);
+  await expect(lou.getByText(`Votre contrat n° ${number} vous est renvoyé en correction : vos quantités sont reprises.`, { exact: false })).toBeVisible();
+  await lou.locator('summary', { hasText: 'Pommes' }).click();
+  const quantite = lou.getByRole('textbox', { name: 'Pommes de test, quantité' });
+  await expect(quantite).toHaveValue('2');
+  await quantite.fill('3');
+  await lou.getByRole('button', { name: 'Relire mon contrat' }).click();
+  await lou.getByLabel('J’ai lu le contrat et je l’accepte').check();
+  await lou.getByRole('button', { name: 'M’engager à payer cette commande' }).click();
+  await expect(lou.getByRole('heading', { name: 'C’est signé.' })).toBeVisible();
+  await expect(lou.getByText(`Votre contrat n° ${number}, de 13,50`, { exact: false })).toBeVisible();
+  await lou.goto('/compte');
+
+  await equipe.reload();
+  await expect(equipe.getByText('Validée', { exact: true })).toBeVisible();
+  expect(await prisma.extraContractOrder.count({ where: { userId: adherente.id } })).toBe(1);
+
+  // Le chèque pointé en main, le contrat est payé, pour l'équipe comme pour l'adhérente.
+  await equipe.getByRole('button', { name: 'Voir — Lou Contrats' }).click();
+  await equipe.getByRole('button', { name: 'En main', exact: true }).click();
+  await expect(equipe.getByText(/^Validée le .+, payée$/)).toBeVisible();
+  await lou.reload();
+  await expect(ligne).toContainText('Contrat payé');
+
+  // L'équipe annule avec son mot de passe : le chèque en main reste en main, l'adhérente refera une demande.
+  await equipe.getByRole('button', { name: 'Annuler le contrat' }).click();
+  const annulation = equipe.getByRole('dialog', { name: 'Annuler ce contrat ?' });
+  await annulation.getByLabel('Votre mot de passe').fill(MOT_DE_PASSE);
+  await annulation.getByRole('button', { name: 'Annuler le contrat' }).click();
+  const annule = equipe.getByRole('dialog', { name: 'Contrat annulé' });
+  await expect(annule).toContainText(`Contrat annulé : n° ${number}.`);
+  await annule.getByRole('button', { name: 'OK' }).click();
+  await expect(equipe.getByText(/^Annulée le .+$/)).toBeVisible();
+  await expect(equipe.getByText('En main', { exact: true })).toBeVisible();
+  await expect(equipe.getByRole('button', { name: 'Annuler le contrat' })).toHaveCount(0);
+
+  const courriel = await attendreCourriel({ a: adherente.email, objet: 'votre contrat est annulé' });
+  expect(courriel.Subject).toBe(`${NOM} : votre contrat est annulé`);
+  expect(courriel.Text).toContain(`Votre contrat n° ${number} pour`);
+
+  await lou.reload();
+  await expect(ligne).toContainText(`Votre contrat n° ${number} a été annulé. Vous pouvez faire une nouvelle demande.`);
+  await expect(ligne.getByRole('button', { name: /Je suis intéressé·e/ })).toBeVisible();
 
   await equipe.goto('/admin/contrats-oeufs-epicerie');
   await equipe.waitForURL('**/admin/contrats');

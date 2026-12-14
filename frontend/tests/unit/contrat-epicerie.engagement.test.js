@@ -40,7 +40,7 @@ describe('Autre contrat, signature', () => {
   it('dit le contrat validé à la signature, avec la ferme, sans plus d’acceptation par l’équipe', () => {
     expect(page).toContain('Vous relisez ensuite votre contrat rempli avant de le signer : il est validé à la signature, c’est votre contrat avec la ferme.');
     expect(page).toContain('<Panel eyebrow="Contrat validé" title="C’est signé."');
-    expect(page).toContain('est validé : c’est votre contrat avec la ferme, réglé en');
+    expect(page).toContain('{standing} : c’est votre contrat avec la ferme, {terms} en {paymentTerms(order, order.season.chequePayee)}.');
     expect(page).not.toMatch(/au nom de la ferme|l’équipe l’accepte|C’est envoyé/);
   });
 });

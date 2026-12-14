@@ -436,6 +436,13 @@ export const ExtraContractPaymentUpdateSchema = z.object({
   password: z.string().optional().catch(undefined),
 });
 
+// Un mot de passe absent tombe sur le refus de confirmPassword, journalisé.
+export const ExtraContractOrderCancelSchema = z.object({
+  password: z.string().optional().catch(undefined),
+});
+
+export const ExtraContractOrderReopenSchema = ExtraContractOrderCancelSchema;
+
 export const ExtraContractProductOrderSchema = z.object({
   productIds: z.array(identifiant('Produit invalide'), { error: 'Liste des produits requise' })
     .min(1, 'Liste des produits requise').max(500, 'Liste des produits : 500 maximum'),

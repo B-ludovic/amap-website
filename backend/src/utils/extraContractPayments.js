@@ -29,3 +29,9 @@ export const secondPaymentWindow = (firstDeliveryDay) => ({
   from: addMonths(firstDeliveryDay, 1),
   to: addMonths(firstDeliveryDay, 2),
 });
+
+/* Payé : chaque règlement en main ou remis à la ferme (chèque), ou reçu (virement),
+   comme le « Réglé » des légumes. Attendu, rejeté, manquant, rendu ou annulé : en attente. */
+const SETTLED = ['RECEIVED', 'REMITTED'];
+
+export const isPaid = (payments) => payments.length > 0 && payments.every((payment) => SETTLED.includes(payment.status));

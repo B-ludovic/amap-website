@@ -4,7 +4,8 @@
    la session, refus au journal ; les dates suivent le statut ; un règlement
    d'une autre commande, d'une autre saison ou d'un compte supprimé est
    introuvable ; seuls les essais de mot de passe entament le compteur, le même
-   que celui des règlements légumes. */
+   que celui des règlements légumes ; la liste de la saison dit la commande payée
+   d'après ce pointage. */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -272,6 +273,44 @@ describe('Règlement introuvable', () => {
     expect(await pointer(s.une, partie.commande, partie.reglement, { status: 'RECEIVED' })).toMatchObject(introuvable);
     expect(await pointer(s.une, commande, { id: randomUUID() }, { status: 'RECEIVED' })).toMatchObject(introuvable);
     expect((await relire(reglement)).status).toBe('EXPECTED');
+  });
+});
+
+describe('Payé, lu dans la liste de la saison', () => {
+  const ligne = async (commande) => {
+    const res = await fetch(`${base}/extra-contract-seasons/${s.une.id}/orders`, { headers: { cookie: admin.cookie } });
+    return (await res.json()).data.orders.find((order) => order.id === commande.id);
+  };
+
+  it('suit le pointage : payée une fois le virement reçu, en attente de nouveau s\'il manque ou s\'il est annulé', async () => {
+    const { commande, reglement } = await acceptee(s.une, 'TRANSFER');
+    expect(await ligne(commande)).toMatchObject({ status: 'ACCEPTED', paid: false });
+
+    await pointer(s.une, commande, reglement, { status: 'RECEIVED' });
+    expect((await ligne(commande)).paid).toBe(true);
+
+    await pointer(s.une, commande, reglement, { status: 'FAILED', password: MOT_DE_PASSE });
+    expect((await ligne(commande)).paid).toBe(false);
+
+    await pointer(s.une, commande, reglement, { status: 'RETURNED', password: MOT_DE_PASSE });
+    expect((await ligne(commande)).paid).toBe(false);
+  });
+
+  it('payée avec un chèque en main comme avec un chèque remis', async () => {
+    const { commande, reglement } = await acceptee(s.une);
+
+    await pointer(s.une, commande, reglement, { status: 'RECEIVED' });
+    expect((await ligne(commande)).paid).toBe(true);
+    await pointer(s.une, commande, reglement, { status: 'REMITTED' });
+    expect((await ligne(commande)).paid).toBe(true);
+  });
+
+  it('jamais payée hors d\'un contrat validé, même avec ses règlements remis', async () => {
+    const { commande, reglement } = await acceptee(s.une);
+    await prisma.extraContractPayment.update({ where: { id: reglement.id }, data: { status: 'REMITTED' } });
+    await prisma.extraContractOrder.update({ where: { id: commande.id }, data: { status: 'REJECTED' } });
+
+    expect(await ligne(commande)).toMatchObject({ status: 'REJECTED', paid: false });
   });
 });
 

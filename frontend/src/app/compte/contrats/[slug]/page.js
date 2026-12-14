@@ -11,8 +11,11 @@ import {
   CONTACT_PHRASE,
   REQUEST_NEEDED,
   REQUEST_WAITING,
+  acceptedState,
+  cancelledNote,
   producerLines,
   rejectedNote,
+  reopenedPageNote,
 } from '../../../../lib/extraContracts';
 import { count, deliveryDay, euroCents, groupByFamily } from '../../../../lib/extraContractSeasons';
 import {
@@ -28,6 +31,7 @@ import {
   quantitiesFromOrder,
   shortDay,
 } from '../../../../lib/extraContractOrder';
+import { TRANSFER_OPEN, openMethod } from '../../../../lib/payments';
 import { dayMonthYearLong, time } from '../../../../lib/format';
 import ExtraOrderDetail from '../../../../components/account/ExtraOrderDetail';
 import ExtraPaymentsList from '../../../../components/account/ExtraPaymentsList';
@@ -112,7 +116,18 @@ export default function ContratPage() {
     if (!isAuthenticated) return undefined;
     let cancelled = false;
     readAll(slug)
-      .then((next) => { if (!cancelled) setData(next); })
+      .then((next) => {
+        if (cancelled) return;
+        // Un contrat renvoyé en correction rouvre le formulaire tel qu'il était signé.
+        const order = next.contract?.myOrder;
+        if (order?.status === 'REOPENED') {
+          setQuantities(quantitiesFromOrder(order));
+          setPaymentMethod(openMethod(order.paymentMethod));
+          setPaymentCount(order.paymentCount);
+          setNotes(order.notes ?? '');
+        }
+        setData(next);
+      })
       .catch((error) => { if (!cancelled) setFailure(failureOf(error)); });
     return () => { cancelled = true; };
   }, [isAuthenticated, slug]);
@@ -199,11 +214,12 @@ export default function ContratPage() {
 
   if (view.state === 'ACCEPTED') {
     const { order } = view;
+    const { standing, terms } = acceptedState(order);
     return (
       <Panel eyebrow={contractLabel} title={title} action={downloadButton(order)}>
         <p className="subrequest-lede">
-          Votre contrat n° {order.number}, de {euroCents(order.totalCents)}, est validé : c’est votre
-          contrat avec la ferme, réglé en {paymentTerms(order, order.season.chequePayee)}.
+          Votre contrat n° {order.number}, de {euroCents(order.totalCents)}, {standing} : c’est votre
+          contrat avec la ferme, {terms} en {paymentTerms(order, order.season.chequePayee)}.
           Pour le modifier, <a href={mailto}>écrivez à l’AMAP</a>.
         </p>
         <ExtraPaymentsList payments={memberPayments(order)} />
@@ -225,7 +241,7 @@ export default function ContratPage() {
         try {
           await api.extraContracts.withdrawOrder(order.id);
           setQuantities(quantitiesFromOrder(order));
-          setPaymentMethod(order.paymentMethod);
+          setPaymentMethod(openMethod(order.paymentMethod));
           setPaymentCount(order.paymentCount);
           setNotes(order.notes ?? '');
         } catch (error) {
@@ -259,7 +275,9 @@ export default function ContratPage() {
   if (view.state === 'REQUEST') {
     return (
       <Panel eyebrow={contractLabel} title={title}>
-        <p className="subrequest-lede">{view.waiting ? REQUEST_WAITING : REQUEST_NEEDED}</p>
+        <p className="subrequest-lede">
+          {view.waiting ? REQUEST_WAITING : `${view.cancelled ? `${cancelledNote(view.cancelled)} ` : ''}${REQUEST_NEEDED}`}
+        </p>
       </Panel>
     );
   }
@@ -453,6 +471,7 @@ export default function ContratPage() {
             à la signature, c’est votre contrat avec la ferme.
           </p>
           {view.rejected && <p className="extra-order-rejected">{rejectedNote(view.rejected)}</p>}
+          {view.reopened && <p className="extra-order-rejected">{reopenedPageNote(view.reopened)}</p>}
         </div>
 
         <div className="subrequest-layout">
@@ -566,6 +585,7 @@ export default function ContratPage() {
                         type="button"
                         className={`subrequest-method-btn ${paymentMethod === value ? 'is-active' : ''}`}
                         aria-pressed={paymentMethod === value}
+                        disabled={value === 'TRANSFER' && !TRANSFER_OPEN}
                         onClick={() => {
                           setPaymentMethod(value);
                           setFeedback((current) => (current === NO_METHOD ? '' : current));
@@ -575,6 +595,7 @@ export default function ContratPage() {
                       </button>
                     ))}
                   </div>
+                  {!TRANSFER_OPEN && <p className="subrequest-method-soon">Virement bientôt disponible</p>}
                   {plan.canSplit && (
                     <select
                       className="select"

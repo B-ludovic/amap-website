@@ -69,11 +69,11 @@ describe('Échéancier de la commande saisie', () => {
 describe('Phrase du bloc Règlement', () => {
   it('annonce 1 ou 2 fois tant que le moyen ou les produits manquent', () => {
     expect(paymentSentence(null, paymentPlan(saison, saisie(juin), 1), 'Les Trois Parcelles'))
-      .toBe('Règlement en 1 ou 2 fois, par chèque ou par virement.');
+      .toBe('Règlement en 1 ou 2 fois, par chèque.');
     expect(paymentSentence('CHEQUE', paymentPlan(saison, {}, 1), 'Les Trois Parcelles'))
-      .toBe('Règlement en 1 ou 2 fois, par chèque ou par virement.');
+      .toBe('Règlement en 1 ou 2 fois, par chèque.');
     expect(paymentSentence(null, paymentPlan({ ...saison, maxPaymentCount: 1 }, {}, 1), 'Les Trois Parcelles'))
-      .toBe('Règlement en 1 fois, par chèque ou par virement.');
+      .toBe('Règlement en 1 fois, par chèque.');
   });
 
   it('dit les chèques avec montant, ordre et encaissement', () => {

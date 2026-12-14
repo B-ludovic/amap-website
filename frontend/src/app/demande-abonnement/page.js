@@ -9,6 +9,7 @@ import { useModal } from '../../contexts/ModalContext';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../lib/api';
 import logger from '../../lib/logger';
+import { TRANSFER_OPEN, openMethod } from '../../lib/payments';
 import {
   TYPES,
   readPrefill,
@@ -106,7 +107,7 @@ function SubscriptionRequestPage() {
       if (pendingRequest) {
         try {
           const data = JSON.parse(pendingRequest);
-          setFormData(prev => ({ ...prev, ...data }));
+          setFormData(prev => ({ ...prev, ...data, paymentMethod: openMethod(data.paymentMethod ?? '') }));
           sessionStorage.removeItem('pendingSubscriptionRequest');
           showSuccess('Données récupérées', 'Vous pouvez maintenant finaliser votre demande');
         } catch (error) {
@@ -495,12 +496,14 @@ function SubscriptionRequestPage() {
                         type="button"
                         className={`subrequest-method-btn ${formData.paymentMethod === value ? 'is-active' : ''}`}
                         aria-pressed={formData.paymentMethod === value}
+                        disabled={value === 'TRANSFER' && !TRANSFER_OPEN}
                         onClick={() => choisirMoyen(value)}
                       >
                         {label}
                       </button>
                     ))}
                   </div>
+                  {!TRANSFER_OPEN && <p className="subrequest-method-soon">Virement bientôt disponible</p>}
                   {errors.paymentMethod && <span className="field-error">{errors.paymentMethod}</span>}
                   <select
                     id="paymentType"
