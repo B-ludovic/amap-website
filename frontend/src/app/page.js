@@ -199,9 +199,9 @@ export default async function HomePage() {
               Une AMAP solidaire, pour celles et ceux qui en ont besoin.
             </h2>
             <p className="meeting-value">
-              En partenariat avec le Secours Catholique, une partie de la distribution est
-              réservée à celles et ceux qui en ont besoin. Ces adhérents règlent une part
-              allégée du prix ; le reste est pris en charge par le Secours Catholique.
+              Grâce à une convention avec le Secours Catholique, certains des adhérents de
+              l&apos;AMAP bénéficient d&apos;un tarif solidaire. Ils règlent une part allégée
+              du prix ; le reste est pris en charge par le Secours Catholique.
             </p>
           </div>
 
