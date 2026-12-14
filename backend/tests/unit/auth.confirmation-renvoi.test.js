@@ -28,6 +28,8 @@ vi.mock('../../src/services/email.service.js', () => ({
 }));
 
 vi.mock('../../src/services/audit.service.js', () => ({ logAudit: async () => {} }));
+// Délai et plafond éprouvés à part, contre la base : integration/envois-publics.plafond.test.js.
+vi.mock('../../src/services/publicEmailGuard.service.js', () => ({ envoiPublicRetenu: async () => false }));
 
 vi.mock('../../src/config/database.js', () => ({
   prisma: {

@@ -6,8 +6,9 @@ import {
   HttpBadRequestError,
   httpStatusCodes
 } from '../utils/httpErrors.js';
-import { normalizeFirstName, normalizeLastName, normalizeTitleCase } from '../utils/normalize.js';
+import { normalizeEmail, normalizeFirstName, normalizeLastName, normalizeTitleCase } from '../utils/normalize.js';
 import { logAudit } from '../services/audit.service.js';
+import { envoiPublicRetenu } from '../services/publicEmailGuard.service.js';
 import { ProducerInquirySchema } from '../utils/validation.schemas.js';
 
 // SOUMETTRE UNE DEMANDE (PUBLIC)
@@ -16,13 +17,14 @@ const submitInquiry = asyncHandler(async (req, res) => {
   if (!parsed.success) {
     throw new HttpBadRequestError(parsed.error.issues[0].message);
   }
-  const { firstName, lastName, farmName, address, city, ...reste } = parsed.data;
+  const { firstName, lastName, email, farmName, address, city, ...reste } = parsed.data;
 
   const inquiry = await prisma.producerInquiry.create({
     data: {
       ...reste,
       firstName: normalizeFirstName(firstName),
       lastName: normalizeLastName(lastName),
+      email: normalizeEmail(email),
       farmName: normalizeTitleCase(farmName),
       address: normalizeTitleCase(address),
       city: normalizeTitleCase(city)
@@ -30,7 +32,9 @@ const submitInquiry = asyncHandler(async (req, res) => {
   });
 
   // Envoyer email de confirmation au producteur
-  await emailService.sendProducerInquiryConfirmation(inquiry);
+  if (!(await envoiPublicRetenu(inquiry.email, 'PRODUCER_INQUIRY_CONFIRMATION'))) {
+    await emailService.sendProducerInquiryConfirmation(inquiry);
+  }
 
   res.status(httpStatusCodes.CREATED).json({
     success: true,

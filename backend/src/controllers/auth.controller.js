@@ -15,6 +15,7 @@ import { normalizeFirstName, normalizeLastName, normalizeEmail, normalizeTitleCa
 import { CguAcceptanceSchema, EmailChangeSchema, PasswordSchema, ProfileSchema, RegisterSchema } from '../utils/validation.schemas.js';
 import { CGU_VERSION } from '../config/cgu.js';
 import { logAudit } from '../services/audit.service.js';
+import { envoiPublicRetenu } from '../services/publicEmailGuard.service.js';
 import { confirmPassword } from '../services/reauth.service.js';
 import { announceWithdrawal, releaseUpcomingShifts } from '../services/shiftRelease.service.js';
 import { revokeProducerAccess } from '../services/producerAccess.service.js';
@@ -165,7 +166,9 @@ const register = asyncHandler(async (req, res) => {
     // Adresse déjà enregistrée : on prévient son propriétaire au lieu de créer un compte
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
-        await emailService.sendAccountAlreadyExists(existingUser);
+        if (!(await envoiPublicRetenu(existingUser.email, 'ACCOUNT_ALREADY_EXISTS'))) {
+            await emailService.sendAccountAlreadyExists(existingUser);
+        }
         return res.status(httpStatusCodes.CREATED).json(registrationAccepted);
     }
 
@@ -194,7 +197,9 @@ const register = asyncHandler(async (req, res) => {
     });
 
     // Envoyer email de vérification
-    await emailService.sendEmailVerification(user, emailVerifyToken);
+    if (!(await envoiPublicRetenu(user.email, 'EMAIL_VERIFICATION'))) {
+        await emailService.sendEmailVerification(user, emailVerifyToken);
+    }
 
     // En développement, afficher l'URL de confirmation dans la console
     if (process.env.NODE_ENV !== 'production') {
@@ -470,7 +475,8 @@ const resendConfirmationEmail = asyncHandler(async (req, res) => {
     // Le token a moins de 5 min si expiry > now + (24h - 5min)
     const COOLDOWN_MS = 5 * 60 * 1000;
     const DAY_MS = 24 * 60 * 60 * 1000;
-    if (user.emailVerifyTokenExpiry && user.emailVerifyTokenExpiry.getTime() > Date.now() + (DAY_MS - COOLDOWN_MS)) {
+    if ((user.emailVerifyTokenExpiry && user.emailVerifyTokenExpiry.getTime() > Date.now() + (DAY_MS - COOLDOWN_MS))
+        || await envoiPublicRetenu(user.email, 'EMAIL_VERIFICATION')) {
         return res.json({
             success: true,
             message: 'Si un compte non confirmé existe avec cet email, un nouveau lien a été envoyé.',
@@ -514,7 +520,7 @@ const forgotPassword = asyncHandler(async (req, res) => {
     const user = await prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
 
     // Ne pas révéler si l'utilisateur existe ou non (sécurité)
-    if (!user) {
+    if (!user || await envoiPublicRetenu(user.email, 'PASSWORD_RESET')) {
         return res.json({
             success: true,
             message: 'Si un compte avec cet email existe, un email de réinitialisation a été envoyé.',

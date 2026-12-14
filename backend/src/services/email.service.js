@@ -601,8 +601,8 @@ class EmailService {
       html: renderEmail({
         title: 'Candidature reçue',
         content: `
-            <p>Bonjour ${escapeHtml(inquiry.firstName)},</p>
-            <p>Nous avons bien reçu votre candidature pour <strong>${escapeHtml(inquiry.farmName)}</strong> et nous vous recontacterons très prochainement.</p>
+            <p>Bonjour,</p>
+            <p>Nous avons bien reçu votre candidature et nous vous recontacterons très prochainement.</p>
             <p>À très bientôt,<br>L'équipe Aux P'tits Pois</p>`,
         footerNote: rgpdNoteSansCompte(inquiry.email, 'suite à votre candidature de producteur'),
       }),
