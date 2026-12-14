@@ -13,6 +13,7 @@ import { creerCompte, ouvrirSession } from '../helpers/comptes.js';
 import { attendreCourriel } from '../helpers/courriels.js';
 import { parisIsoDay, parisMidnight } from '../../backend/src/utils/parisDate.js';
 import { addMonths } from '../../backend/src/utils/extraContractPayments.js';
+import { TRANSFER_OPEN } from '../../frontend/src/lib/payments.js';
 
 const MARQUE = `parcours-epicerie-${randomUUID()}`;
 const comptes = { email: { startsWith: MARQUE } };
@@ -195,6 +196,7 @@ test('chèques : la commande en 2 fois devient un contrat dont les chèques sont
 });
 
 test('virement : la commande en 1 fois devient un contrat dont le virement est pointé reçu', async ({ browser }) => {
+  test.skip(!TRANSFER_OPEN, 'Virement fermé aux adhérents : TRANSFER_OPEN est faux');
   const nom = 'Parcours Virement';
   const email = `${MARQUE}-virement@example.invalid`;
   const membre = await creerCompte({ email, prenom: 'Adèle', nom });

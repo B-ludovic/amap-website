@@ -4,7 +4,8 @@
    éteint, il a ensuite sa page à son nom, se remplit quand la saison s'ouvre et
    donne son contrat PDF une fois relu et signé ; l'équipe le renvoie en
    correction, l'adhérent le signe à nouveau sous son numéro, puis l'équipe
-   l'annule. L'ancienne adresse de l'écran redirige vers la nouvelle. */
+   l'annule. L'ancienne adresse de l'écran redirige vers la nouvelle. Second
+   test : la demande, de la carte de l'adhérent au panneau de l'équipe. */
 
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -21,6 +22,13 @@ const comptes = { email: { startsWith: MARQUE } };
 const PREFIXE = [...MARQUE.slice(-3)].map((c) => String.fromCharCode(65 + (parseInt(c, 16) % 26))).join('');
 const NOM = `Contrat pommes ${COURT}`;
 const ADRESSE = `pommes-${COURT}`;
+// Second contrat, pour la demande : un autre préfixe, décalé d'une lettre s'il retombe sur le premier.
+const NOM_DEMANDE = `Contrat miel ${COURT}`;
+const ADRESSE_DEMANDE = `miel-${COURT}`;
+const SAISON_DEMANDE = `Miel ${COURT} 2027`;
+const lettres = (texte, decalage = 0) => [...texte].map((c) => String.fromCharCode(65 + ((parseInt(c, 16) + decalage) % 26))).join('');
+const PREFIXE_DEMANDE = lettres(MARQUE.slice(-6, -3)) === PREFIXE ? lettres(MARQUE.slice(-6, -3), 1) : lettres(MARQUE.slice(-6, -3));
+const AMAP = 'contact@auxptitspois.test';
 const dansJours = (jours) => parisMidnight(parisIsoDay(new Date(Date.now() + jours * 24 * 60 * 60 * 1000)));
 
 let admin;
@@ -37,8 +45,9 @@ test.afterAll(async () => {
   await prisma.extraContractPayment.deleteMany({ where: { order: { user: comptes } } });
   await prisma.extraContractOrderLine.deleteMany({ where: { order: { user: comptes } } });
   await prisma.extraContractOrder.deleteMany({ where: { user: comptes } });
-  const contrat = await prisma.extraContract.findUnique({ where: { slug: ADRESSE } });
-  if (contrat) {
+  for (const slug of [ADRESSE, ADRESSE_DEMANDE]) {
+    const contrat = await prisma.extraContract.findUnique({ where: { slug } });
+    if (!contrat) continue;
     await prisma.extraContractRequest.deleteMany({ where: { contractId: contrat.id } });
     await prisma.extraContractSeason.deleteMany({ where: { contractId: contrat.id } });
     await prisma.extraContract.delete({ where: { id: contrat.id } });
@@ -46,6 +55,7 @@ test.afterAll(async () => {
   if (ferme) await prisma.producer.delete({ where: { id: ferme.id } });
   if (admin) await prisma.auditLog.deleteMany({ where: { adminId: admin.id } });
   await prisma.emailLog.deleteMany({ where: { to: { startsWith: MARQUE } } });
+  await prisma.emailLog.deleteMany({ where: { to: AMAP, kind: 'EXTRA_CONTRACT_REQUEST_NOTICE', subject: { contains: NOM_DEMANDE } } });
   await prisma.user.deleteMany({ where: comptes });
   await prisma.$disconnect();
 });
@@ -221,4 +231,120 @@ test('l\'équipe crée un contrat éteint, lui donne une saison puis le montre ;
   await equipe.goto('/admin/contrats-oeufs-epicerie');
   await equipe.waitForURL('**/admin/contrats');
   await expect(equipe.getByRole('link', { name: `Gérer — ${NOM}` })).toBeVisible();
+});
+
+test('l\'adhérente demande le contrat ; l\'équipe la met à l\'étude, la refuse, puis accepte sa nouvelle demande : elle peut remplir son contrat', async ({ browser }) => {
+  const contrat = await prisma.extraContract.create({
+    data: { label: NOM_DEMANDE, productLabel: 'miels', slug: ADRESSE_DEMANDE, numberPrefix: PREFIXE_DEMANDE, producerId: ferme.id, isVisible: true },
+  });
+  await prisma.extraContractSeason.create({
+    data: {
+      contractId: contrat.id,
+      label: SAISON_DEMANDE,
+      producerId: ferme.id,
+      chequePayee: ferme.name,
+      status: 'OPEN',
+      dates: { create: [{ date: dansJours(20) }] },
+      products: { create: [{ family: 'Miels', label: 'Miel de test', unitPriceCents: 900, position: 0 }] },
+    },
+  });
+  const membre = await creerCompte({ email: `${MARQUE}-demande@example.invalid`, prenom: 'Noé', nom: 'Demande' });
+  const noe = await ouvrir(browser, membre);
+  const equipe = await ouvrir(browser, admin);
+
+  // Saison ouverte, sans accord : la carte propose la demande.
+  await noe.goto('/compte');
+  const ligne = noe.locator('.account-extra', { hasText: NOM_DEMANDE });
+  await expect(ligne).toContainText(`Commandes ouvertes · ${SAISON_DEMANDE}`);
+  await ligne.getByRole('button', { name: `Je suis intéressé·e — ${NOM_DEMANDE}` }).click();
+  await expect(noe.getByText(`${NOM_DEMANDE} : demande enregistrée.`)).toBeVisible();
+  await expect(ligne.getByRole('button', { name: `Demande en attente — ${NOM_DEMANDE}` })).toBeDisabled();
+  await expect(ligne).toContainText(/Demande envoyée le .+\./);
+  await expect(ligne.getByRole('button', { name: `Retirer ma demande — ${NOM_DEMANDE}` })).toBeVisible();
+
+  const avis = await attendreCourriel({ a: AMAP, objet: `Nouvelle demande : ${NOM_DEMANDE}` });
+  expect(avis.Subject).toBe(`[Contrats] Nouvelle demande : ${NOM_DEMANDE}`);
+  expect(avis.ReplyTo.map(({ Address }) => Address)).toEqual([membre.email]);
+
+  // La pastille du menu compte les demandes en attente, celle-ci comprise.
+  const pastille = equipe.locator('a.admin-nav-item[href="/admin/contrats"] .admin-nav-count');
+  const pastilleAJour = async () => {
+    const enAttente = await prisma.extraContractRequest.count({ where: { status: 'PENDING', user: { deletedAt: null } } });
+    if (enAttente) await expect(pastille).toHaveText(String(enAttente));
+    else await expect(pastille).toHaveCount(0);
+  };
+  await equipe.goto(`/admin/contrats/${ADRESSE_DEMANDE}`);
+  await expect(pastille).toBeVisible();
+  await pastilleAJour();
+
+  const panneau = equipe.locator('section', { has: equipe.getByRole('heading', { name: 'Demandes', exact: true }) });
+  await expect(panneau).toContainText('1 demande en cours');
+  const rangee = panneau.locator('li', { hasText: 'Noé Demande' });
+  const traiter = rangee.getByRole('button', { name: 'Traiter — Noé Demande' });
+  const fiche = equipe.getByRole('dialog', { name: `${NOM_DEMANDE} · Noé Demande` });
+  const reponse = async (message) => {
+    const succes = equipe.getByRole('dialog', { name: 'Demande mise à jour' });
+    await expect(succes).toContainText(message);
+    await succes.getByRole('button', { name: 'OK' }).click();
+  };
+  await expect(rangee.getByText('En attente', { exact: true })).toBeVisible();
+
+  // À l'étude, sans confirmation : un email à l'adhérente, la demande quitte la pastille.
+  await traiter.click();
+  await fiche.getByRole('button', { name: 'Mettre à l’étude' }).click();
+  await reponse('Demande mise à l\'étude.');
+  await expect(rangee.getByText('À l’étude', { exact: true })).toBeVisible();
+  await pastilleAJour();
+
+  const etude = await attendreCourriel({ a: membre.email, objet: 'votre demande est à l\'étude' });
+  expect(etude.Subject).toBe(`${NOM_DEMANDE} : votre demande est à l'étude`);
+
+  await noe.reload();
+  await expect(ligne).toContainText('Demande à l’étude.');
+  await expect(ligne.getByRole('button', { name: `Demande à l’étude — ${NOM_DEMANDE}` })).toBeDisabled();
+
+  // Refus confirmé, sans motif : l'adhérente peut en faire une nouvelle.
+  await traiter.click();
+  await expect(fiche.getByRole('button', { name: 'Mettre à l’étude' })).toHaveCount(0);
+  await fiche.getByRole('button', { name: 'Refuser', exact: true }).click();
+  await equipe.getByRole('dialog', { name: 'Refuser cette demande ?' }).getByRole('button', { name: 'OK' }).click();
+  await reponse('Demande refusée.');
+  await expect(rangee.getByText('Refusée', { exact: true })).toBeVisible();
+
+  const refus = await attendreCourriel({ a: membre.email, objet: 'votre demande n\'a pas été retenue' });
+  expect(refus.Subject).toBe(`${NOM_DEMANDE} : votre demande n'a pas été retenue`);
+
+  await noe.reload();
+  await expect(ligne).toContainText('Votre demande n’a pas été retenue. Vous pouvez en faire une nouvelle.');
+  await ligne.getByRole('button', { name: `Je suis intéressé·e — ${NOM_DEMANDE}` }).click();
+  await expect(ligne.getByRole('button', { name: `Demande en attente — ${NOM_DEMANDE}` })).toBeDisabled();
+
+  // Acceptation confirmée : l'accord vaut pour la saison ouverte, et la décision ne se change plus.
+  await equipe.reload();
+  await expect(rangee.getByText('En attente', { exact: true })).toBeVisible();
+  await pastilleAJour();
+  await traiter.click();
+  await fiche.getByRole('button', { name: 'Accepter', exact: true }).click();
+  await equipe.getByRole('dialog', { name: 'Accepter cette demande ?' }).getByRole('button', { name: 'OK' }).click();
+  await reponse('Demande acceptée.');
+  await expect(rangee.getByText('Acceptée', { exact: true })).toBeVisible();
+  await traiter.click();
+  await expect(fiche).toContainText(SAISON_DEMANDE);
+  await expect(fiche).toContainText(/Décision du .+ : elle ne se change plus\./);
+  await expect(fiche.getByRole('button', { name: /^(Accepter|Refuser|Mettre à l’étude)$/ })).toHaveCount(0);
+  await fiche.getByRole('button', { name: 'Fermer' }).click();
+
+  const accord = await attendreCourriel({ a: membre.email, objet: 'votre demande est acceptée' });
+  expect(accord.Subject).toBe(`${NOM_DEMANDE} : votre demande est acceptée`);
+  expect(accord.Text).toContain('vous pouvez remplir votre contrat pour');
+  expect(accord.Text).toContain(SAISON_DEMANDE);
+
+  await noe.reload();
+  await expect(ligne).toContainText(`Commandes ouvertes · ${SAISON_DEMANDE} · Demande acceptée.`);
+  await ligne.getByRole('link', { name: `Remplir mon contrat — ${NOM_DEMANDE}` }).click();
+  await noe.waitForURL(`**/compte/contrats/${ADRESSE_DEMANDE}`);
+  await expect(noe.getByRole('button', { name: 'Relire mon contrat' })).toBeVisible();
+
+  await noe.context().close();
+  await equipe.context().close();
 });
