@@ -393,7 +393,7 @@ class EmailService {
   }
 
   // Un mot de passe réutilisé et fuité réussit du premier coup : seule la connexion le trahit.
-  async sendAdminLoginNotice(user, { ip, le = new Date() }) {
+  async sendAdminLoginNotice(user, { ip, codeDemande = false, le = new Date() }) {
     return this.#send({
       from: EMAIL_FROM,
       to: user.email,
@@ -402,13 +402,41 @@ class EmailService {
         title: 'Connexion à votre compte administrateur',
         content: `
             <p>Bonjour ${escapeHtml(user.firstName)},</p>
-            <p>Votre compte administrateur Aux P'tits Pois a été ouvert le ${dateEtHeure(le)}, depuis l'adresse IP ${escapeHtml(ip ?? 'inconnue')}.</p>
+            ${codeDemande
+              ? `<p>Le mot de passe de votre compte administrateur Aux P'tits Pois a été saisi le ${dateEtHeure(le)}, depuis l'adresse IP ${escapeHtml(ip ?? 'inconnue')}. Le code de votre application d'authentification a ensuite été demandé : sans lui, personne n'entre.</p>`
+              : `<p>Votre compte administrateur Aux P'tits Pois a été ouvert le ${dateEtHeure(le)}, depuis l'adresse IP ${escapeHtml(ip ?? 'inconnue')}.</p>`}
             <p><strong>Si c'était vous</strong>, il n'y a rien à faire.</p>
             <div class="warning"><strong>Si ce n'était pas vous :</strong> quelqu'un connaît votre mot de passe. <a href="${process.env.FRONTEND_URL}/auth/forgot-password">Changez-le</a> : toutes les sessions ouvertes seront fermées, la sienne comprise. S'il sert aussi sur un autre site, changez-le là-bas, puis prévenez les autres administrateurs.</div>
             <p>L'équipe Aux P'tits Pois</p>`,
         footerNote: rgpdNote(user.email, 'car vous administrez le site'),
       }),
     }, { kind: 'ADMIN_LOGIN_NOTICE', ref: user.id });
+  }
+
+  async sendTotpChanged(user, { actif, le = new Date() }) {
+    const titre = actif ? 'Double authentification activée' : 'Double authentification désactivée';
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: user.email,
+      subject: titre,
+      html: renderEmail({
+        title: titre,
+        content: actif
+          ? `
+            <p>Bonjour ${escapeHtml(user.firstName)},</p>
+            <p>La double authentification a été activée sur votre compte Aux P'tits Pois le ${dateEtHeure(le)}. À chaque connexion, le code de votre application d'authentification vous sera demandé après le mot de passe.</p>
+            <p>Gardez vos codes de secours en lieu sûr : chacun sert une fois, le jour où vous n'avez plus votre téléphone.</p>
+            <div class="warning"><strong>Si ce n'était pas vous :</strong> quelqu'un a ouvert votre compte et y a attaché son propre téléphone. Prévenez sans attendre un autre administrateur, qui peut retirer ce second facteur, puis <a href="${process.env.FRONTEND_URL}/auth/forgot-password">changez votre mot de passe</a>.</div>
+            <p>L'équipe Aux P'tits Pois</p>`
+          : `
+            <p>Bonjour ${escapeHtml(user.firstName)},</p>
+            <p>La double authentification a été retirée de votre compte Aux P'tits Pois le ${dateEtHeure(le)} : la connexion ne demande plus que le mot de passe.</p>
+            <div class="warning"><strong>Si ce n'était pas vous :</strong> quelqu'un connaît votre mot de passe et a eu accès à votre code. <a href="${process.env.FRONTEND_URL}/auth/forgot-password">Changez votre mot de passe</a>, puis prévenez les autres administrateurs.</div>
+            <p>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(user.email, 'car la sécurité de votre compte vient de changer'),
+      }),
+    }, { kind: 'TOTP_CHANGED', ref: user.id });
   }
 
   async sendAdminLoginFailuresNotice(user, { echecs }) {

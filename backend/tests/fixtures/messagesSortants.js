@@ -54,6 +54,14 @@ export function messagesSortants(emails) {
       envoyer: () => emails.sendAdminLoginFailuresNotice(adherente, { echecs: 5 }),
     },
     {
+      nom: 'double authentification activée', methode: 'sendTotpChanged', kind: 'TOTP_CHANGED', public: 'adherent',
+      envoyer: () => emails.sendTotpChanged(adherente, { actif: true }),
+    },
+    {
+      nom: 'double authentification désactivée', methode: 'sendTotpChanged', kind: 'TOTP_CHANGED', public: 'adherent',
+      envoyer: () => emails.sendTotpChanged(adherente, { actif: false }),
+    },
+    {
       nom: 'nouvelle adresse à confirmer', methode: 'sendEmailChangeConfirmation', kind: 'EMAIL_CHANGE_CONFIRMATION', public: 'adherent',
       envoyer: () => emails.sendEmailChangeConfirmation(adherente, 'camille.nouvelle@example.org', 'jeton-de-test'),
     },

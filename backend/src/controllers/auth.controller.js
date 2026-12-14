@@ -8,7 +8,9 @@ import {
   HttpBadRequestError,
   HttpConflictError,
   HttpUnauthorizedError,
+  HttpForbiddenError,
   HttpNotFoundError,
+  HttpTooManyRequestsError,
   httpStatusCodes,
 } from '../utils/httpErrors.js';
 import { normalizeFirstName, normalizeLastName, normalizeEmail, normalizeTitleCase } from '../utils/normalize.js';
@@ -16,7 +18,23 @@ import { CguAcceptanceSchema, EmailChangeSchema, PasswordSchema, ProfileSchema, 
 import { CGU_VERSION } from '../config/cgu.js';
 import { logAudit } from '../services/audit.service.js';
 import { envoiPublicRetenu } from '../services/publicEmailGuard.service.js';
-import { consignerConnexionAdmin, consignerEchecDeConnexion } from '../services/loginWatch.service.js';
+import {
+  consignerCodeRefuse,
+  consignerConnexionAdmin,
+  consignerEchecDeConnexion,
+  prevenirConnexionAdmin,
+  tropDeCodesRefuses,
+} from '../services/loginWatch.service.js';
+import {
+  chiffrer,
+  dechiffrer,
+  empreinteCodeSecours,
+  genererCodesSecours,
+  inscription,
+  nouveauSecret,
+  pasDuCode,
+  verifierSecondFacteur,
+} from '../services/totp.service.js';
 import { confirmPassword } from '../services/reauth.service.js';
 import { announceWithdrawal, releaseUpcomingShifts } from '../services/shiftRelease.service.js';
 import { revokeProducerAccess } from '../services/producerAccess.service.js';
@@ -101,6 +119,12 @@ const cookieOptions = {
     maxAge: 7 * 24 * 60 * 60 * 1000,
     path: '/',
 };
+
+/* Entre le mot de passe accepté et le code : cinq minutes, signées d'une clé
+   dérivée. Glissé à la place d'authToken, ce jeton échoue à la vérification. */
+const COOKIE_ETAPE_TOTP = 'totpPending';
+const cleEtapeTotp = () => crypto.createHash('sha256').update(`etape-totp:${process.env.JWT_SECRET}`).digest();
+const ETAPE_EXPIREE = 'Étape expirée : saisissez de nouveau votre mot de passe.';
 
 /* Domaine enregistrable, approché par ses deux derniers labels. Ce n'est pas la
    liste des suffixes publics — « bbc.co.uk » y serait lu « co.uk » —, mais aucun
@@ -242,12 +266,142 @@ const login = asyncHandler(async (req, res) => {
         );
     }
 
-    // Generer un token JWT (avec version pour révocation) et le poser en cookie HttpOnly
+    if (user.totpEnabledAt) {
+        if (user.role === 'ADMIN') prevenirConnexionAdmin(req, user, { codeDemande: true });
+        warnIfCrossSite(req);
+        const etape = jwt.sign({ id: user.id, tokenVersion: user.tokenVersion }, cleEtapeTotp(), { expiresIn: '5m' });
+        res.cookie(COOKIE_ETAPE_TOTP, etape, { ...cookieOptions, maxAge: 5 * 60 * 1000 });
+
+        return res.json({ success: true, message: 'Code de vérification requis.', data: { totpRequired: true } });
+    }
+
+    if (user.role === 'ADMIN') {
+        await consignerConnexionAdmin(req, user);
+        prevenirConnexionAdmin(req, user);
+    }
+
+    await ouvrirSession(req, res, user);
+});
+
+const cibleCompte = (user) => ({ type: 'User', id: user.id, label: user.email });
+
+// Connexion, seconde étape : le code de l'application, ou un code de secours.
+const loginTotp = asyncHandler(async (req, res) => {
+    let etape;
+    try {
+        etape = jwt.verify(req.cookies?.[COOKIE_ETAPE_TOTP] ?? '', cleEtapeTotp());
+    } catch {
+        throw new HttpUnauthorizedError(ETAPE_EXPIREE, 'TOTP_STEP_EXPIRED');
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: etape.id } });
+    if (!user || user.deletedAt || !user.totpEnabledAt || user.tokenVersion !== etape.tokenVersion) {
+        throw new HttpUnauthorizedError(ETAPE_EXPIREE, 'TOTP_STEP_EXPIRED');
+    }
+
+    if (await tropDeCodesRefuses(user.id)) {
+        throw new HttpTooManyRequestsError('Trop de codes refusés, réessayez dans 15 minutes.');
+    }
+
+    const { code, recoveryCode } = req.body ?? {};
+    if (!code && !recoveryCode) throw new HttpBadRequestError('Code requis.');
+
+    const facteur = await verifierSecondFacteur(user, { code, recoveryCode });
+    if (!facteur) {
+        await consignerCodeRefuse(req, user, recoveryCode ? 'CODE_SECOURS_REFUSE' : 'CODE_REFUSE');
+        throw new HttpUnauthorizedError('Code incorrect.');
+    }
+
+    res.clearCookie(COOKIE_ETAPE_TOTP, { ...cookieOptions, maxAge: undefined });
+    if (facteur === 'secours') {
+        await logAudit({ ip: req.ip, socket: req.socket, user }, 'TOTP_RECOVERY_CODE_USED', 'CRITICAL', cibleCompte(user));
+    }
+    if (user.role === 'ADMIN') await consignerConnexionAdmin(req, user);
+
+    await ouvrirSession(req, res, user);
+});
+
+// Second facteur : un secret neuf, en attente tant qu'un premier code ne l'a pas confirmé.
+const setupTotp = asyncHandler(async (req, res) => {
+    await confirmPassword(req, req.body?.password, { cible: cibleCompte(req.user), refus: 'double authentification inchangée.' });
+
+    const compte = await prisma.user.findUnique({ where: { id: req.user.id }, select: { totpEnabledAt: true } });
+    if (compte.totpEnabledAt) throw new HttpConflictError('La double authentification est déjà active.');
+
+    const secret = nouveauSecret();
+    await prisma.user.update({ where: { id: req.user.id }, data: { totpSecret: chiffrer(secret), totpLastStep: null } });
+
+    res.json({ success: true, data: await inscription(secret, req.user.email) });
+});
+
+const enableTotp = asyncHandler(async (req, res) => {
+    const compte = await prisma.user.findUnique({
+        where: { id: req.user.id },
+        select: { totpSecret: true, totpEnabledAt: true },
+    });
+    if (compte.totpEnabledAt) throw new HttpConflictError('La double authentification est déjà active.');
+    if (!compte.totpSecret) throw new HttpBadRequestError('Affichez d\'abord le QR code.');
+
+    const pas = pasDuCode(dechiffrer(compte.totpSecret), req.body?.code);
+    if (pas === null) throw new HttpBadRequestError('Code incorrect : vérifiez que l\'heure de votre téléphone est juste.');
+
+    const codes = genererCodesSecours();
+    const [user] = await prisma.$transaction([
+        prisma.user.update({
+            where: { id: req.user.id },
+            data: { totpEnabledAt: new Date(), totpLastStep: pas, tokenVersion: { increment: 1 } },
+            select: { id: true, email: true, firstName: true, tokenVersion: true },
+        }),
+        prisma.totpRecoveryCode.deleteMany({ where: { userId: req.user.id } }),
+        prisma.totpRecoveryCode.createMany({ data: codes.map((c) => ({ userId: req.user.id, codeHash: empreinteCodeSecours(c) })) }),
+    ]);
+
+    // Les autres sessions tombent, celle-ci reçoit un jeton neuf.
+    res.cookie('authToken', generateToken(user.id, user.tokenVersion), cookieOptions);
+    await logAudit(req, 'TOTP_ENABLED', 'CRITICAL', cibleCompte(user));
+    await emailService.sendTotpChanged(user, { actif: true });
+
+    res.json({ success: true, message: 'Double authentification activée.', data: { recoveryCodes: codes } });
+});
+
+// Sans second facteur actif, retire seulement un secret resté en attente.
+const disableTotp = asyncHandler(async (req, res) => {
+    await confirmPassword(req, req.body?.password, { cible: cibleCompte(req.user), refus: 'double authentification toujours active.' });
+
+    const compte = await prisma.user.findUnique({
+        where: { id: req.user.id },
+        select: { id: true, email: true, firstName: true, totpSecret: true, totpEnabledAt: true, totpLastStep: true },
+    });
+
+    if (compte.totpEnabledAt) {
+        if (await tropDeCodesRefuses(compte.id)) {
+            throw new HttpTooManyRequestsError('Trop de codes refusés, réessayez dans 15 minutes.');
+        }
+
+        if (!await verifierSecondFacteur(compte, req.body ?? {})) {
+            await consignerCodeRefuse(req, compte, req.body?.recoveryCode ? 'CODE_SECOURS_REFUSE' : 'CODE_REFUSE');
+            throw new HttpForbiddenError('Code incorrect : double authentification toujours active.');
+        }
+    }
+
+    await prisma.$transaction([
+        prisma.user.update({ where: { id: compte.id }, data: { totpSecret: null, totpEnabledAt: null, totpLastStep: null } }),
+        prisma.totpRecoveryCode.deleteMany({ where: { userId: compte.id } }),
+    ]);
+
+    if (compte.totpEnabledAt) {
+        await logAudit(req, 'TOTP_DISABLED', 'CRITICAL', cibleCompte(compte));
+        await emailService.sendTotpChanged(compte, { actif: false });
+    }
+
+    res.json({ success: true, message: 'Double authentification désactivée.' });
+});
+
+// Generer un token JWT (avec version pour révocation) et le poser en cookie HttpOnly
+async function ouvrirSession(req, res, user) {
     const token = generateToken(user.id, user.tokenVersion);
     warnIfCrossSite(req);
     res.cookie('authToken', token, cookieOptions);
-
-    if (user.role === 'ADMIN') await consignerConnexionAdmin(req, user);
 
     res.json({
         success: true,
@@ -264,7 +418,7 @@ const login = asyncHandler(async (req, res) => {
             },
         }
     });
-});
+}
 
 const MON_COMPTE = {
     id: true,
@@ -277,6 +431,7 @@ const MON_COMPTE = {
     emailVerified: true,
     // L'espace adhérent affiche et bascule ce réglage depuis sa fiche
     newsletterOptIn: true,
+    totpEnabledAt: true,
     createdAt: true,
     updatedAt: true,
 };
@@ -938,5 +1093,9 @@ export {
     confirmEmail,
     resendConfirmationEmail,
     forgotPassword,
-    resetPassword
+    resetPassword,
+    loginTotp,
+    setupTotp,
+    enableTotp,
+    disableTotp
 };

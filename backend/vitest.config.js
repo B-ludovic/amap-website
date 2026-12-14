@@ -23,6 +23,8 @@ export const envDeTest = {
   PUBLIC_API_URL: 'https://api.auxptitspois.test/api',
   // Le laissez-passer du webhook Brevo, sans lequel la route refuse tout.
   BREVO_WEBHOOK_SECRET: 'secret-de-webhook-sans-valeur-hors-de-cette-suite',
+  // Clé des seconds facteurs : 64 caractères hexadécimaux.
+  TOTP_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
   // Le laissez-passer de l'horloge externe des jobs.
   JOBS_SECRET: 'secret-des-jobs-sans-valeur-hors-de-cette-suite',
 };

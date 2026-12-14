@@ -6,6 +6,8 @@ import { safeMessage } from '../utils/safeMessage.js';
 
 const SEUIL_ECHECS = 5;
 const HEURE_MS = 60 * 60 * 1000;
+const SEUIL_CODES_REFUSES = 5;
+const QUART_D_HEURE_MS = 15 * 60 * 1000;
 
 // Personne n'est connecté : l'auteur d'un échec est anonyme, pas « système ».
 const anonyme = (req) => ({ ip: req.ip, socket: req.socket, user: { email: 'anonyme' } });
@@ -41,6 +43,21 @@ export async function consignerEchecDeConnexion(req, user) {
 
 export async function consignerConnexionAdmin(req, user) {
   await logAudit({ ip: req.ip, socket: req.socket, user }, 'ADMIN_LOGIN', 'IMPORTANT', { type: 'User', id: user.id, label: user.email });
+}
 
-  enArrierePlan(() => emailService.sendAdminLoginNotice(user, { ip: req.ip }), 'avis de connexion non envoyé');
+// Au mot de passe accepté : avec un second facteur, le courriel part avant le code.
+export function prevenirConnexionAdmin(req, user, { codeDemande = false } = {}) {
+  enArrierePlan(() => emailService.sendAdminLoginNotice(user, { ip: req.ip, codeDemande }), 'avis de connexion non envoyé');
+}
+
+/* Seul qui a le mot de passe atteint l'étape du code : ce plafond par compte ne
+   donne à personne d'autre le moyen de bloquer un admin. */
+export const tropDeCodesRefuses = async (userId) => await prisma.auditLog.count({
+  where: { action: 'FAILED_TOTP', targetId: userId, createdAt: { gte: new Date(Date.now() - QUART_D_HEURE_MS) } },
+}) >= SEUIL_CODES_REFUSES;
+
+// req.user absent à la connexion : l'auteur est alors anonyme.
+export async function consignerCodeRefuse(req, user, motif) {
+  const auteur = req.user ? req : anonyme(req);
+  await logAudit(auteur, 'FAILED_TOTP', 'CRITICAL', { type: 'User', id: user.id, label: user.email }, null, motif);
 }

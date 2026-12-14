@@ -13,9 +13,15 @@ import {
   confirmEmail,
   resendConfirmationEmail,
   forgotPassword,
-  resetPassword
+  resetPassword,
+  loginTotp,
+  setupTotp,
+  enableTotp,
+  disableTotp
 } from '../controllers/auth.controller.js';
 import { authMiddleware } from '../middlewares/auth.middleware.js';
+import { adminOnly } from '../middlewares/role.middleware.js';
+import { adminLimiter } from '../middlewares/rateLimit.middleware.js';
 
 const router = express.Router();
 
@@ -24,6 +30,12 @@ router.post('/register', register);
 
 // Route de connexion
 router.post('/login', login);
+router.post('/login/totp', loginTotp);
+
+// Double authentification, au choix de chaque admin ; le retrait reste ouvert à un compte rétrogradé.
+router.post('/totp/setup', authMiddleware, adminOnly, adminLimiter, setupTotp);
+router.post('/totp/enable', authMiddleware, adminOnly, adminLimiter, enableTotp);
+router.post('/totp/disable', authMiddleware, disableTotp);
 
 /* Confirmation de l'email — en POST, et non en GET.
    Le lien du message ouvre une page du site, pas cette route. Mais certaines

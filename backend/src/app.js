@@ -240,6 +240,8 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/forgot-password', authLimiter);
 app.use('/api/auth/me/email', authLimiter);
+// /api/auth/login couvre déjà /login/totp : même compteur que le mot de passe.
+app.use('/api/auth/totp', authLimiter);
 app.use('/api/auth/register', publicLimiter);
 app.use('/api/auth/resend-confirmation', publicLimiter);
 app.use('/api/auth/confirm-email-change', publicLimiter);

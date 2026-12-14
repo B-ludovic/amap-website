@@ -49,6 +49,18 @@ if (missingMail.length > 0) {
   console.warn('   Aucun email ne sera envoyé. Voir .env.example pour les récupérer.');
 }
 
+/* Clé des seconds facteurs. Sans elle, un admin qui a activé la double
+   authentification ne peut plus se connecter : la production refuse de démarrer
+   plutôt que de l'enfermer dehors. */
+if (!/^[0-9a-f]{64}$/i.test(process.env.TOTP_ENCRYPTION_KEY ?? '')) {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('❌ TOTP_ENCRYPTION_KEY manquante ou invalide (64 caractères hexadécimaux attendus).');
+    console.error('   Le serveur refuse de démarrer : les admins en double authentification resteraient dehors.');
+    process.exit(1);
+  }
+  console.warn('⚠️  TOTP_ENCRYPTION_KEY manquante ou invalide : la double authentification est indisponible.');
+}
+
 /* Secret du webhook Brevo. Son absence ne casse rien de visible — le site
    envoie ses emails exactement comme avant — mais la route refuse alors tous
    les appels, et plus aucun rebond ne remonte : les adresses mortes
