@@ -48,7 +48,7 @@ export function closeEmailTransport() {
   transporter.close();
 }
 
-const EMAIL_FROM = process.env.EMAIL_FROM || 'Aux P\'tits Pois <noreply@auxptitspois.fr>';
+const EMAIL_FROM = process.env.EMAIL_FROM || 'Aux P\'tits Pois <contact@auxptitspois.fr>';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
   '&': '&amp;',
