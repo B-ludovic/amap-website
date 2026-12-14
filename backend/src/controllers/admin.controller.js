@@ -628,6 +628,7 @@ const getAllUsers = asyncHandler(async (req, res) => {
         phone: true,
         role: true,
         emailVerified: true,
+        totpEnabledAt: true,
         createdAt: true,
         updatedAt: true,
         producer: { select: { id: true, name: true } },
@@ -783,6 +784,55 @@ const changeUserRole = asyncHandler(async (req, res) => {
     message: 'Rôle modifié avec succès',
     data: { user: updatedUser }
   });
+});
+
+/* RETIRER LE SECOND FACTEUR D'UN AUTRE COMPTE
+   Téléphone perdu, ou téléphone d'un intrus attaché au compte. Le sien se retire
+   depuis « Mon compte », où le code est demandé : sinon un mot de passe volé
+   suffirait à l'enlever. */
+const resetUserTotp = asyncHandler(async (req, res) => {
+  const { userId } = req.params;
+
+  if (userId === req.user.id) {
+    throw new HttpBadRequestError('Retirez votre propre double authentification depuis « Mon compte » : le code de votre application y est demandé.');
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, firstName: true, totpSecret: true, totpEnabledAt: true }
+  });
+
+  if (!user) {
+    throw new HttpNotFoundError('Utilisateur introuvable');
+  }
+
+  if (!user.totpEnabledAt && !user.totpSecret) {
+    throw new HttpConflictError('Ce compte n\'a pas de double authentification.');
+  }
+
+  const cible = { type: 'USER', id: userId, label: user.email };
+
+  await confirmPassword(req, req.body?.password, {
+    cible,
+    details: { geste: 'TOTP_RESET_BY_ADMIN' },
+    refus: 'la double authentification n\'a pas été retirée'
+  });
+
+  // Les sessions tombent avec le facteur : celle d'un intrus comprise.
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: userId },
+      data: { totpSecret: null, totpEnabledAt: null, totpLastStep: null, tokenVersion: { increment: 1 } }
+    }),
+    prisma.totpRecoveryCode.deleteMany({ where: { userId } })
+  ]);
+
+  await logAudit(req, 'TOTP_RESET_BY_ADMIN', 'CRITICAL', cible);
+  if (user.totpEnabledAt) {
+    await emailService.sendTotpChanged(user, { actif: false, par: req.user });
+  }
+
+  res.json({ success: true, message: 'Double authentification retirée' });
 });
 
 // SUPPRIMER UN UTILISATEUR (SOFT DELETE) 
@@ -1320,6 +1370,7 @@ export {
   getAllUsers,
   getUserDirectory,
   changeUserRole,
+  resetUserTotp,
   deleteUser,
   createBlogPost,
   updateBlogPost,

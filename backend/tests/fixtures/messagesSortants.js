@@ -62,6 +62,10 @@ export function messagesSortants(emails) {
       envoyer: () => emails.sendTotpChanged(adherente, { actif: false }),
     },
     {
+      nom: 'double authentification retirée par un admin', methode: 'sendTotpChanged', kind: 'TOTP_CHANGED', public: 'adherent',
+      envoyer: () => emails.sendTotpChanged(adherente, { actif: false, par: { firstName: 'Awa', lastName: 'Diallo' } }),
+    },
+    {
       nom: 'nouvelle adresse à confirmer', methode: 'sendEmailChangeConfirmation', kind: 'EMAIL_CHANGE_CONFIRMATION', public: 'adherent',
       envoyer: () => emails.sendEmailChangeConfirmation(adherente, 'camille.nouvelle@example.org', 'jeton-de-test'),
     },

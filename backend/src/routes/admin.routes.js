@@ -12,6 +12,7 @@ import {
   getAllUsers,
   getUserDirectory,
   changeUserRole,
+  resetUserTotp,
   deleteUser,
   getExampleStats,
   deleteAllExamples,
@@ -47,6 +48,7 @@ router.delete('/products/:id', deleteProduct);
 router.get('/users', getAllUsers);
 router.get('/users/directory', getUserDirectory);
 router.put('/users/:userId/role', changeUserRole);
+router.delete('/users/:userId/totp', resetUserTotp);
 router.delete('/users/:userId', deleteUser);
 
 // GESTION DES THÈMES SAISONNIERS

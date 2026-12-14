@@ -243,6 +243,14 @@ export const admin = {
       });
     },
 
+    resetTotp: async (userId, password) => {
+      return fetchAPI(`/admin/users/${userId}/totp`, {
+        method: 'DELETE',
+        body: { password },
+        requiresAuth: true,
+      });
+    },
+
     delete: async (userId, password) => {
       return fetchAPI(`/admin/users/${userId}`, {
         method: 'DELETE',

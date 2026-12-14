@@ -24,6 +24,7 @@ const ACTION_LABELS = {
   TOTP_DISABLED:                'Double authentification retirée',
   FAILED_TOTP:                  'Code de vérification refusé',
   TOTP_RECOVERY_CODE_USED:      'Code de secours utilisé',
+  TOTP_RESET_BY_ADMIN:          'Double authentification retirée par un admin',
   CREATE_PRODUCER:              'Ajout producteur',
   DELETE_PRODUCER:              'Suppression producteur',
   CREATE_PRODUCT:               'Ajout produit',

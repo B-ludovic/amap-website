@@ -36,13 +36,13 @@ export async function consignerEchecDeConnexion(req, user) {
     return;
   }
 
-  await logAudit(anonyme(req), 'FAILED_LOGIN', 'IMPORTANT', { type: 'User', id: user.id, label: user.email }, null, 'MOT_DE_PASSE');
+  await logAudit(anonyme(req), 'FAILED_LOGIN', 'IMPORTANT', { type: 'USER', id: user.id, label: user.email }, null, 'MOT_DE_PASSE');
 
   if (user.role === 'ADMIN') enArrierePlan(() => alerterSiInsistance(user), 'alerte d\'échecs non envoyée');
 }
 
 export async function consignerConnexionAdmin(req, user) {
-  await logAudit({ ip: req.ip, socket: req.socket, user }, 'ADMIN_LOGIN', 'IMPORTANT', { type: 'User', id: user.id, label: user.email });
+  await logAudit({ ip: req.ip, socket: req.socket, user }, 'ADMIN_LOGIN', 'IMPORTANT', { type: 'USER', id: user.id, label: user.email });
 }
 
 // Au mot de passe accepté : avec un second facteur, le courriel part avant le code.
@@ -59,5 +59,5 @@ export const tropDeCodesRefuses = async (userId) => await prisma.auditLog.count(
 // req.user absent à la connexion : l'auteur est alors anonyme.
 export async function consignerCodeRefuse(req, user, motif) {
   const auteur = req.user ? req : anonyme(req);
-  await logAudit(auteur, 'FAILED_TOTP', 'CRITICAL', { type: 'User', id: user.id, label: user.email }, null, motif);
+  await logAudit(auteur, 'FAILED_TOTP', 'CRITICAL', { type: 'USER', id: user.id, label: user.email }, null, motif);
 }

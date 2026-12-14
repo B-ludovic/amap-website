@@ -413,7 +413,8 @@ class EmailService {
     }, { kind: 'ADMIN_LOGIN_NOTICE', ref: user.id });
   }
 
-  async sendTotpChanged(user, { actif, le = new Date() }) {
+  // par : l'admin qui a retiré le second facteur d'un autre compte.
+  async sendTotpChanged(user, { actif, par = null, le = new Date() }) {
     const titre = actif ? 'Double authentification activée' : 'Double authentification désactivée';
 
     return this.#send({
@@ -428,6 +429,11 @@ class EmailService {
             <p>La double authentification a été activée sur votre compte Aux P'tits Pois le ${dateEtHeure(le)}. À chaque connexion, le code de votre application d'authentification vous sera demandé après le mot de passe.</p>
             <p>Gardez vos codes de secours en lieu sûr : chacun sert une fois, le jour où vous n'avez plus votre téléphone.</p>
             <div class="warning"><strong>Si ce n'était pas vous :</strong> quelqu'un a ouvert votre compte et y a attaché son propre téléphone. Prévenez sans attendre un autre administrateur, qui peut retirer ce second facteur, puis <a href="${process.env.FRONTEND_URL}/auth/forgot-password">changez votre mot de passe</a>.</div>
+            <p>L'équipe Aux P'tits Pois</p>`
+          : par ? `
+            <p>Bonjour ${escapeHtml(user.firstName)},</p>
+            <p>${escapeHtml(par.firstName)} ${escapeHtml(par.lastName)}, administrateur, a retiré la double authentification de votre compte Aux P'tits Pois le ${dateEtHeure(le)}. Vos sessions ouvertes ont été fermées, et la connexion ne demande plus que le mot de passe. Vous pouvez la réactiver depuis « Mon compte ».</p>
+            <div class="warning"><strong>Si vous ne l'avez pas demandé :</strong> prévenez sans attendre les autres administrateurs, un compte administrateur sert peut-être à affaiblir le vôtre. Puis réactivez la double authentification.</div>
             <p>L'équipe Aux P'tits Pois</p>`
           : `
             <p>Bonjour ${escapeHtml(user.firstName)},</p>

@@ -62,10 +62,24 @@ describe('Connexion', () => {
 describe('Journal', () => {
   const journal = lire('src/app/admin/journal/page.js');
 
-  it.each(['FAILED_LOGIN', 'ADMIN_LOGIN', 'TOTP_ENABLED', 'TOTP_DISABLED', 'FAILED_TOTP', 'TOTP_RECOVERY_CODE_USED'])(
+  it.each(['FAILED_LOGIN', 'ADMIN_LOGIN', 'TOTP_ENABLED', 'TOTP_DISABLED', 'FAILED_TOTP', 'TOTP_RECOVERY_CODE_USED', 'TOTP_RESET_BY_ADMIN'])(
     'nomme %s',
     (action) => {
       expect(journal).toMatch(new RegExp(`${action}: +'`));
     },
   );
+});
+
+describe('Fiche utilisateur', () => {
+  const fiche = lire('src/app/admin/utilisateurs/page.js');
+
+  it('retire le second facteur d\'un autre compte, jamais du sien', () => {
+    expect(fiche).toContain("Boolean(selected?.totpEnabledAt) && selected?.id !== moi?.id");
+    expect(fiche).toContain('{totpRetirable && ( <button type="button" className="admin-btn-ghost" onClick={handleResetTotp} disabled={!password}>');
+  });
+
+  it('envoie le mot de passe de l\'admin', () => {
+    expect(fiche).toContain('api.admin.users.resetTotp(user.id, motDePasse)');
+    expect(lire('src/lib/api.js')).toContain("fetchAPI(`/admin/users/${userId}/totp`, { method: 'DELETE', body: { password }, requiresAuth: true, })");
+  });
 });

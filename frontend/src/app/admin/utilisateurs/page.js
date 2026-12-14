@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import api from '../../../lib/api';
 import { useModal } from '../../../contexts/ModalContext';
+import { useAuth } from '../../../contexts/AuthContext';
 import AdminModal from '../../../components/admin/AdminModal';
 import AdminPagination from '../../../components/admin/AdminPagination';
 import { monthYear, longDate, phone, plural } from '../../../lib/format';
@@ -28,6 +29,7 @@ function roleOf(value) {
 
 export default function AdminUsersPage() {
   const { showConfirm, showSuccess, showError } = useModal();
+  const { user: moi } = useAuth();
 
   const [users, setUsers] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, page: 1, totalPages: 1 });
@@ -133,7 +135,27 @@ export default function AdminUsersPage() {
     );
   };
 
+  const handleResetTotp = () => {
+    const user = selected;
+    const motDePasse = password;
+    showConfirm(
+      'Retirer la double authentification',
+      `Retirer la double authentification de ${user.firstName} ${user.lastName} ? Ses sessions ouvertes sont fermées, son mot de passe suffira à se reconnecter. Un courriel le prévient en vous nommant.`,
+      async () => {
+        try {
+          await api.admin.users.resetTotp(user.id, motDePasse);
+          showSuccess('Double authentification retirée', `${user.firstName} ${user.lastName} se reconnecte avec son mot de passe et peut la réactiver depuis « Mon compte ».`);
+          closeUser();
+          fetchUsers({ search, role, page });
+        } catch (error) {
+          showError('Erreur', error.message);
+        }
+      }
+    );
+  };
+
   const isProducer = selected?.role === 'PRODUCER';
+  const totpRetirable = Boolean(selected?.totpEnabledAt) && selected?.id !== moi?.id;
 
   const changeFilter = (setter) => (event) => {
     setter(event.target.value);
@@ -255,6 +277,14 @@ export default function AdminUsersPage() {
               <dt className="def-label">Abonnements</dt>
               <dd className="def-value def-value-mono">{selected._count?.subscriptions ?? 0}</dd>
             </div>
+            {(selected.role === 'ADMIN' || selected.totpEnabledAt) && (
+              <div className="def-row">
+                <dt className="def-label">Double authentification</dt>
+                <dd className="def-value def-value-mono">
+                  {selected.totpEnabledAt ? `Active depuis le ${longDate(selected.totpEnabledAt)}` : 'Non'}
+                </dd>
+              </div>
+            )}
           </dl>
 
           {isProducer ? (
@@ -294,8 +324,8 @@ export default function AdminUsersPage() {
               aria-describedby="admin-user-password-hint"
             />
             <p id="admin-user-password-hint" className="admin-user-password-hint">
-              Demandé pour changer le rôle ou supprimer le compte. Le journal garde la trace
-              des refus.
+              Demandé pour changer le rôle{totpRetirable && ', retirer la double authentification'} ou
+              supprimer le compte. Le journal garde la trace des refus.
             </p>
           </div>
 
@@ -313,6 +343,11 @@ export default function AdminUsersPage() {
             {!selected.emailVerified && (
               <button type="button" className="admin-btn-ghost" onClick={handleResendVerification}>
                 Renvoyer l&apos;email de vérification
+              </button>
+            )}
+            {totpRetirable && (
+              <button type="button" className="admin-btn-ghost" onClick={handleResetTotp} disabled={!password}>
+                Retirer la double authentification
               </button>
             )}
             <span className="admin-modal-actions-end">

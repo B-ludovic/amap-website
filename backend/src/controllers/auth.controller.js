@@ -283,7 +283,7 @@ const login = asyncHandler(async (req, res) => {
     await ouvrirSession(req, res, user);
 });
 
-const cibleCompte = (user) => ({ type: 'User', id: user.id, label: user.email });
+const cibleCompte = (user) => ({ type: 'USER', id: user.id, label: user.email });
 
 // Connexion, seconde étape : le code de l'application, ou un code de secours.
 const loginTotp = asyncHandler(async (req, res) => {
