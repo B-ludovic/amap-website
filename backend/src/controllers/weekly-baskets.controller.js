@@ -17,6 +17,7 @@ import {
 import { logAudit } from '../services/audit.service.js';
 import { getUtcDayBounds } from '../utils/closurePeriod.js';
 import { WeeklyBasketSchema, UpdateWeeklyBasketSchema } from '../utils/validation.schemas.js';
+import { normalizeProductName } from '../utils/normalize.js';
 import {
   reserverNotification,
   destinatairesRestants,
@@ -522,7 +523,7 @@ const addProductToBasket = asyncHandler(async (req, res) => {
     data: {
       weeklyBasketId: id,
       productId: productId || null,
-      customProductName: customProductName?.trim() || null,
+      customProductName: normalizeProductName(customProductName) || null,
       ...(sizes && { basketSizes: sizes })
     },
     include: {
@@ -560,7 +561,7 @@ const updateBasketProduct = asyncHandler(async (req, res) => {
     where: { id: itemId },
     data: {
       productId: productId || null,
-      customProductName: customProductName?.trim() || null,
+      customProductName: normalizeProductName(customProductName) || null,
       ...(sizes && { basketSizes: sizes })
     },
     include: {

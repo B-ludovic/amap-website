@@ -26,6 +26,16 @@ const normalizeTitleCase = (str) => {
     .join(' ');
 };
 
+// Normalise un nom de produit : espaces resserrés, première lettre en majuscule.
+// Le reste garde la saisie, pour les noms propres et sigles.
+// Ex: "champignon  de Paris" → "Champignon de Paris"
+
+const normalizeProductName = (str) => {
+  if (!str) return str;
+  const s = str.replace(/\s+/g, ' ').trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
 // Normalise un email : sans espaces autour, tout en minuscules.
 // RegisterSchema écrit déjà l'email sous cette forme en base ; toute lecture par
 // email doit donc appliquer exactement la même transformation, sinon un clavier
@@ -52,4 +62,11 @@ const normalizePhone = (str) => {
   return national.match(/\d{2}/g).join(' ');
 };
 
-export { normalizeFirstName, normalizeLastName, normalizeTitleCase, normalizeEmail, normalizePhone };
+export {
+  normalizeFirstName,
+  normalizeLastName,
+  normalizeTitleCase,
+  normalizeProductName,
+  normalizeEmail,
+  normalizePhone
+};

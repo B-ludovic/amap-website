@@ -182,3 +182,20 @@ describe('Un produit n\'entre qu\'une fois dans le panier', () => {
     expect((await ajouter()).statut).toBe(201);
   });
 });
+
+describe('Un nom écrit à la main', () => {
+  it('prend une majuscule à l\'ajout comme à la modification, le reste tel que tapé', async () => {
+    const ajout = await appel('POST', `/weekly-baskets/${panier.id}/products`, {
+      body: { customProductName: '  radis   noir ', basketSizes: ['SMALL'] },
+    });
+    expect(ajout.statut).toBe(201);
+    expect(ajout.corps.data.customProductName).toBe('Radis noir');
+
+    const modif = await appel('PUT', `/weekly-baskets/${panier.id}/products/${ajout.corps.data.id}`, {
+      body: { customProductName: 'champignon de Paris', basketSizes: ['SMALL'] },
+    });
+    expect(modif.statut).toBe(200);
+    const enBase = await prisma.weeklyBasketItem.findUnique({ where: { id: ajout.corps.data.id } });
+    expect(enBase.customProductName).toBe('Champignon de Paris');
+  });
+});
