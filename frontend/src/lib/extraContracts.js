@@ -43,6 +43,10 @@ export const cancelledNote = (order) => `Votre contrat n° ${order.number} a ét
 
 export const rejectedNote = (order) => `Votre commande du ${dayMonthYearLong(order.createdAt)} n’a pas été retenue.`;
 
+export const REOPENED_AVAILABILITY = 'Contrat à corriger';
+export const reopenedCardNote = (order) => `Votre contrat n° ${order.number} vous est renvoyé en correction : modifiez-le, puis signez-le à nouveau.`;
+export const reopenedPageNote = (order) => `Votre contrat n° ${order.number} vous est renvoyé en correction : vos quantités sont reprises. Modifiez-les, relisez votre contrat, puis signez-le à nouveau ; il garde son numéro et prend les prix du jour.`;
+
 // Une saison ouverte se nomme à la suite de sa disponibilité.
 const withSeason = (season, ...parts) => [season?.label, ...parts].filter(Boolean).join(' · ') || null;
 
@@ -77,6 +81,15 @@ function itemView({ slug, label, contactRequired, myRequest, season, myOrder }, 
   // Le serveur ne renvoie qu'un accord valable : celui de la saison ouverte, ou de la prochaine.
   if (status === 'APPROVED') {
     if (!season) return { ...view, action: 'APPROVED', text: APPROVED_WAITING };
+    if (myOrder?.status === 'REOPENED') {
+      return {
+        ...view,
+        availability: REOPENED_AVAILABILITY,
+        action: 'REOPENED',
+        text: withSeason(season, reopenedCardNote(myOrder)),
+        href: orderPage(slug),
+      };
+    }
     return {
       ...view,
       availability,

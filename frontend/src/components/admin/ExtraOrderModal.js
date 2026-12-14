@@ -5,6 +5,7 @@ import api from '../../lib/api';
 import { useModal } from '../../contexts/ModalContext';
 import AdminModal from './AdminModal';
 import ExtraOrderCancelModal from './ExtraOrderCancelModal';
+import ExtraOrderReopenModal from './ExtraOrderReopenModal';
 import ExtraPaymentCorrectionModal from './ExtraPaymentCorrectionModal';
 import { dayMonthYear, phone, time } from '../../lib/format';
 import { deliveryDay, euroCents, orderStatusLine } from '../../lib/extraContractSeasons';
@@ -42,6 +43,7 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [correction, setCorrection] = useState(null);
   const [cancelling, setCancelling] = useState(false);
+  const [reopening, setReopening] = useState(false);
 
   // Seule une commande d'avant la signature attend encore l'équipe.
   const pending = order.status === 'PENDING';
@@ -137,6 +139,12 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
         {order.status === 'CANCELLED' && (
           <p className="admin-order-pending">
             Contrat annulé : ses règlements attendus sont annulés ; ceux en main, remis ou reçus se règlent à la main.
+          </p>
+        )}
+
+        {order.status === 'REOPENED' && (
+          <p className="admin-order-pending">
+            Contrat renvoyé en correction : l’adhérent le modifie et le signe à nouveau ; ses règlements naîtront à sa signature.
           </p>
         )}
 
@@ -277,16 +285,23 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
           )
         )}
 
-        {order.status === 'ACCEPTED' && (
+        {['ACCEPTED', 'REOPENED'].includes(order.status) && (
           <div className="admin-modal-actions">
-            <button
-              type="button"
-              className="admin-btn-ghost"
-              onClick={() => api.extraContractSeasons.downloadOrderContract(season.id, order)
-                .catch((error) => showError('Erreur', error.message))}
-            >
-              Télécharger le contrat
-            </button>
+            {order.status === 'ACCEPTED' && (
+              <>
+                <button
+                  type="button"
+                  className="admin-btn-ghost"
+                  onClick={() => api.extraContractSeasons.downloadOrderContract(season.id, order)
+                    .catch((error) => showError('Erreur', error.message))}
+                >
+                  Télécharger le contrat
+                </button>
+                <button type="button" className="admin-btn-ghost" onClick={() => setReopening(true)} disabled={busy}>
+                  Renvoyer en correction
+                </button>
+              </>
+            )}
             <span className="admin-modal-actions-end">
               <button type="button" className="admin-btn-danger" onClick={() => setCancelling(true)} disabled={busy}>
                 Annuler le contrat
@@ -304,6 +319,19 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
           onCancelled={(message) => {
             setCancelling(false);
             showSuccess('Contrat annulé', message);
+            onChanged();
+          }}
+        />
+      )}
+
+      {reopening && (
+        <ExtraOrderReopenModal
+          seasonId={season.id}
+          order={order}
+          onClose={() => setReopening(false)}
+          onReopened={(message) => {
+            setReopening(false);
+            showSuccess('Contrat renvoyé en correction', message);
             onChanged();
           }}
         />

@@ -1144,6 +1144,11 @@ const api = {
       body: { password },
       requiresAuth: true,
     }),
+    reopenOrder: async (id, orderId, password) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/reopen`, {
+      method: 'POST',
+      body: { password },
+      requiresAuth: true,
+    }),
 
     /* Pointer un règlement : un pas en avant sans rien, toute autre destination
        avec le mot de passe de la session. */

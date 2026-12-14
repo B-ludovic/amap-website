@@ -15,6 +15,7 @@ import {
   ExtraContractOrderAcceptSchema,
   ExtraContractOrderCancelSchema,
   ExtraContractOrderDecisionSchema,
+  ExtraContractOrderReopenSchema,
   ExtraContractPaymentUpdateSchema,
 } from '../utils/validation.schemas.js';
 
@@ -34,6 +35,7 @@ const COMMANDE = {
   processedAt: true,
   signedAt: true,
   cancelledAt: true,
+  reopenedAt: true,
   userId: true,
   user: { select: { firstName: true, lastName: true, email: true, phone: true } },
   season: {
@@ -41,7 +43,7 @@ const COMMANDE = {
       id: true,
       label: true,
       chequePayee: true,
-      contract: { select: { label: true } },
+      contract: { select: { label: true, slug: true } },
       producer: { select: { name: true, address: true, postalCode: true, city: true, email: true } },
     },
   },
@@ -252,6 +254,9 @@ const pasAnnulable = (status) => new HttpConflictError(status === 'CANCELLED'
   ? 'Ce contrat est déjà annulé'
   : 'Seul un contrat validé s\'annule');
 
+// Un contrat en correction s'annule comme un contrat validé : sinon, jamais signé à nouveau, il le resterait.
+const ANNULABLES = ['ACCEPTED', 'REOPENED'];
+
 /* ANNULATION D'UN CONTRAT SIGNÉ (ADMIN), à tout moment, avec le mot de passe :
    les règlements attendus passent annulés, ceux en main, remis ou reçus restent
    tels quels ; l'accord de la saison tombe, l'adhérent refera une demande. */
@@ -263,7 +268,7 @@ export const cancelSeasonOrder = asyncHandler(async (req, res) => {
     select: { id: true, status: true, userId: true, user: { select: { email: true } } },
   });
   if (!visee) throw new HttpNotFoundError('Commande introuvable');
-  if (visee.status !== 'ACCEPTED') throw pasAnnulable(visee.status);
+  if (!ANNULABLES.includes(visee.status)) throw pasAnnulable(visee.status);
 
   await confirmPassword(req, password, {
     cible: cible(visee),
@@ -273,9 +278,11 @@ export const cancelSeasonOrder = asyncHandler(async (req, res) => {
   });
 
   const { annules, accordRetire } = await prisma.$transaction(async (tx) => {
+    // Même verrou que la signature : un contrat en correction ne se signe pas pendant qu'on l'annule.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`extra-contract-order-${visee.userId}`}))`;
     const maintenant = new Date();
     const { count } = await tx.extraContractOrder.updateMany({
-      where: { id: visee.id, status: 'ACCEPTED' },
+      where: { id: visee.id, status: { in: ANNULABLES } },
       data: { status: 'CANCELLED', cancelledAt: maintenant },
     });
     if (!count) {
@@ -313,6 +320,102 @@ export const cancelSeasonOrder = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     message: `Contrat annulé : n° ${commande.number}.`,
+    data: { id: commande.id, status: commande.status, number: commande.number },
+  });
+});
+
+const PAS_RENVOYABLE = {
+  REOPENED: 'Ce contrat est déjà en correction',
+  SAISON: 'La saison n\'est plus ouverte : ce contrat ne peut plus être corrigé en ligne',
+  LIVRAISON: 'Une livraison de ce contrat est passée : il ne se renvoie plus en correction',
+  POINTE: 'Un règlement de ce contrat est déjà pointé : corrigez-le d\'abord, ou annulez le contrat',
+};
+
+const pasRenvoyable = (raison) => new HttpConflictError(PAS_RENVOYABLE[raison] ?? 'Seul un contrat validé se renvoie en correction');
+
+// Ce qui empêche le renvoi, ou null, lu avant le mot de passe ; la transaction relit le statut et les règlements.
+function obstacleAuRenvoi(commande, now) {
+  if (commande.status !== 'ACCEPTED') return commande.status;
+  if (commande.season.status !== 'OPEN') return 'SAISON';
+  if (commande.lines.some((ligne) => ligne.date.date <= now)) return 'LIVRAISON';
+  if (commande.payments.some((reglement) => reglement.status !== 'EXPECTED')) return 'POINTE';
+  return null;
+}
+
+const A_RENVOYER = {
+  id: true,
+  status: true,
+  season: { select: { status: true } },
+  lines: { select: { date: { select: { date: true } } } },
+  payments: { select: { status: true } },
+};
+
+/* RENVOI EN CORRECTION (ADMIN), avec le mot de passe : tant que la saison est
+   ouverte, qu'aucune livraison n'est passée et qu'aucun règlement n'est pointé.
+   Le contrat garde son numéro et ses lignes ; ses règlements attendus disparaissent,
+   la nouvelle signature les recrée. L'accord de la saison reste celui de l'équipe. */
+export const reopenSeasonOrder = asyncHandler(async (req, res) => {
+  const { password } = valider(ExtraContractOrderReopenSchema, req.body);
+
+  const visee = await prisma.extraContractOrder.findFirst({
+    where: { id: req.params.orderId, seasonId: req.params.id, ...COMPTE_VIVANT },
+    select: { ...A_RENVOYER, user: { select: { email: true } } },
+  });
+  if (!visee) throw new HttpNotFoundError('Commande introuvable');
+  const obstacle = obstacleAuRenvoi(visee, new Date());
+  if (obstacle) throw pasRenvoyable(obstacle);
+
+  await confirmPassword(req, password, {
+    cible: cible(visee),
+    details: { orderId: visee.id },
+    refus: 'le contrat n\'a pas été renvoyé en correction',
+    action: 'FAILED_EXTRA_CONTRACT_REOPEN_REAUTH',
+  });
+
+  // Une requête à la fois dans la transaction : l'adapter pg n'en accepte pas deux en parallèle.
+  const supprimes = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.extraContractOrder.updateMany({
+      where: { id: visee.id, status: 'ACCEPTED' },
+      data: { status: 'REOPENED', reopenedAt: new Date() },
+    });
+    if (!count) {
+      const { status } = await tx.extraContractOrder.findUnique({ where: { id: visee.id }, select: { status: true } });
+      throw pasRenvoyable(status);
+    }
+
+    const reglements = await tx.extraContractPayment.findMany({
+      where: { orderId: visee.id },
+      select: { id: true, amountCents: true, dueDate: true, dateId: true },
+    });
+    // Un règlement pointé, même entre la lecture d'avant le mot de passe et ici, n'est pas effacé : tout est défait.
+    const { count: effaces } = await tx.extraContractPayment.deleteMany({ where: { orderId: visee.id, status: 'EXPECTED' } });
+    if (effaces !== reglements.length) throw pasRenvoyable('POINTE');
+
+    const dates = await tx.extraContractDate.findMany({
+      where: { id: { in: reglements.map((reglement) => reglement.dateId).filter(Boolean) } },
+      select: { id: true, date: true },
+    });
+    return reglements.map(({ id, amountCents, dueDate, dateId }) => ({
+      id,
+      amountCents,
+      dueDate: dates.find((date) => date.id === dateId)?.date ?? dueDate,
+    }));
+  });
+
+  const commande = await prisma.extraContractOrder.findUnique({ where: { id: visee.id }, select: COMMANDE });
+
+  await logAudit(req, 'REOPEN_EXTRA_CONTRACT_ORDER', 'CRITICAL', cible(commande), {
+    number: commande.number,
+    seasonId: commande.season.id,
+    totalCents: commande.totalCents,
+    paymentMethod: commande.paymentMethod,
+    deletedPayments: supprimes,
+  });
+  await emailService.sendExtraContractOrderReopened(aplatir(commande));
+
+  res.json({
+    success: true,
+    message: `Contrat renvoyé en correction : n° ${commande.number}.`,
     data: { id: commande.id, status: commande.status, number: commande.number },
   });
 });

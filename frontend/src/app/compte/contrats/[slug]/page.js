@@ -15,6 +15,7 @@ import {
   cancelledNote,
   producerLines,
   rejectedNote,
+  reopenedPageNote,
 } from '../../../../lib/extraContracts';
 import { count, deliveryDay, euroCents, groupByFamily } from '../../../../lib/extraContractSeasons';
 import {
@@ -115,7 +116,18 @@ export default function ContratPage() {
     if (!isAuthenticated) return undefined;
     let cancelled = false;
     readAll(slug)
-      .then((next) => { if (!cancelled) setData(next); })
+      .then((next) => {
+        if (cancelled) return;
+        // Un contrat renvoyé en correction rouvre le formulaire tel qu'il était signé.
+        const order = next.contract?.myOrder;
+        if (order?.status === 'REOPENED') {
+          setQuantities(quantitiesFromOrder(order));
+          setPaymentMethod(openMethod(order.paymentMethod));
+          setPaymentCount(order.paymentCount);
+          setNotes(order.notes ?? '');
+        }
+        setData(next);
+      })
       .catch((error) => { if (!cancelled) setFailure(failureOf(error)); });
     return () => { cancelled = true; };
   }, [isAuthenticated, slug]);
@@ -459,6 +471,7 @@ export default function ContratPage() {
             à la signature, c’est votre contrat avec la ferme.
           </p>
           {view.rejected && <p className="extra-order-rejected">{rejectedNote(view.rejected)}</p>}
+          {view.reopened && <p className="extra-order-rejected">{reopenedPageNote(view.reopened)}</p>}
         </div>
 
         <div className="subrequest-layout">

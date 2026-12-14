@@ -3,7 +3,8 @@
    le détail de chaque commande rangé par livraison avec son total, la date du
    2e règlement choisie en acceptant une commande d'avant la signature, 1 à 2
    mois après la première livraison, le pointage des règlements, chaque
-   contrat validé dit payé ou en attente de paiement, et son annulation. */
+   contrat validé dit payé ou en attente de paiement, son annulation et son
+   renvoi en correction. */
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -38,8 +39,8 @@ const commandes = [
 
 describe('Filtres de la liste', () => {
   it('nomment les contrats validés à la signature', () => {
-    expect(ORDER_FILTERS.map((filtre) => filtre.key)).toEqual(['PENDING', 'ACCEPTED', 'CANCELLED', 'REJECTED', 'WITHDRAWN', 'ALL']);
-    expect(ORDER_FILTERS.map((filtre) => filtre.label)).toEqual(['En attente', 'Validées', 'Annulées', 'Refusées', 'Retirées', 'Toutes']);
+    expect(ORDER_FILTERS.map((filtre) => filtre.key)).toEqual(['PENDING', 'ACCEPTED', 'REOPENED', 'CANCELLED', 'REJECTED', 'WITHDRAWN', 'ALL']);
+    expect(ORDER_FILTERS.map((filtre) => filtre.label)).toEqual(['En attente', 'Validées', 'En correction', 'Annulées', 'Refusées', 'Retirées', 'Toutes']);
     expect(ORDER_STATUS.ACCEPTED.label).toBe('Validée');
     expect(ORDER_STATUS.CANCELLED.label).toBe('Annulée');
   });
@@ -57,8 +58,8 @@ describe('Filtres de la liste', () => {
   });
 
   it('comptent chaque statut, zéro compris', () => {
-    expect(orderCounts(commandes)).toEqual({ PENDING: 2, ACCEPTED: 1, CANCELLED: 0, REJECTED: 0, WITHDRAWN: 1, ALL: 4 });
-    expect(orderCounts([])).toEqual({ PENDING: 0, ACCEPTED: 0, CANCELLED: 0, REJECTED: 0, WITHDRAWN: 0, ALL: 0 });
+    expect(orderCounts(commandes)).toEqual({ PENDING: 2, ACCEPTED: 1, REOPENED: 0, CANCELLED: 0, REJECTED: 0, WITHDRAWN: 1, ALL: 4 });
+    expect(orderCounts([])).toEqual({ PENDING: 0, ACCEPTED: 0, REOPENED: 0, CANCELLED: 0, REJECTED: 0, WITHDRAWN: 0, ALL: 0 });
   });
 });
 
@@ -69,7 +70,7 @@ describe('Payée ou en attente de paiement, d\'après le serveur', () => {
   it('badge de la liste : « Payée » en vert, « En attente de paiement » en ambre, rien hors d\'un contrat validé', () => {
     expect(orderPayment(validee(true))).toMatchObject({ label: 'Payée', tone: 'admin-badge-green' });
     expect(orderPayment(validee(false))).toMatchObject({ label: 'En attente de paiement', tone: 'admin-badge-amber' });
-    for (const status of ['PENDING', 'REJECTED', 'WITHDRAWN', 'CANCELLED']) {
+    for (const status of ['PENDING', 'REJECTED', 'WITHDRAWN', 'CANCELLED', 'REOPENED']) {
       expect(orderPayment({ status, paid: true })).toBeNull();
     }
   });
@@ -204,7 +205,7 @@ describe('Contrat annulé par l\'équipe', () => {
   it('la fiche propose l\'annulation sur un contrat validé seulement, et garde ses règlements une fois annulé', () => {
     expect(fiche).toContain("const signed = ['ACCEPTED', 'CANCELLED'].includes(order.status);");
     expect(fiche).toContain('{signed && order.payments.length > 0 && (');
-    expect(fiche).toContain("{order.status === 'ACCEPTED' && ( <div className=\"admin-modal-actions\">");
+    expect(fiche).toContain("{['ACCEPTED', 'REOPENED'].includes(order.status) && ( <div className=\"admin-modal-actions\">");
     expect(fiche).toContain('onClick={() => setCancelling(true)} disabled={busy}> Annuler le contrat </button>');
     expect(fiche).toContain('Contrat annulé : ses règlements attendus sont annulés ; ceux en main, remis ou reçus se règlent à la main.');
     expect(fiche).toContain("showSuccess('Contrat annulé', message);");
@@ -217,6 +218,38 @@ describe('Contrat annulé par l\'équipe', () => {
     expect(fenetre).toContain('Ses règlements attendus passent « Annulé ». Ceux déjà en main, remis à la ferme ou reçus restent tels quels : leur sort se règle à la main, depuis « Corriger ». L’adhérent est prévenu par email, sans motif ; son accord pour cette saison tombe, il pourra faire une nouvelle demande. L’annulation ne se défait pas.');
     expect(fenetre).toContain('Votre mot de passe');
     expect(fenetre).toContain("{busy ? 'Annulation…' : 'Annuler le contrat'}");
+    expect(fenetre).toContain('Garder le contrat');
+    expect(fenetre).toContain('disabled={busy || !password}');
+  });
+});
+
+describe('Contrat renvoyé en correction', () => {
+  const lire = (chemin) => readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  const fiche = lire('src/components/admin/ExtraOrderModal.js');
+  const fenetre = lire('src/components/admin/ExtraOrderReopenModal.js');
+
+  it('badge « En correction » en ambre, son filtre, et « Statut » donne le jour du renvoi, jamais « payée »', () => {
+    expect(ORDER_STATUS.REOPENED).toEqual({ label: 'En correction', tone: 'admin-badge-amber' });
+    const rouverte = { status: 'REOPENED', paid: true, processedAt: '2026-12-01T11:00:00.000Z', reopenedAt: '2026-12-14T11:00:00.000Z' };
+    expect(orderStatusLine(rouverte)).toBe('En correction depuis le 14 déc. 2026');
+    expect(filterOrders([{ id: 'a', status: 'ACCEPTED' }, rouverte], 'REOPENED')).toEqual([rouverte]);
+  });
+
+  it('la fiche propose le renvoi sur un contrat validé seulement ; en correction, elle le dit et garde l\'annulation', () => {
+    expect(fiche).toContain("{order.status === 'ACCEPTED' && ( <> <button type=\"button\" className=\"admin-btn-ghost\" onClick={() => api.extraContractSeasons.downloadOrderContract(season.id, order) .catch((error) => showError('Erreur', error.message))} > Télécharger le contrat </button> <button type=\"button\" className=\"admin-btn-ghost\" onClick={() => setReopening(true)} disabled={busy}> Renvoyer en correction </button> </> )}");
+    expect(fiche).toContain("{order.status === 'REOPENED' && ( <p className=\"admin-order-pending\"> Contrat renvoyé en correction : l’adhérent le modifie et le signe à nouveau ; ses règlements naîtront à sa signature. </p> )}");
+    expect(fiche).toContain("showSuccess('Contrat renvoyé en correction', message);");
+  });
+
+  it('la fenêtre demande le mot de passe et dit ce que devient le contrat', () => {
+    expect(fenetre).toContain('title="Renvoyer ce contrat en correction ?"');
+    expect(fenetre).toContain('<dt className="def-label">Contrat</dt> <dd className="def-value">{order.number} · {euroCents(order.totalCents)}</dd>');
+    expect(fenetre).toContain('<dt className="def-label">Adhérent</dt> <dd className="def-value">{order.user.firstName} {order.user.lastName}</dd>');
+    expect(fenetre).toContain('L’adhérent retrouve son contrat dans son espace, avec ses quantités, pour le modifier et le signer à nouveau, au prix du jour. Il garde son numéro. Ses règlements attendus sont supprimés : ils seront recréés à la nouvelle signature. L’adhérent est prévenu par email. D’ici là, le contrat n’est plus validé : il ne compte pas dans le récapitulatif de la ferme.');
+    expect(fenetre).toContain('Votre mot de passe');
+    expect(fenetre).toContain("api.extraContractSeasons.reopenOrder(seasonId, order.id, password)");
+    expect(lire('src/lib/api.js')).toContain('reopenOrder: async (id, orderId, password) => fetchAPI(`/extra-contract-seasons/${id}/orders/${orderId}/reopen`, { method: \'POST\', body: { password }, requiresAuth: true, }),');
+    expect(fenetre).toContain("{busy ? 'Renvoi…' : 'Renvoyer en correction'}");
     expect(fenetre).toContain('Garder le contrat');
     expect(fenetre).toContain('disabled={busy || !password}');
   });

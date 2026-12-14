@@ -188,7 +188,11 @@ export function orderPageState({ season, contract, emailVerified, requestRequire
   if (contract?.contactRequired) return { state: 'CONTACT' };
   if (!emailVerified) return { state: 'UNVERIFIED' };
   if (!season.dates.length) return { state: 'NO_DATES' };
-  return { state: 'FORM', ...(order?.status === 'REJECTED' && { rejected: order }) };
+  return {
+    state: 'FORM',
+    ...(order?.status === 'REJECTED' && { rejected: order }),
+    ...(order?.status === 'REOPENED' && { reopened: order }),
+  };
 }
 
 /* Lignes d'une commande regroupées par livraison, dans l'ordre reçu (le serveur

@@ -22,12 +22,15 @@ describe('Libellés des autres contrats', () => {
     expect(journal).toContain("SIGN_EXTRA_CONTRACT_ORDER:         'Contrat signé (autres contrats)'");
     expect(journal).toContain("CANCEL_EXTRA_CONTRACT_ORDER:       'Contrat annulé (autres contrats)'");
     expect(journal).toContain("FAILED_EXTRA_CONTRACT_ORDER_REAUTH: 'Mot de passe refusé (annulation, autres contrats)'");
+    expect(journal).toContain("REOPEN_EXTRA_CONTRACT_ORDER:       'Contrat renvoyé en correction (autres contrats)'");
+    expect(journal).toContain("FAILED_EXTRA_CONTRACT_REOPEN_REAUTH: 'Mot de passe refusé (correction, autres contrats)'");
   });
 
   it('à l\'écran des courriels', () => {
     expect(courriels).toContain("EXTRA_CONTRACT_ORDER_ACCEPTED:    'Commande acceptée (autres contrats)'");
     expect(courriels).toContain("EXTRA_CONTRACT_ORDER_REJECTED:    'Commande refusée (autres contrats)'");
     expect(courriels).toContain("EXTRA_CONTRACT_ORDER_CANCELLED:   'Contrat annulé (autres contrats)'");
+    expect(courriels).toContain("EXTRA_CONTRACT_ORDER_REOPENED:    'Contrat à corriger (autres contrats)'");
     expect(courriels).toContain("EXTRA_CONTRACT_DELIVERY_NOTICE:   'Avis de livraison (autres contrats)'");
     expect(courriels).toContain("EXTRA_CONTRACT_PAYMENT_NOTICE:    'Avis de règlement (autres contrats)'");
     expect(courriels).toContain("EXTRA_CONTRACT_REQUEST_NOTICE:    'Nouvelle demande (autres contrats)'");

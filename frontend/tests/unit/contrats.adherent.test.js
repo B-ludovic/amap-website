@@ -56,4 +56,8 @@ describe('Carte de /compte', () => {
       'Des contrats en plus des légumes, chacun avec son producteur. Faites votre demande : une fois acceptée par l’équipe, vous remplissez votre contrat ici.',
     );
   });
+  it('un contrat renvoyé en correction mène au formulaire par « Corriger mon contrat »', () => {
+    const carte = lire('src/components/account/ExtraContractsCard.js');
+    expect(carte).toContain("{item.action === 'REOPENED' && ( <Link href={item.href} className=\"btn btn-primary account-extra-btn\"> Corriger mon contrat <span className=\"sr-only\"> — {item.label}</span> </Link> )}");
+  });
 });

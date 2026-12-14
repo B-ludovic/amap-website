@@ -322,6 +322,7 @@ model ExtraContractOrder {
   // Case « J'ai lu le contrat et je l'accepte » cochée : le contrat est validé à cet instant.
   signedAt      DateTime?
   cancelledAt   DateTime?
+  reopenedAt    DateTime?
 
   user      User                            @relation(fields: [userId], references: [id], onDelete: Restrict)
   season    ExtraContractSeason             @relation(fields: [seasonId], references: [id], onDelete: Restrict)
@@ -342,6 +343,7 @@ enum ExtraContractOrderStatus {
   REJECTED
   WITHDRAWN
   CANCELLED // contrat validé puis annulé par l'équipe
+  REOPENED  // contrat validé renvoyé en correction : l'adhérent le signe à nouveau
 }
 
 model ExtraContractOrderLine {
@@ -1213,6 +1215,9 @@ enum AuditAction {
   // Annulation d'un contrat signé par l'équipe, mot de passe refusé
   CANCEL_EXTRA_CONTRACT_ORDER
   FAILED_EXTRA_CONTRACT_ORDER_REAUTH
+  // Renvoi en correction d'un contrat signé, mot de passe refusé
+  REOPEN_EXTRA_CONTRACT_ORDER
+  FAILED_EXTRA_CONTRACT_REOPEN_REAUTH
 }
 
 enum AuditSeverity {
@@ -1390,6 +1395,7 @@ enum EmailKind {
   EXTRA_CONTRACT_ORDER_SIGNED
   EXTRA_CONTRACT_ORDER_NOTICE
   EXTRA_CONTRACT_ORDER_CANCELLED
+  EXTRA_CONTRACT_ORDER_REOPENED
 }
 
 

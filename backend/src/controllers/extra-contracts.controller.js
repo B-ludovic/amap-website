@@ -367,7 +367,8 @@ export const previewExtraContractOrder = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { html } });
 });
 
-// SIGNATURE : la case cochée valide le contrat, avec son numéro et ses règlements.
+/* SIGNATURE : la case cochée valide le contrat, avec son numéro et ses règlements.
+   Un contrat renvoyé en correction se signe à nouveau sous son numéro. */
 export const createExtraContractOrder = asyncHandler(async (req, res) => {
   const contrat = await contratDemande(req);
   await verifierEngagement(req, 'Confirmez votre adresse email avant de commander.');
@@ -382,24 +383,36 @@ export const createExtraContractOrder = asyncHandler(async (req, res) => {
 
     const { saison, lignes, totalCents, commandees } = await commandeVerifiee(tx, contrat, userId, saisie);
     const premiereDeLaSaison = saison.dates.reduce((premiere, date) => (date.date < premiere.date ? date : premiere));
-    const { numberPrefix } = await tx.extraContract.findUnique({ where: { id: contrat.id }, select: { numberPrefix: true } });
     const signedAt = new Date();
-
     // processedAt : l'instant où la commande devient le contrat, lu par le PDF et les rappels.
+    const signature = {
+      paymentMethod,
+      paymentCount,
+      notes,
+      totalCents,
+      status: 'ACCEPTED',
+      signedAt,
+      processedAt: signedAt,
+      payments: { create: reglementsALaSignature({ paymentCount, totalCents }, commandees[0]) },
+    };
+
+    const rouvert = await tx.extraContractOrder.findFirst({ where: { userId, seasonId, status: 'REOPENED' }, select: { id: true } });
+    if (rouvert) {
+      return tx.extraContractOrder.update({
+        where: { id: rouvert.id },
+        data: { ...signature, lines: { deleteMany: {}, create: lignes } },
+        select: { id: true },
+      });
+    }
+
+    const { numberPrefix } = await tx.extraContract.findUnique({ where: { id: contrat.id }, select: { numberPrefix: true } });
     return tx.extraContractOrder.create({
       data: {
+        ...signature,
         userId,
         seasonId,
-        paymentMethod,
-        paymentCount,
-        notes,
-        totalCents,
-        status: 'ACCEPTED',
         number: await numberFor(orderNumberPrefix(numberPrefix, premiereDeLaSaison.date)),
-        signedAt,
-        processedAt: signedAt,
         lines: { create: lignes },
-        payments: { create: reglementsALaSignature({ paymentCount, totalCents }, commandees[0]) },
       },
       select: { id: true },
     });

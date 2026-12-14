@@ -1470,6 +1470,29 @@ class EmailService {
     }, { kind: 'EXTRA_CONTRACT_ORDER_CANCELLED', ref: order.id });
   }
 
+  async sendExtraContractOrderReopened(order) {
+    const contrat = order.season.contract.label;
+    const page = `${process.env.FRONTEND_URL}/compte/contrats/${encodeURIComponent(order.season.contract.slug)}`;
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: order.user.email,
+      subject: `${contrat} : votre contrat est à corriger`,
+      html: renderEmail({
+        title: 'Votre contrat est à corriger',
+        content: `
+            <p>Bonjour ${escapeHtml(order.user.firstName)},</p>
+            <p>L'équipe vous renvoie votre contrat n° ${escapeHtml(order.number)} pour <strong>${escapeHtml(order.season.label)}</strong> en correction.</p>
+            <p>Vos quantités sont reprises dans le formulaire : modifiez-les, relisez votre contrat, puis signez-le à nouveau. Il garde son numéro et prend les prix du jour.</p>
+            <p>D'ici là, votre contrat n'est plus validé : ses règlements attendus sont supprimés, ils seront recréés à votre nouvelle signature.</p>
+            ${emailButton(escapeHtml(page), 'Corriger mon contrat')}
+            <p>Une question ? Écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
+            <p>À bientôt,<br>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(order.user.email, 'suite au renvoi en correction de votre contrat'),
+      }),
+    }, { kind: 'EXTRA_CONTRACT_ORDER_REOPENED', ref: order.id });
+  }
+
   // Demandes des autres contrats. Les notes de l'équipe ne partent jamais.
   #pageDuContrat(demande, espace) {
     return escapeHtml(`${process.env.FRONTEND_URL}/${espace}/contrats/${encodeURIComponent(demande.contract.slug)}`);

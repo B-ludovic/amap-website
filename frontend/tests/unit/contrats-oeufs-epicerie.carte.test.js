@@ -288,6 +288,26 @@ describe('Carte des autres contrats', () => {
         .toMatchObject({ action: 'ORDER', href: '/compte/contrats/epicerie' });
       expect(carte({ status: 'APPROVED', createdAt: '2026-12-15T10:00:00.000Z' })).not.toHaveProperty('rejected');
     });
+
+    it('renvoyé en correction, accord tenu : « Contrat à corriger » et le formulaire à rouvrir ; sans accord, la demande', () => {
+      const rouverte = commande('REOPENED', { number: 'EPI-2027-001' });
+      const carte = (myRequest, season = ouverte) => extraContractsView(
+        [contrat('epicerie', 'Contrat épicerie', { season, myRequest, myOrder: rouverte })],
+        EMAIL,
+      ).items[0];
+
+      expect(carte({ status: 'APPROVED', createdAt: '2026-12-08T10:00:00.000Z' })).toEqual({
+        slug: 'epicerie',
+        label: 'Contrat épicerie',
+        availability: 'Contrat à corriger',
+        action: 'REOPENED',
+        text: 'Contrat épicerie 2027 · Votre contrat n° EPI-2027-001 vous est renvoyé en correction : modifiez-le, puis signez-le à nouveau.',
+        href: '/compte/contrats/epicerie',
+      });
+      expect(carte({ status: 'REJECTED', createdAt: '2026-12-08T10:00:00.000Z' }))
+        .toMatchObject({ action: 'INTEREST', text: 'Contrat épicerie 2027 · Votre demande n’a pas été retenue. Vous pouvez en faire une nouvelle.' });
+      expect(carte({ status: 'APPROVED', createdAt: '2026-12-08T10:00:00.000Z' }, null)).toMatchObject({ action: 'APPROVED' });
+    });
   });
 
   it('échec de l\'API : un message, aucun contrat, et pas la phrase qui nomme le partenaire', () => {

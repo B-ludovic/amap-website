@@ -73,6 +73,8 @@ const ACTION_LABELS = {
   FAILED_EXTRA_CONTRACT_PAYMENT_REAUTH: 'Mot de passe refusé (règlement, autres contrats)',
   CANCEL_EXTRA_CONTRACT_ORDER:       'Contrat annulé (autres contrats)',
   FAILED_EXTRA_CONTRACT_ORDER_REAUTH: 'Mot de passe refusé (annulation, autres contrats)',
+  REOPEN_EXTRA_CONTRACT_ORDER:       'Contrat renvoyé en correction (autres contrats)',
+  FAILED_EXTRA_CONTRACT_REOPEN_REAUTH: 'Mot de passe refusé (correction, autres contrats)',
 };
 
 export default function AdminJournalPage() {

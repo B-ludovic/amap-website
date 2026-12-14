@@ -82,6 +82,13 @@ export default function ExtraContractsCard({ contracts, onChange }) {
                   </Link>
                 )}
 
+                {item.action === 'REOPENED' && (
+                  <Link href={item.href} className="btn btn-primary account-extra-btn">
+                    Corriger mon contrat
+                    <span className="sr-only"> — {item.label}</span>
+                  </Link>
+                )}
+
                 {item.action === 'PENDING' && item.href && (
                   <Link href={item.href} className="btn btn-secondary account-extra-btn">
                     Voir ma commande

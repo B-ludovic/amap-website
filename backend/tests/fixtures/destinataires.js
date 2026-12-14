@@ -106,7 +106,7 @@ export const commandeEpicerie = {
     id: 'saison-de-test-0001',
     label: 'Épicerie 2027',
     chequePayee: 'Ferme du test',
-    contract: { label: 'Contrat épicerie' },
+    contract: { label: 'Contrat épicerie', slug: 'epicerie' },
     producer: { name: 'Les Champs du Test', address: '3 chemin du Test', postalCode: '45300', city: 'Testville', email: 'champs@example.invalid' },
   },
   lines: [
