@@ -251,7 +251,7 @@ export default function AdminUsersPage() {
       </div>
 
       {selected && (
-        <AdminModal title="Fiche utilisateur" width="560px" onClose={closeUser}>
+        <AdminModal title="Fiche utilisateur" width="640px" onClose={closeUser}>
           <dl className="def-list admin-def">
             <div className="def-row">
               <dt className="def-label">Nom complet</dt>

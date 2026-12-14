@@ -515,6 +515,19 @@
   font-weight: var(--font-weight-normal);
 }
 
+/* Une adresse email n'a aucune coupure : sans elle, la grille entière s'élargit. */
+.admin-def .def-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .admin-def .def-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}
+
 /* BARRE D'OUTILS DE LISTE */
 
 .admin-toolbar-da {
