@@ -52,7 +52,7 @@ export default function SubscriptionsClient({ pricing, offers, season }) {
         <div className="subs-plans-head">
           <div>
             <div className="eyebrow">Étape 1 · la taille du panier</div>
-            <h2 className="section-display">Deux volumes, un même contenu.</h2>
+            <h2 className="section-display">Petit ou grand, selon votre table.</h2>
           </div>
           <div className="size-switch" role="group" aria-label="Choisir la taille du panier">
             {Object.entries(SIZES).map(([key, value]) => (
