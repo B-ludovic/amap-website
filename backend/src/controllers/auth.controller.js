@@ -16,6 +16,7 @@ import { CguAcceptanceSchema, EmailChangeSchema, PasswordSchema, ProfileSchema, 
 import { CGU_VERSION } from '../config/cgu.js';
 import { logAudit } from '../services/audit.service.js';
 import { envoiPublicRetenu } from '../services/publicEmailGuard.service.js';
+import { consignerConnexionAdmin, consignerEchecDeConnexion } from '../services/loginWatch.service.js';
 import { confirmPassword } from '../services/reauth.service.js';
 import { announceWithdrawal, releaseUpcomingShifts } from '../services/shiftRelease.service.js';
 import { revokeProducerAccess } from '../services/producerAccess.service.js';
@@ -223,12 +224,14 @@ const login = asyncHandler(async (req, res) => {
     // du mot de passe : sinon la réponse dirait si celui-ci était le bon.
     const user = await prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
     if (!user || user.deletedAt) {
+        await consignerEchecDeConnexion(req, null);
         throw new HttpUnauthorizedError('Email ou mot de passe incorrect.');
     }
 
     // Verifier le mot de passe
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
+        await consignerEchecDeConnexion(req, user);
         throw new HttpUnauthorizedError('Email ou mot de passe incorrect.');
     }
 
@@ -243,6 +246,8 @@ const login = asyncHandler(async (req, res) => {
     const token = generateToken(user.id, user.tokenVersion);
     warnIfCrossSite(req);
     res.cookie('authToken', token, cookieOptions);
+
+    if (user.role === 'ADMIN') await consignerConnexionAdmin(req, user);
 
     res.json({
         success: true,

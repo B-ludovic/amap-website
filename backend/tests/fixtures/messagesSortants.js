@@ -46,6 +46,14 @@ export function messagesSortants(emails) {
       envoyer: () => emails.sendPasswordChanged(adherente),
     },
     {
+      nom: 'connexion administrateur', methode: 'sendAdminLoginNotice', kind: 'ADMIN_LOGIN_NOTICE', public: 'adherent',
+      envoyer: () => emails.sendAdminLoginNotice(adherente, { ip: '203.0.113.7' }),
+    },
+    {
+      nom: 'tentatives de connexion administrateur', methode: 'sendAdminLoginFailuresNotice', kind: 'ADMIN_LOGIN_FAILURES_NOTICE', public: 'adherent',
+      envoyer: () => emails.sendAdminLoginFailuresNotice(adherente, { echecs: 5 }),
+    },
+    {
       nom: 'nouvelle adresse à confirmer', methode: 'sendEmailChangeConfirmation', kind: 'EMAIL_CHANGE_CONFIRMATION', public: 'adherent',
       envoyer: () => emails.sendEmailChangeConfirmation(adherente, 'camille.nouvelle@example.org', 'jeton-de-test'),
     },

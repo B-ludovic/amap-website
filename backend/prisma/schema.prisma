@@ -1107,6 +1107,9 @@ enum AuditAction {
   CHANGE_USER_ROLE
   // Mot de passe refusé devant un changement de rôle ou une suppression de compte.
   FAILED_ACCOUNT_REAUTH
+  // Connexion : tout échec, et toute réussite d'un compte ADMIN.
+  FAILED_LOGIN
+  ADMIN_LOGIN
   PURGE_USER_DATA
   // Écrire à tout le monde au nom de l'association : l'acte le plus visible que
   // l'application permette, et le seul qui sorte du site pour atteindre des
@@ -1353,6 +1356,8 @@ enum EmailKind {
   ACCOUNT_ALREADY_EXISTS
   PASSWORD_RESET
   PASSWORD_CHANGED
+  ADMIN_LOGIN_NOTICE
+  ADMIN_LOGIN_FAILURES_NOTICE
   EMAIL_CHANGE_CONFIRMATION
   EMAIL_CHANGED
   ACCOUNT_DELETED

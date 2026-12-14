@@ -392,6 +392,43 @@ class EmailService {
     }, { kind: 'PASSWORD_CHANGED', ref: user.id });
   }
 
+  // Un mot de passe réutilisé et fuité réussit du premier coup : seule la connexion le trahit.
+  async sendAdminLoginNotice(user, { ip, le = new Date() }) {
+    return this.#send({
+      from: EMAIL_FROM,
+      to: user.email,
+      subject: 'Connexion à votre compte administrateur',
+      html: renderEmail({
+        title: 'Connexion à votre compte administrateur',
+        content: `
+            <p>Bonjour ${escapeHtml(user.firstName)},</p>
+            <p>Votre compte administrateur Aux P'tits Pois a été ouvert le ${dateEtHeure(le)}, depuis l'adresse IP ${escapeHtml(ip ?? 'inconnue')}.</p>
+            <p><strong>Si c'était vous</strong>, il n'y a rien à faire.</p>
+            <div class="warning"><strong>Si ce n'était pas vous :</strong> quelqu'un connaît votre mot de passe. <a href="${process.env.FRONTEND_URL}/auth/forgot-password">Changez-le</a> : toutes les sessions ouvertes seront fermées, la sienne comprise. S'il sert aussi sur un autre site, changez-le là-bas, puis prévenez les autres administrateurs.</div>
+            <p>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(user.email, 'car vous administrez le site'),
+      }),
+    }, { kind: 'ADMIN_LOGIN_NOTICE', ref: user.id });
+  }
+
+  async sendAdminLoginFailuresNotice(user, { echecs }) {
+    return this.#send({
+      from: EMAIL_FROM,
+      to: user.email,
+      subject: 'Tentatives de connexion à votre compte administrateur',
+      html: renderEmail({
+        title: 'Tentatives de connexion à votre compte',
+        content: `
+            <p>Bonjour ${escapeHtml(user.firstName)},</p>
+            <p>${echecs} tentatives de connexion avec un mauvais mot de passe ont visé votre compte administrateur Aux P'tits Pois depuis une heure. Aucune n'a abouti.</p>
+            <p><strong>Si c'était vous</strong>, il n'y a rien à faire.</p>
+            <div class="warning"><strong>Si ce n'était pas vous :</strong> quelqu'un essaie d'entrer. Si votre mot de passe sert aussi sur un autre site, <a href="${process.env.FRONTEND_URL}/auth/forgot-password">changez-le ici</a> et là-bas. L'heure et l'adresse IP de chaque tentative sont dans le <a href="${process.env.FRONTEND_URL}/admin/journal">journal d'audit</a>.</div>
+            <p>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(user.email, 'car vous administrez le site'),
+      }),
+    }, { kind: 'ADMIN_LOGIN_FAILURES_NOTICE', ref: user.id });
+  }
+
   async sendEmailChangeConfirmation(user, newEmail, token) {
     const confirmUrl = `${process.env.FRONTEND_URL}/auth/confirm-email-change/${token}`;
 

@@ -10,19 +10,22 @@ const PLAFOND_PAR_DEFAUT = 100;
 let jourSignale = null;
 
 const plafondDuJour = () => Number(process.env.PUBLIC_EMAIL_DAILY_CAP) || PLAFOND_PAR_DEFAUT;
+const envoye = { status: 'SENT' };
+
+export const envoyeDansLHeure = async (to, kind) => (
+  await prisma.emailLog.count({ where: { ...envoye, to, kind, sentAt: { gte: new Date(Date.now() - DELAI_MS) } } })
+) > 0;
 
 /* Vrai quand le message ne doit pas partir : même type déjà envoyé à cette
    adresse dans l'heure, ou plafond du jour (heure de Paris) atteint pour ces
    types. À appeler avant de remplacer un jeton, sinon le lien déjà reçu meurt. */
 export async function envoiPublicRetenu(to, kind) {
-  const envoye = { status: 'SENT' };
-
-  const [recents, duJour] = await Promise.all([
-    prisma.emailLog.count({ where: { ...envoye, to, kind, sentAt: { gte: new Date(Date.now() - DELAI_MS) } } }),
+  const [recent, duJour] = await Promise.all([
+    envoyeDansLHeure(to, kind),
     prisma.emailLog.count({ where: { ...envoye, kind: { in: KINDS_PUBLICS }, sentAt: { gte: parisMidnight(parisIsoDay()) } } }),
   ]);
 
-  if (recents > 0) return true;
+  if (recent) return true;
 
   const plafond = plafondDuJour();
   if (duJour < plafond) return false;
