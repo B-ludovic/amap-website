@@ -13,7 +13,7 @@ import { confirmPassword } from '../services/reauth.service.js';
 import { announceWithdrawal, releaseUpcomingShifts } from '../services/shiftRelease.service.js';
 import { revokeProducerAccess } from '../services/producerAccess.service.js';
 import emailService from '../services/email.service.js';
-import { normalizeTitleCase } from '../utils/normalize.js';
+import { normalizeTitleCase, normalizeProductName } from '../utils/normalize.js';
 import { getUtcDayBounds } from '../utils/closurePeriod.js';
 
 // Refus d'un geste admin qui protège un rattachement producteur ou une demande de suppression.
@@ -237,7 +237,7 @@ const createProduct = asyncHandler(async (req, res) => {
     throw new HttpBadRequestError(parsed.error.issues[0].message);
   }
   const { name: rawName, producerId, category, description, isExample, isActive, seasons, basketSizes } = parsed.data;
-  const name = rawName.trim().charAt(0).toUpperCase() + rawName.trim().slice(1);
+  const name = normalizeProductName(rawName);
 
   const producer = await prisma.producer.findUnique({
     where: { id: producerId }
@@ -285,7 +285,7 @@ const updateProduct = asyncHandler(async (req, res) => {
   const parsed = UpdateProductSchema.safeParse(req.body);
   if (!parsed.success) throw new HttpBadRequestError(parsed.error.issues[0].message);
   const { name: rawName, producerId, category, description, isExample, isActive, seasons, basketSizes } = parsed.data;
-  const name = rawName ? rawName.trim().charAt(0).toUpperCase() + rawName.trim().slice(1) : undefined;
+  const name = normalizeProductName(rawName);
 
   if (producerId) {
     const producer = await prisma.producer.findUnique({

@@ -382,6 +382,18 @@ describe('Produits de la ferme', () => {
     }]);
   });
 
+  it('écrit le nom comme le catalogue, à la création comme au renommage', async () => {
+    const { corps } = await appel(espace.createOwnProduct, {
+      method: 'POST',
+      body: { name: '  pomme   de terre ', seasons: ['AUTUMN'], basketSizes: ['LARGE'] },
+    });
+    expect(produitDe(corps.data.product.id).name).toBe('Pomme de terre');
+
+    const { statut } = await appel(espace.updateOwnProduct, { params: { id: 'produit-a' }, body: { name: 'carottes  de Créances' } });
+    expect(statut).toBe(200);
+    expect(produitDe('produit-a').name).toBe('Carottes de Créances');
+  });
+
   it('respecte la case décochée à la création', async () => {
     const { corps } = await appel(espace.createOwnProduct, {
       method: 'POST',

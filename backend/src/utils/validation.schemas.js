@@ -101,7 +101,7 @@ export const UpdateProducerSchema = ProducerSchema.partial().extend({
 const CATEGORIES_PRODUIT = ['VEGETABLES', 'FRUITS', 'EGGS', 'GROCERY'];
 
 export const ProductSchema = z.object({
-  name:        z.string().min(1, 'Nom requis').max(200),
+  name:        z.string().trim().min(1, 'Nom requis').max(200),
   producerId:  z.string().min(1, 'Producteur requis'),
   category:    z.enum(CATEGORIES_PRODUIT, { error: 'Catégorie invalide' }).optional(),
   description: z.string().max(1000).optional(),

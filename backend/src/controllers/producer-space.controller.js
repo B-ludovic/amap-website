@@ -11,6 +11,7 @@ import {
   OwnAbsenceSchema,
   UpdateProducerAbsenceSchema,
 } from '../utils/validation.schemas.js';
+import { normalizeProductName } from '../utils/normalize.js';
 
 /* Espace producteur, derrière producerOnly. La ferme vient toujours de
    req.producerId, posé depuis le compte : jamais du corps ni de l'URL. */
@@ -77,8 +78,6 @@ async function lireCorps(req, schema, cible) {
 
 const videEnNull = (data) =>
   Object.fromEntries(Object.entries(data).map(([cle, valeur]) => [cle, valeur === '' ? null : valeur]));
-
-const capitaliser = (nom) => nom.charAt(0).toUpperCase() + nom.slice(1);
 
 // FICHE
 
@@ -213,7 +212,7 @@ export const getCatalogue = asyncHandler(async (req, res) => {
 
 export const createOwnProduct = ecriture('CREER_PRODUIT', laFerme, async (req, res) => {
   const data = await lireCorps(req, OwnProductSchema, laFerme);
-  const name = capitaliser(data.name);
+  const name = normalizeProductName(data.name);
 
   const existing = await prisma.product.findFirst({
     where: { name, producerId: req.producerId },
@@ -242,7 +241,7 @@ export const createOwnProduct = ecriture('CREER_PRODUIT', laFerme, async (req, r
 export const updateOwnProduct = ecriture('MODIFIER_PRODUIT', leProduit, async (req, res) => {
   const { id } = req.params;
   const data = videEnNull(await lireCorps(req, UpdateOwnProductSchema, leProduit));
-  if (data.name !== undefined) data.name = capitaliser(data.name);
+  if (data.name !== undefined) data.name = normalizeProductName(data.name);
 
   const { avant, product } = await ecrireProduit(req, id, async (tx, avant) => {
     if (data.isActive === true && avant.deletionRequestedAt) {
