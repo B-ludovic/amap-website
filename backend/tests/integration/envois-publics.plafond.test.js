@@ -9,14 +9,18 @@ import cookieParser from 'cookie-parser';
 import { prisma } from '../../src/config/database.js';
 import { CGU_VERSION } from '../../src/config/cgu.js';
 import { parisIsoDay, parisMidnight } from '../../src/utils/parisDate.js';
+import { attendreQue } from '../helpers/attente.js';
 
-const { envois, noter } = vi.hoisted(() => {
+const { envois, noter, relais } = vi.hoisted(() => {
   const envois = [];
+  // relais.porte : une promesse posée par un test retient tout envoi jusqu'à sa résolution.
+  const relais = { porte: null };
   const noter = (kind) => async (cible) => {
+    await relais.porte;
     envois.push({ kind, to: cible.email });
     return { success: true };
   };
-  return { envois, noter };
+  return { envois, noter, relais };
 });
 
 vi.mock('../../src/services/email.service.js', () => ({
@@ -88,6 +92,10 @@ const candidature = (email) => ({
   isBio: false,
 });
 
+// Le lien de réinitialisation part après la réponse : rien à attendre quand rien ne doit partir.
+const laisserFiler = () => new Promise((resolve) => setTimeout(resolve, 200));
+const attendreEnvois = (n) => attendreQue(() => envois.length === n, { intitule: `${n} envoi(s)` });
+
 const envoyesDuJour = () => prisma.emailLog.count({
   where: { status: 'SENT', kind: { in: KINDS_PUBLICS }, sentAt: { gte: parisMidnight(parisIsoDay()) } },
 });
@@ -131,6 +139,7 @@ describe('Mot de passe oublié', () => {
     await trace(user.email, 'PASSWORD_RESET');
 
     const { statut } = await poster('/auth/forgot-password', { email: user.email });
+    await laisserFiler();
 
     expect(statut).toBe(200);
     expect(envois).toHaveLength(0);
@@ -142,6 +151,7 @@ describe('Mot de passe oublié', () => {
     await trace(user.email, 'PASSWORD_RESET', { ilYa: 61 * MINUTE });
 
     await poster('/auth/forgot-password', { email: user.email });
+    await attendreEnvois(1);
 
     expect(envois).toEqual([{ kind: 'PASSWORD_RESET', to: user.email }]);
     expect((await prisma.user.findUnique({ where: { id: user.id } })).resetToken).not.toBe(jeton('oubli-ancien'));
@@ -153,7 +163,7 @@ describe('Mot de passe oublié', () => {
 
     await poster('/auth/forgot-password', { email: user.email });
 
-    expect(envois).toHaveLength(1);
+    await attendreEnvois(1);
   });
 
   it('renvoie quand seul un autre type est parti dans l\'heure', async () => {
@@ -162,7 +172,27 @@ describe('Mot de passe oublié', () => {
 
     await poster('/auth/forgot-password', { email: user.email });
 
-    expect(envois).toHaveLength(1);
+    await attendreEnvois(1);
+  });
+
+  it('répond sans attendre l\'envoi, comme pour une adresse inconnue', async () => {
+    const user = await compte('oubli-sans-attente');
+    let ouvrir;
+    relais.porte = new Promise((resolve) => { ouvrir = resolve; });
+
+    try {
+      const connue = await poster('/auth/forgot-password', { email: user.email });
+      const inconnue = await poster('/auth/forgot-password', { email: adresse('oubli-jamais-inscrite') });
+
+      expect(envois).toHaveLength(0);
+      expect(connue).toEqual(inconnue);
+    } finally {
+      ouvrir();
+      relais.porte = null;
+    }
+
+    await attendreEnvois(1);
+    expect(envois).toEqual([{ kind: 'PASSWORD_RESET', to: user.email }]);
   });
 });
 

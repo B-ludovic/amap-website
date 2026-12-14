@@ -41,6 +41,7 @@ import { revokeProducerAccess } from '../services/producerAccess.service.js';
 import { DELETED_ACCOUNT_RETENTION_DAYS } from '../jobs/dataRetention.job.js';
 import { CONTACT_EMAIL } from '../config/association.js';
 import { parisIsoDay, parisMidnight } from '../utils/parisDate.js';
+import { safeMessage } from '../utils/safeMessage.js';
 
 /* Coût du hachage des mots de passe.
 
@@ -66,6 +67,9 @@ import { parisIsoDay, parisMidnight } from '../utils/parisDate.js';
    hachage lui-même ($2a$10$...), donc les anciens restent vérifiables et se
    voient rehaussés au prochain changement de mot de passe. */
 const BCRYPT_COST = 12;
+
+// Comparé quand l'adresse n'a pas de compte actif, pour répondre dans le même temps.
+const HACHAGE_FACTICE = bcrypt.hash(crypto.randomBytes(16).toString('hex'), BCRYPT_COST);
 
 // Token JWT
 const generateToken = (userId, tokenVersion) => {
@@ -240,20 +244,21 @@ const login = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
 
     // Verifier que tous les champs sont fournis
-    if (!email || !password) {
+    if (!email || !password || typeof password !== 'string') {
         throw new HttpBadRequestError('Email et mot de passe sont requis.');
     }
 
-    // Un compte supprimé répond comme une adresse inconnue, avant toute comparaison
-    // du mot de passe : sinon la réponse dirait si celui-ci était le bon.
+    // Un compte supprimé répond comme une adresse inconnue : jamais comparé à son
+    // vrai mot de passe, sinon la réponse dirait si celui-ci était le bon.
     const user = await prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
-    if (!user || user.deletedAt) {
+    const compteActif = Boolean(user && !user.deletedAt);
+    const isPasswordValid = await bcrypt.compare(password, compteActif ? user.password : await HACHAGE_FACTICE);
+
+    if (!compteActif) {
         await consignerEchecDeConnexion(req, null);
         throw new HttpUnauthorizedError('Email ou mot de passe incorrect.');
     }
 
-    // Verifier le mot de passe
-    const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
         await consignerEchecDeConnexion(req, user);
         throw new HttpUnauthorizedError('Email ou mot de passe incorrect.');
@@ -669,6 +674,25 @@ const resendConfirmationEmail = asyncHandler(async (req, res) => {
     });
 });
 
+async function envoyerLienDeReinitialisation(user) {
+    if (await envoiPublicRetenu(user.email, 'PASSWORD_RESET')) return;
+
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    const resetTokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+    const resetTokenExpiry = new Date(Date.now() + 3600000); // 1 heure
+
+    await prisma.user.update({
+        where: { id: user.id },
+        data: {
+            resetToken: resetTokenHash,
+            resetTokenExpiry: resetTokenExpiry,
+        }
+    });
+
+    // Le jeton part en clair, seul son hachage est en base
+    await emailService.sendPasswordResetEmail(user, resetToken);
+}
+
 // Mot de passe oublié
 const forgotPassword = asyncHandler(async (req, res) => {
     const { email } = req.body;
@@ -679,30 +703,11 @@ const forgotPassword = asyncHandler(async (req, res) => {
 
     const user = await prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
 
-    // Ne pas révéler si l'utilisateur existe ou non (sécurité)
-    if (!user || await envoiPublicRetenu(user.email, 'PASSWORD_RESET')) {
-        return res.json({
-            success: true,
-            message: 'Si un compte avec cet email existe, un email de réinitialisation a été envoyé.',
-        });
+    // Hors de la requête : attendre l'écriture et l'envoi dirait que l'adresse a un compte.
+    if (user) {
+        void envoyerLienDeReinitialisation(user)
+            .catch((error) => console.error(`[Mot de passe oublié] lien non envoyé : ${safeMessage(error)}`));
     }
-
-    // Generer un token de reset
-    const resetToken = crypto.randomBytes(32).toString('hex');
-    const resetTokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
-    const resetTokenExpiry = new Date(Date.now() + 3600000); // 1 heure
-
-    // Sauvegarder le token hashé dans la base
-    await prisma.user.update({
-        where: { id: user.id },
-        data: {
-            resetToken: resetTokenHash,
-            resetTokenExpiry: resetTokenExpiry,
-        }
-    });
-
-    // Envoyer email de reset avec le token en clair
-    await emailService.sendPasswordResetEmail(user, resetToken);
 
     res.json({
         success: true,

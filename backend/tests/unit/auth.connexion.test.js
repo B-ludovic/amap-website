@@ -73,13 +73,13 @@ describe('Un compte supprimé répond comme une adresse inconnue', () => {
     expect(message).toBe(REFUS);
   });
 
-  it('ne compare même pas le mot de passe', async () => {
+  it('ne compare jamais à son vrai mot de passe', async () => {
     base.adherente.deletedAt = new Date();
     const comparaison = vi.spyOn(bcrypt, 'compare');
 
     await connexion({ email: 'camille@example.org', password: MOT_DE_PASSE });
 
-    expect(comparaison).not.toHaveBeenCalled();
+    expect(comparaison.mock.calls.map(([, hachage]) => hachage)).not.toContain(HACHAGE);
     comparaison.mockRestore();
   });
 
@@ -91,6 +91,40 @@ describe('Un compte supprimé répond comme une adresse inconnue', () => {
 
     expect(supprimee.statut).toBe(inconnue.statut);
     expect(supprimee.message).toBe(inconnue.message);
+  });
+});
+
+// Sans ce calcul, la réponse arriverait 200 ms plus tôt et dirait que l'adresse n'a pas de compte.
+describe('Une adresse sans compte actif paie le même hachage qu\'un compte', () => {
+  const hachagesCompares = async (email) => {
+    const comparaison = vi.spyOn(bcrypt, 'compare');
+    await connexion({ email, password: MOT_DE_PASSE });
+    const hachages = comparaison.mock.calls.map(([, hachage]) => hachage);
+    comparaison.mockRestore();
+
+    return hachages;
+  };
+
+  it('compare à un hachage factice du coût en vigueur quand l\'adresse est inconnue', async () => {
+    const hachages = await hachagesCompares('inconnu@example.org');
+
+    expect(hachages).toHaveLength(1);
+    expect(bcrypt.getRounds(hachages[0])).toBe(12);
+  });
+
+  it('fait de même pour un compte supprimé', async () => {
+    base.adherente.deletedAt = new Date();
+
+    const hachages = await hachagesCompares('camille@example.org');
+
+    expect(hachages).toHaveLength(1);
+    expect(bcrypt.getRounds(hachages[0])).toBe(12);
+  });
+
+  it('refuse un mot de passe qui n\'est pas une chaîne avant toute recherche', async () => {
+    const { statut } = await connexion({ email: 'inconnu@example.org', password: 12345678 });
+
+    expect(statut).toBe(400);
   });
 });
 
