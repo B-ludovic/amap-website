@@ -32,8 +32,8 @@ const params = (query) => new URLSearchParams(query);
 
 describe('Pré-remplissage par le lien de renouvellement', () => {
   it('reprend la taille et la modalité du lien, jamais le tarif', () => {
-    expect(readPrefill(params('type=ANNUAL&size=LARGE&pricing=SOLIDARITY&payment=4&method=TRANSFER'))).toEqual({
-      type: 'ANNUAL', basketSize: 'LARGE', paymentType: '4', paymentMethod: 'TRANSFER',
+    expect(readPrefill(params('type=ANNUAL&size=LARGE&pricing=SOLIDARITY&payment=4&method=CHEQUE'))).toEqual({
+      type: 'ANNUAL', basketSize: 'LARGE', paymentType: '4', paymentMethod: 'CHEQUE',
     });
   });
 
@@ -106,7 +106,7 @@ describe('Formulaire de demande', () => {
   );
 
   it('ne grise plus la Découverte en dur', () => {
-    expect(source).not.toMatch(/bientôt disponible/i);
+    expect(source.replace('Virement bientôt disponible', '')).not.toMatch(/bientôt disponible/i);
     expect(source).not.toMatch(/value="DISCOVERY"/);
   });
 

@@ -1,5 +1,5 @@
 /* Virements choisis par l'adhérent : la demande propose chèque ou virement, ses
-   textes suivent le moyen, la FAQ cite les deux, et l'équipe voit le règlement
+   textes suivent le moyen, la FAQ annonce le virement bientôt disponible, et l'équipe voit le règlement
    demandé, présélectionné quand elle garde le même moyen. */
 
 import { describe, it, expect } from 'vitest';
@@ -35,9 +35,9 @@ describe('Formulaire de demande', () => {
 });
 
 describe('FAQ', () => {
-  const REPONSE = "Par chèque à l'ordre de « Les Trois Parcelles », la ferme partenaire, ou par virement sur son compte. Lors de la validation de votre abonnement, vous remettez vos chèques directement à l'équipe de l'AMAP au point de retrait ; pour un virement, l'équipe vous communique les coordonnées bancaires de la ferme, et votre numéro de contrat sert de libellé. Vous pouvez régler en 1, 2 ou 4 fois, à deux mois d'intervalle. Les modalités exactes vous seront précisées à la validation de votre contrat.";
+  const REPONSE = "Par chèque à l'ordre de « Les Trois Parcelles », la ferme partenaire. Lors de la validation de votre abonnement, vous remettez vos chèques directement à l'équipe de l'AMAP au point de retrait. Vous pouvez régler en 1, 2 ou 4 fois, à deux mois d'intervalle. Le règlement par virement sera bientôt disponible. Les modalités exactes vous seront précisées à la validation de votre contrat.";
 
-  it.each(['src/app/faq/page.js', 'src/app/faq/layout.js'])('%s cite le chèque et le virement', (chemin) => {
+  it.each(['src/app/faq/page.js', 'src/app/faq/layout.js'])('%s cite le chèque et annonce le virement bientôt disponible', (chemin) => {
     const source = lire(chemin);
 
     expect(source).toContain(REPONSE);

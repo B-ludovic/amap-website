@@ -21,6 +21,11 @@ export const paymentStatus = (payment) => (
 
 export const isTransfer = (payment) => payment.method === 'TRANSFER';
 
+/* Fermé, le virement s'affiche grisé, « bientôt disponible », et un virement venu
+   d'un lien ou d'une commande retirée laisse le moyen à choisir. */
+export const TRANSFER_OPEN = false;
+export const openMethod = (method) => (method === 'TRANSFER' && !TRANSFER_OPEN ? '' : method);
+
 // « 4 virements », « 1 chèque » : la modalité d'une demande.
 export const requestedPayment = ({ paymentType, paymentMethod }) => {
   const nombre = Number(paymentType);

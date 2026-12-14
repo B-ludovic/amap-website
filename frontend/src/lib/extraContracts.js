@@ -39,6 +39,8 @@ function orderSummary(order) {
 export const producerLines = ({ name, address, postalCode, city, email }) =>
   [name, address, [postalCode, city].filter(Boolean).join(' '), email].filter(Boolean);
 
+export const cancelledNote = (order) => `Votre contrat n° ${order.number} a été annulé.`;
+
 export const rejectedNote = (order) => `Votre commande du ${dayMonthYearLong(order.createdAt)} n’a pas été retenue.`;
 
 // Une saison ouverte se nomme à la suite de sa disponibilité.
@@ -88,11 +90,15 @@ function itemView({ slug, label, contactRequired, myRequest, season, myOrder }, 
     const note = status === 'PENDING' ? `Demande envoyée le ${dayMonthYearLong(myRequest.createdAt)}.` : IN_PROGRESS_NOTE;
     return { ...view, availability, action: 'WAITING', waiting: WAITING_LABEL[status], text: withSeason(season, note) };
   }
+  // Un contrat annulé fait tomber l'accord de sa saison : la carte le dit à la place du refus.
+  const refusal = myOrder?.status === 'CANCELLED'
+    ? `${cancelledNote(myOrder)} Vous pouvez faire une nouvelle demande.`
+    : REJECTED_REQUEST;
   return {
     ...view,
     availability,
     action: 'INTEREST',
-    text: withSeason(season, status === 'REJECTED' && REJECTED_REQUEST),
+    text: withSeason(season, status === 'REJECTED' && refusal),
   };
 }
 

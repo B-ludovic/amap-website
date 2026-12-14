@@ -267,6 +267,27 @@ describe('Carte des autres contrats', () => {
       expect(contact.items[0].action).toBe('CONTACT');
       expect(contact.items[0]).not.toHaveProperty('rejected');
     });
+
+    it('annulée par l\'équipe : l\'accord tombé, la carte dit le contrat annulé et rouvre la demande', () => {
+      const annulee = commande('CANCELLED', { number: 'EPI-2027-001' });
+      const carte = (myRequest) => extraContractsView(
+        [contrat('epicerie', 'Contrat épicerie', { season: ouverte, myRequest, myOrder: annulee })],
+        EMAIL,
+      ).items[0];
+
+      expect(carte({ status: 'REJECTED', createdAt: '2026-12-08T10:00:00.000Z' })).toEqual({
+        slug: 'epicerie',
+        label: 'Contrat épicerie',
+        availability: 'Commandes ouvertes',
+        action: 'INTEREST',
+        text: 'Contrat épicerie 2027 · Votre contrat n° EPI-2027-001 a été annulé. Vous pouvez faire une nouvelle demande.',
+      });
+      expect(carte({ status: 'PENDING', createdAt: '2026-12-15T10:00:00.000Z' }))
+        .toMatchObject({ action: 'WAITING', text: 'Contrat épicerie 2027 · Demande envoyée le 15 décembre 2026.' });
+      expect(carte({ status: 'APPROVED', createdAt: '2026-12-15T10:00:00.000Z' }))
+        .toMatchObject({ action: 'ORDER', href: '/compte/contrats/epicerie' });
+      expect(carte({ status: 'APPROVED', createdAt: '2026-12-15T10:00:00.000Z' })).not.toHaveProperty('rejected');
+    });
   });
 
   it('échec de l\'API : un message, aucun contrat, et pas la phrase qui nomme le partenaire', () => {

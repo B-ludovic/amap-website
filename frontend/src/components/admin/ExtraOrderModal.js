@@ -4,6 +4,7 @@ import { useState } from 'react';
 import api from '../../lib/api';
 import { useModal } from '../../contexts/ModalContext';
 import AdminModal from './AdminModal';
+import ExtraOrderCancelModal from './ExtraOrderCancelModal';
 import ExtraPaymentCorrectionModal from './ExtraPaymentCorrectionModal';
 import { dayMonthYear, phone, time } from '../../lib/format';
 import { deliveryDay, euroCents, orderStatusLine } from '../../lib/extraContractSeasons';
@@ -40,9 +41,11 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
   const [secondDate, setSecondDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [correction, setCorrection] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
 
   // Seule une commande d'avant la signature attend encore l'équipe.
   const pending = order.status === 'PENDING';
+  const signed = ['ACCEPTED', 'CANCELLED'].includes(order.status);
   // En 2 fois, l'équipe fixe la date du 2e règlement en acceptant.
   const firstDay = pending && order.paymentCount === 2 ? firstDeliveryDay(order) : '';
   const paymentWindow = firstDay ? secondPaymentWindow(firstDay) : null;
@@ -131,6 +134,12 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
           )}
         </div>
 
+        {order.status === 'CANCELLED' && (
+          <p className="admin-order-pending">
+            Contrat annulé : ses règlements attendus sont annulés ; ceux en main, remis ou reçus se règlent à la main.
+          </p>
+        )}
+
         {order.notes && (
           <div className="admin-order-block">
             <span className="admin-field-label">Précisions de l’adhérent</span>
@@ -164,7 +173,7 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
           ))}
         </div>
 
-        {order.status === 'ACCEPTED' && order.payments.length > 0 && (
+        {signed && order.payments.length > 0 && (
           <div className="admin-order-block">
             <span className="admin-field-label">Règlements</span>
             <div className="admin-cheques-list">
@@ -278,9 +287,27 @@ export default function ExtraOrderModal({ season, order, onClose, onChanged }) {
             >
               Télécharger le contrat
             </button>
+            <span className="admin-modal-actions-end">
+              <button type="button" className="admin-btn-danger" onClick={() => setCancelling(true)} disabled={busy}>
+                Annuler le contrat
+              </button>
+            </span>
           </div>
         )}
       </AdminModal>
+
+      {cancelling && (
+        <ExtraOrderCancelModal
+          seasonId={season.id}
+          order={order}
+          onClose={() => setCancelling(false)}
+          onCancelled={(message) => {
+            setCancelling(false);
+            showSuccess('Contrat annulé', message);
+            onChanged();
+          }}
+        />
+      )}
 
       {correction && (
         <ExtraPaymentCorrectionModal

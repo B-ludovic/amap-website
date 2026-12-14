@@ -13,6 +13,7 @@ import { isPaid, secondPaymentWindow, splitInTwo } from '../utils/extraContractP
 import { sendCsv, toCsv } from '../utils/csv.js';
 import {
   ExtraContractOrderAcceptSchema,
+  ExtraContractOrderCancelSchema,
   ExtraContractOrderDecisionSchema,
   ExtraContractPaymentUpdateSchema,
 } from '../utils/validation.schemas.js';
@@ -32,6 +33,7 @@ const COMMANDE = {
   createdAt: true,
   processedAt: true,
   signedAt: true,
+  cancelledAt: true,
   userId: true,
   user: { select: { firstName: true, lastName: true, email: true, phone: true } },
   season: {
@@ -246,6 +248,75 @@ export const rejectSeasonOrder = asyncHandler(async (req, res) => {
   });
 });
 
+const pasAnnulable = (status) => new HttpConflictError(status === 'CANCELLED'
+  ? 'Ce contrat est déjà annulé'
+  : 'Seul un contrat validé s\'annule');
+
+/* ANNULATION D'UN CONTRAT SIGNÉ (ADMIN), à tout moment, avec le mot de passe :
+   les règlements attendus passent annulés, ceux en main, remis ou reçus restent
+   tels quels ; l'accord de la saison tombe, l'adhérent refera une demande. */
+export const cancelSeasonOrder = asyncHandler(async (req, res) => {
+  const { password } = valider(ExtraContractOrderCancelSchema, req.body);
+
+  const visee = await prisma.extraContractOrder.findFirst({
+    where: { id: req.params.orderId, seasonId: req.params.id, ...COMPTE_VIVANT },
+    select: { id: true, status: true, userId: true, user: { select: { email: true } } },
+  });
+  if (!visee) throw new HttpNotFoundError('Commande introuvable');
+  if (visee.status !== 'ACCEPTED') throw pasAnnulable(visee.status);
+
+  await confirmPassword(req, password, {
+    cible: cible(visee),
+    details: { orderId: visee.id },
+    refus: 'le contrat n\'a pas été annulé',
+    action: 'FAILED_EXTRA_CONTRACT_ORDER_REAUTH',
+  });
+
+  const { annules, accordRetire } = await prisma.$transaction(async (tx) => {
+    const maintenant = new Date();
+    const { count } = await tx.extraContractOrder.updateMany({
+      where: { id: visee.id, status: 'ACCEPTED' },
+      data: { status: 'CANCELLED', cancelledAt: maintenant },
+    });
+    if (!count) {
+      const { status } = await tx.extraContractOrder.findUnique({ where: { id: visee.id }, select: { status: true } });
+      throw pasAnnulable(status);
+    }
+
+    const reglementsAnnules = await tx.extraContractPayment.updateManyAndReturn({
+      where: { orderId: visee.id, status: 'EXPECTED' },
+      data: { status: 'CANCELLED' },
+      select: { id: true, amountCents: true },
+    });
+    // Sans courriel de refus : celui de l'annulation dit la nouvelle demande.
+    const accord = await tx.extraContractRequest.updateMany({
+      where: { userId: visee.userId, status: 'APPROVED', seasonId: req.params.id },
+      data: { status: 'REJECTED', processedAt: maintenant, processedBy: req.user.id },
+    });
+    return { annules: reglementsAnnules, accordRetire: accord.count > 0 };
+  });
+
+  const commande = await prisma.extraContractOrder.findUnique({ where: { id: visee.id }, select: COMMANDE });
+
+  await logAudit(req, 'CANCEL_EXTRA_CONTRACT_ORDER', 'CRITICAL', cible(commande), {
+    number: commande.number,
+    seasonId: commande.season.id,
+    totalCents: commande.totalCents,
+    cancelledPayments: annules.map(({ id, amountCents }) => ({ id, amountCents })),
+    keptPayments: commande.payments
+      .filter((reglement) => reglement.status !== 'CANCELLED')
+      .map(({ id, amountCents, status }) => ({ id, amountCents, status })),
+    requestRejected: accordRetire,
+  });
+  await emailService.sendExtraContractOrderCancelled(aplatir(commande));
+
+  res.json({
+    success: true,
+    message: `Contrat annulé : n° ${commande.number}.`,
+    data: { id: commande.id, status: commande.status, number: commande.number },
+  });
+});
+
 /* POINTAGE D'UN RÈGLEMENT (ADMIN). Le chèque épicerie naît attendu, comme le
    virement. Un pas en avant ne demande rien ; tout autre mouvement retire de
    l'argent ou efface un fait consigné, et redemande le mot de passe. */
@@ -349,6 +420,7 @@ export const listExtraContractPayments = asyncHandler(async (req, res) => {
         select: {
           id: true,
           number: true,
+          status: true,
           paymentMethod: true,
           user: { select: { firstName: true, lastName: true } },
           season: { select: { id: true, label: true, chequePayee: true, contract: { select: { slug: true, label: true } } } },
@@ -365,6 +437,7 @@ export const listExtraContractPayments = asyncHandler(async (req, res) => {
       dueDate: date?.date ?? dueDate,
       orderId: order.id,
       orderNumber: order.number,
+      orderStatus: order.status,
       member: `${order.user.firstName} ${order.user.lastName}`,
       season: order.season,
     }))
@@ -384,7 +457,8 @@ export const remitSeasonCheques = asyncHandler(async (req, res) => {
   if (!saison) throw new HttpNotFoundError('Saison introuvable');
 
   const remis = await prisma.extraContractPayment.updateManyAndReturn({
-    where: { status: 'RECEIVED', order: { seasonId: saison.id, paymentMethod: 'CHEQUE', ...COMPTE_VIVANT } },
+    // Le chèque d'un contrat annulé attend la décision de l'équipe : il ne part pas avec les autres.
+    where: { status: 'RECEIVED', order: { seasonId: saison.id, paymentMethod: 'CHEQUE', status: 'ACCEPTED', ...COMPTE_VIVANT } },
     data: { status: 'REMITTED', remittedAt: new Date() },
     select: { id: true, amountCents: true },
   });

@@ -136,10 +136,10 @@ afterAll(async () => {
 });
 
 describe('La base connaît les états du chèque et du virement', () => {
-  it('en main, remis à la ferme, rejeté, rendu, et attendu pour un virement', async () => {
+  it('en main, remis à la ferme, rejeté, rendu, attendu pour un virement, et annulé avec son contrat', async () => {
     const [{ valeurs }] = await prisma.$queryRaw`SELECT enum_range(NULL::"PaymentStatus")::text[] AS valeurs`;
 
-    expect(valeurs).toEqual(['RECEIVED', 'REMITTED', 'FAILED', 'RETURNED', 'EXPECTED']);
+    expect(valeurs).toEqual(['RECEIVED', 'REMITTED', 'FAILED', 'RETURNED', 'EXPECTED', 'CANCELLED']);
   });
 });
 

@@ -64,6 +64,7 @@ export const ORDER_STATUS = {
   ACCEPTED: { label: 'Validée', tone: 'admin-badge-green' },
   REJECTED: { label: 'Refusée', tone: 'admin-badge-red' },
   WITHDRAWN: { label: 'Retirée', tone: '' },
+  CANCELLED: { label: 'Annulée', tone: '' },
 };
 
 // Un contrat validé, payé ou non d'après le pointage de ses règlements, déduit par le serveur.
@@ -78,12 +79,14 @@ export const orderPayment = (order) => (order.status === 'ACCEPTED' ? PAYMENT_PR
 export function orderStatusLine(order) {
   const { label } = ORDER_STATUS[order.status] ?? { label: order.status };
   const payment = orderPayment(order);
-  return `${label}${order.processedAt ? ` le ${dayMonthYear(order.processedAt)}` : ''}${payment ? `, ${payment.inline}` : ''}`;
+  const at = order.status === 'CANCELLED' ? order.cancelledAt : order.processedAt;
+  return `${label}${at ? ` le ${dayMonthYear(at)}` : ''}${payment ? `, ${payment.inline}` : ''}`;
 }
 
 export const ORDER_FILTERS = [
   { key: 'PENDING', label: 'En attente' },
   { key: 'ACCEPTED', label: 'Validées' },
+  { key: 'CANCELLED', label: 'Annulées' },
   { key: 'REJECTED', label: 'Refusées' },
   { key: 'WITHDRAWN', label: 'Retirées' },
   { key: 'ALL', label: 'Toutes' },

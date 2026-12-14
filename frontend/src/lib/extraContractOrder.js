@@ -105,7 +105,7 @@ const quoted = (name) => `«\u00a0${name}\u00a0»`;
 export function paymentSentence(method, plan, payee) {
   const [first, second] = plan.payments;
   if (!method || !first) {
-    return `Règlement en ${plan.offersTwo ? '1 ou 2 fois' : '1 fois'}, par chèque ou par virement.`;
+    return `Règlement en ${plan.offersTwo ? '1 ou 2 fois' : '1 fois'}, par chèque.`;
   }
   if (method === 'CHEQUE') {
     return second
@@ -178,7 +178,11 @@ export function orderPageState({ season, contract, emailVerified, requestRequire
   // Saison ouverte que le serveur refuse : pas d'accord de l'équipe pour elle.
   if (requestRequired) {
     if (contract?.contactRequired) return { state: 'CONTACT' };
-    return { state: 'REQUEST', waiting: ['PENDING', 'IN_PROGRESS'].includes(contract?.myRequest?.status) };
+    return {
+      state: 'REQUEST',
+      waiting: ['PENDING', 'IN_PROGRESS'].includes(contract?.myRequest?.status),
+      ...(order?.status === 'CANCELLED' && { cancelled: order }),
+    };
   }
   if (!season) return { state: 'CLOSED' };
   if (contract?.contactRequired) return { state: 'CONTACT' };
@@ -216,6 +220,7 @@ export const EXTRA_PAYMENT = {
       { value: 'REMITTED', label: 'Remis à la ferme', tone: 'admin-badge-green', detail: 'la ferme l’encaisse' },
       { value: 'FAILED', label: 'Rejeté', tone: 'admin-badge-red', detail: 'signalé par la ferme' },
       { value: 'RETURNED', label: 'Rendu', tone: '', detail: 'restitué à l’adhérent' },
+      { value: 'CANCELLED', label: 'Annulé', tone: '' },
     ],
   },
   TRANSFER: {
@@ -226,6 +231,7 @@ export const EXTRA_PAYMENT = {
       { value: 'RECEIVED', label: 'Reçu', tone: 'admin-badge-green', detail: 'arrivé sur le compte de la ferme' },
       { value: 'FAILED', label: 'Manquant', tone: 'admin-badge-red', detail: 'signalé par la ferme' },
       { value: 'RETURNED', label: 'Annulé', tone: '', detail: 'plus attendu, ou remboursé par la ferme' },
+      { value: 'CANCELLED', label: 'Annulé', tone: '' },
     ],
   },
 };
@@ -242,7 +248,9 @@ export function nextPaymentState(method, status) {
   return next ? paymentState(method, next) : null;
 }
 
-export const correctionTargets = (method, status) => paymentKind(method).states.filter((state) => state.value !== status);
+// « Annulé » ne se pose qu'avec l'annulation du contrat : jamais une destination de correction.
+export const correctionTargets = (method, status) => paymentKind(method).states
+  .filter((state) => state.value !== status && state.value !== 'CANCELLED');
 
 // « livraison du 2 juin 2027 » pour le 1er règlement, « 15 juillet 2027 » pour le 2e.
 export const paymentDue = (payment) => `${payment.atDelivery ? 'livraison du ' : ''}${dayMonthYearLong(payment.dueDate)}`;

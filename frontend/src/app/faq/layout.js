@@ -50,7 +50,7 @@ const faqSchema = {
       name: 'Quels moyens de paiement sont acceptés ?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: "Par chèque à l'ordre de « Les Trois Parcelles », la ferme partenaire, ou par virement sur son compte. Lors de la validation de votre abonnement, vous remettez vos chèques directement à l'équipe de l'AMAP au point de retrait ; pour un virement, l'équipe vous communique les coordonnées bancaires de la ferme, et votre numéro de contrat sert de libellé. Vous pouvez régler en 1, 2 ou 4 fois, à deux mois d'intervalle. Les modalités exactes vous seront précisées à la validation de votre contrat."
+        text: "Par chèque à l'ordre de « Les Trois Parcelles », la ferme partenaire. Lors de la validation de votre abonnement, vous remettez vos chèques directement à l'équipe de l'AMAP au point de retrait. Vous pouvez régler en 1, 2 ou 4 fois, à deux mois d'intervalle. Le règlement par virement sera bientôt disponible. Les modalités exactes vous seront précisées à la validation de votre contrat."
       }
     },
     {

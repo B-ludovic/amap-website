@@ -29,6 +29,7 @@ const extraRow = (payment) => ({
   contractLabel: payment.season.contract.label,
   member: payment.member,
   ref: payment.orderNumber,
+  orderStatus: payment.orderStatus,
   href: `/admin/contrats/saisons/${payment.season.id}/commandes`,
   season: payment.season,
   amount: payment.amountCents / 100,
@@ -64,7 +65,7 @@ export const STATE_FILTERS = [
   { value: 'EXPECTED', label: 'Virements attendus', match: (row) => isTransfer(row) && row.status === 'EXPECTED' },
   { value: 'TRANSFER_RECEIVED', label: 'Virements reçus', match: (row) => isTransfer(row) && row.status === 'RECEIVED' },
   { value: 'FAILED', label: 'Rejetés ou manquants', match: (row) => row.status === 'FAILED' },
-  { value: 'RETURNED', label: 'Rendus ou annulés', match: (row) => row.status === 'RETURNED' },
+  { value: 'RETURNED', label: 'Rendus ou annulés', match: (row) => ['RETURNED', 'CANCELLED'].includes(row.status) },
   { value: 'ALL', label: 'Tous', match: () => true },
 ];
 
@@ -105,11 +106,12 @@ export function byMonth(rows) {
   return [...groupes.values()];
 }
 
-// Les chèques en main d'un contrat annexe, saison par saison : ils partent ensemble pour la même ferme.
+/* Les chèques en main d'un contrat annexe, saison par saison : ils partent ensemble pour la même ferme.
+   Celui d'un contrat annulé attend la décision de l'équipe, comme côté serveur. */
 export function seasonsToRemit(rows) {
   const saisons = new Map();
   for (const row of rows) {
-    if (row.contract === 'LEGUMES' || !chequeEnMain(row)) continue;
+    if (row.contract === 'LEGUMES' || !chequeEnMain(row) || row.orderStatus !== 'ACCEPTED') continue;
     if (!saisons.has(row.season.id)) saisons.set(row.season.id, { season: row.season, count: 0, amount: 0 });
     const saison = saisons.get(row.season.id);
     saison.count += 1;

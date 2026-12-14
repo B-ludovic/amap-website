@@ -12,6 +12,7 @@ import {
   REQUEST_NEEDED,
   REQUEST_WAITING,
   acceptedState,
+  cancelledNote,
   producerLines,
   rejectedNote,
 } from '../../../../lib/extraContracts';
@@ -29,6 +30,7 @@ import {
   quantitiesFromOrder,
   shortDay,
 } from '../../../../lib/extraContractOrder';
+import { TRANSFER_OPEN, openMethod } from '../../../../lib/payments';
 import { dayMonthYearLong, time } from '../../../../lib/format';
 import ExtraOrderDetail from '../../../../components/account/ExtraOrderDetail';
 import ExtraPaymentsList from '../../../../components/account/ExtraPaymentsList';
@@ -227,7 +229,7 @@ export default function ContratPage() {
         try {
           await api.extraContracts.withdrawOrder(order.id);
           setQuantities(quantitiesFromOrder(order));
-          setPaymentMethod(order.paymentMethod);
+          setPaymentMethod(openMethod(order.paymentMethod));
           setPaymentCount(order.paymentCount);
           setNotes(order.notes ?? '');
         } catch (error) {
@@ -261,7 +263,9 @@ export default function ContratPage() {
   if (view.state === 'REQUEST') {
     return (
       <Panel eyebrow={contractLabel} title={title}>
-        <p className="subrequest-lede">{view.waiting ? REQUEST_WAITING : REQUEST_NEEDED}</p>
+        <p className="subrequest-lede">
+          {view.waiting ? REQUEST_WAITING : `${view.cancelled ? `${cancelledNote(view.cancelled)} ` : ''}${REQUEST_NEEDED}`}
+        </p>
       </Panel>
     );
   }
@@ -568,6 +572,7 @@ export default function ContratPage() {
                         type="button"
                         className={`subrequest-method-btn ${paymentMethod === value ? 'is-active' : ''}`}
                         aria-pressed={paymentMethod === value}
+                        disabled={value === 'TRANSFER' && !TRANSFER_OPEN}
                         onClick={() => {
                           setPaymentMethod(value);
                           setFeedback((current) => (current === NO_METHOD ? '' : current));
@@ -577,6 +582,7 @@ export default function ContratPage() {
                       </button>
                     ))}
                   </div>
+                  {!TRANSFER_OPEN && <p className="subrequest-method-soon">Virement bientôt disponible</p>}
                   {plan.canSplit && (
                     <select
                       className="select"

@@ -2,8 +2,8 @@
    encore en attente d'abord, sinon les contrats validés, un compteur par statut,
    le détail de chaque commande rangé par livraison avec son total, la date du
    2e règlement choisie en acceptant une commande d'avant la signature, 1 à 2
-   mois après la première livraison, le pointage des règlements, et chaque
-   contrat validé dit payé ou en attente de paiement. */
+   mois après la première livraison, le pointage des règlements, chaque
+   contrat validé dit payé ou en attente de paiement, et son annulation. */
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -38,9 +38,10 @@ const commandes = [
 
 describe('Filtres de la liste', () => {
   it('nomment les contrats validés à la signature', () => {
-    expect(ORDER_FILTERS.map((filtre) => filtre.key)).toEqual(['PENDING', 'ACCEPTED', 'REJECTED', 'WITHDRAWN', 'ALL']);
-    expect(ORDER_FILTERS.map((filtre) => filtre.label)).toEqual(['En attente', 'Validées', 'Refusées', 'Retirées', 'Toutes']);
+    expect(ORDER_FILTERS.map((filtre) => filtre.key)).toEqual(['PENDING', 'ACCEPTED', 'CANCELLED', 'REJECTED', 'WITHDRAWN', 'ALL']);
+    expect(ORDER_FILTERS.map((filtre) => filtre.label)).toEqual(['En attente', 'Validées', 'Annulées', 'Refusées', 'Retirées', 'Toutes']);
     expect(ORDER_STATUS.ACCEPTED.label).toBe('Validée');
+    expect(ORDER_STATUS.CANCELLED.label).toBe('Annulée');
   });
 
   it('ouvrent sur une commande d\'avant la signature encore en attente, sinon sur les contrats validés', () => {
@@ -56,8 +57,8 @@ describe('Filtres de la liste', () => {
   });
 
   it('comptent chaque statut, zéro compris', () => {
-    expect(orderCounts(commandes)).toEqual({ PENDING: 2, ACCEPTED: 1, REJECTED: 0, WITHDRAWN: 1, ALL: 4 });
-    expect(orderCounts([])).toEqual({ PENDING: 0, ACCEPTED: 0, REJECTED: 0, WITHDRAWN: 0, ALL: 0 });
+    expect(orderCounts(commandes)).toEqual({ PENDING: 2, ACCEPTED: 1, CANCELLED: 0, REJECTED: 0, WITHDRAWN: 1, ALL: 4 });
+    expect(orderCounts([])).toEqual({ PENDING: 0, ACCEPTED: 0, CANCELLED: 0, REJECTED: 0, WITHDRAWN: 0, ALL: 0 });
   });
 });
 
@@ -68,7 +69,7 @@ describe('Payée ou en attente de paiement, d\'après le serveur', () => {
   it('badge de la liste : « Payée » en vert, « En attente de paiement » en ambre, rien hors d\'un contrat validé', () => {
     expect(orderPayment(validee(true))).toMatchObject({ label: 'Payée', tone: 'admin-badge-green' });
     expect(orderPayment(validee(false))).toMatchObject({ label: 'En attente de paiement', tone: 'admin-badge-amber' });
-    for (const status of ['PENDING', 'REJECTED', 'WITHDRAWN']) {
+    for (const status of ['PENDING', 'REJECTED', 'WITHDRAWN', 'CANCELLED']) {
       expect(orderPayment({ status, paid: true })).toBeNull();
     }
   });
@@ -179,5 +180,44 @@ describe('Règlements d\'une commande acceptée', () => {
       ['RETURNED', 'plus attendu, ou remboursé par la ferme'],
     ]);
     expect(correctionTargets('TRANSFER', 'EXPECTED')[0]).toMatchObject({ value: 'RECEIVED', detail: 'arrivé sur le compte de la ferme' });
+  });
+});
+
+describe('Contrat annulé par l\'équipe', () => {
+  const lire = (chemin) => readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  const fiche = lire('src/components/admin/ExtraOrderModal.js');
+  const fenetre = lire('src/components/admin/ExtraOrderCancelModal.js');
+
+  it('« Statut » donne le jour de l\'annulation, jamais « payée »', () => {
+    const annulee = { status: 'CANCELLED', paid: true, processedAt: '2026-12-01T11:00:00.000Z', cancelledAt: '2026-12-14T11:00:00.000Z' };
+    expect(orderStatusLine(annulee)).toBe('Annulée le 14 déc. 2026');
+  });
+
+  it('un règlement annulé se dit « Annulé », sans pas en avant, et reste corrigeable vers tout autre état', () => {
+    expect(paymentState('CHEQUE', 'CANCELLED')).toMatchObject({ label: 'Annulé', tone: '' });
+    expect(paymentState('TRANSFER', 'CANCELLED')).toMatchObject({ label: 'Annulé', tone: '' });
+    expect(nextPaymentState('CHEQUE', 'CANCELLED')).toBeNull();
+    expect(correctionTargets('CHEQUE', 'CANCELLED').map(({ value }) => value)).toEqual(['EXPECTED', 'RECEIVED', 'REMITTED', 'FAILED', 'RETURNED']);
+    expect(correctionTargets('TRANSFER', 'CANCELLED').map(({ value }) => value)).toEqual(['EXPECTED', 'RECEIVED', 'FAILED', 'RETURNED']);
+  });
+
+  it('la fiche propose l\'annulation sur un contrat validé seulement, et garde ses règlements une fois annulé', () => {
+    expect(fiche).toContain("const signed = ['ACCEPTED', 'CANCELLED'].includes(order.status);");
+    expect(fiche).toContain('{signed && order.payments.length > 0 && (');
+    expect(fiche).toContain("{order.status === 'ACCEPTED' && ( <div className=\"admin-modal-actions\">");
+    expect(fiche).toContain('onClick={() => setCancelling(true)} disabled={busy}> Annuler le contrat </button>');
+    expect(fiche).toContain('Contrat annulé : ses règlements attendus sont annulés ; ceux en main, remis ou reçus se règlent à la main.');
+    expect(fiche).toContain("showSuccess('Contrat annulé', message);");
+  });
+
+  it('la fenêtre demande le mot de passe et dit ce que devient chaque règlement', () => {
+    expect(fenetre).toContain('title="Annuler ce contrat ?"');
+    expect(fenetre).toContain('<dt className="def-label">Contrat</dt> <dd className="def-value">{order.number} · {euroCents(order.totalCents)}</dd>');
+    expect(fenetre).toContain('<dt className="def-label">Adhérent</dt> <dd className="def-value">{order.user.firstName} {order.user.lastName}</dd>');
+    expect(fenetre).toContain('Ses règlements attendus passent « Annulé ». Ceux déjà en main, remis à la ferme ou reçus restent tels quels : leur sort se règle à la main, depuis « Corriger ». L’adhérent est prévenu par email, sans motif ; son accord pour cette saison tombe, il pourra faire une nouvelle demande. L’annulation ne se défait pas.');
+    expect(fenetre).toContain('Votre mot de passe');
+    expect(fenetre).toContain("{busy ? 'Annulation…' : 'Annuler le contrat'}");
+    expect(fenetre).toContain('Garder le contrat');
+    expect(fenetre).toContain('disabled={busy || !password}');
   });
 });

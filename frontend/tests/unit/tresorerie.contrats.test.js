@@ -30,7 +30,7 @@ const legume = (id, champs) => ({
 });
 
 const annexe = (id, champs) => ({
-  id, orderId: `o${id}`, orderNumber: `EPI-2027-00${id}`, member: `Marie ${id}`, amountCents: 7400, method: 'CHEQUE',
+  id, orderId: `o${id}`, orderNumber: `EPI-2027-00${id}`, orderStatus: 'ACCEPTED', member: `Marie ${id}`, amountCents: 7400, method: 'CHEQUE',
   status: 'EXPECTED', dueDate: new Date(2027, 5, 2).toISOString(), atDelivery: true, checkNumber: null, season: epicerie, ...champs,
 });
 
@@ -145,6 +145,30 @@ describe('Remise à la ferme', () => {
       { season: epicerie, count: 2, amount: 147.3 },
       { season: automne, count: 1, amount: 10 },
     ]);
+  });
+
+  it('laisse le chèque en main d\'un contrat annulé à la décision de l\'équipe, comme le serveur', () => {
+    const rows = treasuryRows([], [
+      annexe('1', { status: 'RECEIVED' }),
+      annexe('2', { status: 'RECEIVED', orderStatus: 'CANCELLED' }),
+    ]);
+    expect(seasonsToRemit(rows)).toEqual([{ season: epicerie, count: 1, amount: 74 }]);
+    expect(filterRows(rows, 'TODO', '').map((row) => row.id)).toEqual(['1', '2']);
+  });
+});
+
+describe('Règlement annulé avec son contrat', () => {
+  it('se dit « Annulé », chèque comme virement, et entre dans « Rendus ou annulés »', () => {
+    const rows = treasuryRows([], [
+      annexe('1', { status: 'CANCELLED', orderStatus: 'CANCELLED' }),
+      annexe('2', { status: 'CANCELLED', orderStatus: 'CANCELLED', method: 'TRANSFER' }),
+      annexe('3', { status: 'RETURNED' }),
+      annexe('4'),
+    ]);
+    expect(rows.slice(0, 2).map((row) => rowState(row).label)).toEqual(['Annulé', 'Annulé']);
+    expect(filterRows(rows, 'RETURNED', '').map((row) => row.id)).toEqual(['1', '2', '3']);
+    expect(filterRows(rows, 'TODO', '')).toEqual([]);
+    expect(filterRows(rows, 'CHEQUE_EXPECTED', '').map((row) => row.id)).toEqual(['4']);
   });
 });
 

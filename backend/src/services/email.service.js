@@ -1448,6 +1448,28 @@ class EmailService {
     }, { kind: 'EXTRA_CONTRACT_ORDER_REJECTED', ref: order.id });
   }
 
+  // Sans motif, et sans rien promettre pour les règlements déjà remis.
+  async sendExtraContractOrderCancelled(order) {
+    const contrat = order.season.contract.label;
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: order.user.email,
+      subject: `${contrat} : votre contrat est annulé`,
+      html: renderEmail({
+        title: 'Votre contrat est annulé',
+        content: `
+            <p>Bonjour ${escapeHtml(order.user.firstName)},</p>
+            <p>Votre contrat n° ${escapeHtml(order.number)} pour <strong>${escapeHtml(order.season.label)}</strong> est annulé par l'équipe.</p>
+            <p>Les règlements encore attendus sont annulés : vous n'avez rien à remettre. Pour un règlement déjà remis ou reçu, écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
+            <p>Pour un nouveau contrat, faites une nouvelle demande depuis votre espace adhérent.</p>
+            ${emailButton(escapeHtml(`${process.env.FRONTEND_URL}/compte`), 'Ouvrir mon espace')}
+            <p>À bientôt,<br>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(order.user.email, 'suite à l\'annulation de votre contrat'),
+      }),
+    }, { kind: 'EXTRA_CONTRACT_ORDER_CANCELLED', ref: order.id });
+  }
+
   // Demandes des autres contrats. Les notes de l'équipe ne partent jamais.
   #pageDuContrat(demande, espace) {
     return escapeHtml(`${process.env.FRONTEND_URL}/${espace}/contrats/${encodeURIComponent(demande.contract.slug)}`);

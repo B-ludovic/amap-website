@@ -71,6 +71,8 @@ const ACTION_LABELS = {
   SIGN_EXTRA_CONTRACT_ORDER:         'Contrat signé (autres contrats)',
   UPDATE_EXTRA_CONTRACT_PAYMENT:     'Règlement pointé (autres contrats)',
   FAILED_EXTRA_CONTRACT_PAYMENT_REAUTH: 'Mot de passe refusé (règlement, autres contrats)',
+  CANCEL_EXTRA_CONTRACT_ORDER:       'Contrat annulé (autres contrats)',
+  FAILED_EXTRA_CONTRACT_ORDER_REAUTH: 'Mot de passe refusé (annulation, autres contrats)',
 };
 
 export default function AdminJournalPage() {

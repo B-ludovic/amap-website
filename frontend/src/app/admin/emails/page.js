@@ -60,6 +60,7 @@ const KIND_LABELS = {
   CONTACT_MESSAGE:                  'Message de contact',
   EXTRA_CONTRACT_ORDER_ACCEPTED:    'Commande acceptée (autres contrats)',
   EXTRA_CONTRACT_ORDER_REJECTED:    'Commande refusée (autres contrats)',
+  EXTRA_CONTRACT_ORDER_CANCELLED:   'Contrat annulé (autres contrats)',
   EXTRA_CONTRACT_DELIVERY_NOTICE:   'Avis de livraison (autres contrats)',
   EXTRA_CONTRACT_PAYMENT_NOTICE:    'Avis de règlement (autres contrats)',
   EXTRA_CONTRACT_REQUEST_NOTICE:    'Nouvelle demande (autres contrats)',
