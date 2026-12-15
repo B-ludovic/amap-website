@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
 import express from 'express';
 
-const etat = vi.hoisted(() => ({ ouverts: 0, maximum: 0, lancements: [], impressions: 0 }));
+const etat = vi.hoisted(() => ({ ouverts: 0, maximum: 0, lancements: [], impressions: 0, gestes: [], filtre: null }));
 
 vi.mock('puppeteer', () => ({
   default: {
@@ -18,7 +18,14 @@ vi.mock('puppeteer', () => ({
       etat.maximum = Math.max(etat.maximum, etat.ouverts);
       const page = {
         setDefaultTimeout: () => {},
+        setJavaScriptEnabled: async (actif) => { etat.gestes.push(`javascript:${actif}`); },
+        setRequestInterception: async (actif) => { etat.gestes.push(`interception:${actif}`); },
+        on: (evenement, ecouteur) => {
+          etat.gestes.push(`on:${evenement}`);
+          etat.filtre = ecouteur;
+        },
         setContent: async (html) => {
+          etat.gestes.push('contenu');
           if (html === 'casse') throw new Error('rendu impossible');
         },
         pdf: async () => {
@@ -43,7 +50,7 @@ const { reponseFactice } = await import('../helpers/expressFactice.js');
 const PDF = Buffer.from('%PDF-factice');
 
 beforeEach(() => {
-  Object.assign(etat, { ouverts: 0, maximum: 0, lancements: [], impressions: 0 });
+  Object.assign(etat, { ouverts: 0, maximum: 0, lancements: [], impressions: 0, gestes: [], filtre: null });
   vi.useFakeTimers();
 });
 
@@ -72,6 +79,34 @@ describe('renderPdf', () => {
     await expect(rate).rejects.toThrow('rendu impossible');
     await expect(suivant).resolves.toEqual(Buffer.from('%PDF-factice'));
     expect(etat.ouverts).toBe(0);
+  });
+
+  it('coupe JavaScript et intercepte le réseau avant de poser le contrat, et ne laisse passer que data:', async () => {
+    const rendu = renderPdf('a');
+    await vi.runAllTimersAsync();
+    await rendu;
+
+    expect(etat.gestes).toEqual(['javascript:false', 'interception:true', 'on:request', 'contenu']);
+
+    // Pas de vi.fn : il observe la promesse rendue, et masquerait un rejet non rattrapé.
+    const requete = (url) => {
+      const r = { url: () => url, suite: [] };
+      r.continue = async () => { r.suite.push('continue'); };
+      r.abort = async () => {
+        r.suite.push('abort');
+        throw new Error('page fermée');
+      };
+      return r;
+    };
+    const logo = requete('data:image/png;base64,AAAA');
+    const interne = requete('http://127.0.0.1:4000/api/users');
+    const fichier = requete('file:///etc/passwd');
+    [logo, interne, fichier].forEach((r) => etat.filtre(r));
+    await vi.runAllTimersAsync();
+
+    expect(logo.suite).toEqual(['continue']);
+    expect(interne.suite).toEqual(['abort']);
+    expect(fichier.suite).toEqual(['abort']);
   });
 
   it('lance chrome-headless-shell, pas Chrome complet', async () => {

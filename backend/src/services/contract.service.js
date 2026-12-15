@@ -117,6 +117,17 @@ export function renderPdf(html, { compte, signal } = {}) {
   return rendu;
 }
 
+// Ni script ni réseau : tout le contrat tient dans le HTML, logo en data:.
+export async function isolerLaPage(page) {
+  await page.setJavaScriptEnabled(false);
+  await page.setRequestInterception(true);
+  page.on('request', (requete) => {
+    // Rattrapé : un rejet non capturé arrêterait le serveur.
+    const suite = requete.url().startsWith('data:') ? requete.continue() : requete.abort();
+    suite.catch(() => {});
+  });
+}
+
 async function rendreUnPdf(html, signal) {
   signal?.throwIfAborted();
   let browser;
@@ -128,6 +139,7 @@ async function rendreUnPdf(html, signal) {
     const page = (await browser.pages())[0] ?? await browser.newPage();
     page.setDefaultTimeout(30000);
 
+    await isolerLaPage(page);
     await page.setContent(html, { waitUntil: 'load' });
 
     // Attendre que le contenu soit bien rendu

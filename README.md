@@ -310,6 +310,10 @@ PUPPETEER_DISABLE_SANDBOX= # « true » seulement si Chromium refuse de démarre
 > alors `PUPPETEER_DISABLE_SANDBOX=true` pour lui éviter une tentative perdue
 > avant chaque contrat.
 >
+> La page du contrat s'ouvre sans JavaScript et sans réseau : seul le `data:`
+> passe (le logo), toute autre requête est refusée. Une ressource ajoutée au
+> gabarit doit donc y entrer en `data:`.
+>
 > Ce message paraît pour tout échec de démarrage : lire sa cause. `Could not find
 > chrome-headless-shell` ne vient pas du bac à sable mais d'un Chrome absent du
 > serveur, que la Build Command doit télécharger (voir plus bas).
