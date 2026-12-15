@@ -3,6 +3,11 @@
 import { useEffect } from 'react';
 import * as CookieConsent from 'vanilla-cookieconsent';
 import { ANALYTICS, CONSENT_COOKIE, CONSENT_DAYS, GA_ID } from '../lib/consent';
+import { isTokenPage } from '../lib/tokenPages';
+
+/* gtag envoie l'adresse complète de la page, retours en arrière compris : un
+   document ouvert sur une page à jeton ne le charge donc jamais. */
+const OPENED_ON_TOKEN_PAGE = typeof window !== 'undefined' && isTokenPage(window.location.pathname);
 
 /* 13 mois, durée maximale recommandée par la CNIL pour un traceur de mesure
    d'audience. Sans ce réglage, GA4 pose _ga pour deux ans. */
@@ -17,6 +22,7 @@ function gtag() {
 }
 
 function startAnalytics() {
+  if (OPENED_ON_TOKEN_PAGE) return;
   window[`ga-disable-${GA_ID}`] = false;
   if (analyticsLoaded) return;
   analyticsLoaded = true;
