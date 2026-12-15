@@ -9,6 +9,7 @@ import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../../src/config/database.js';
 import { contratDe } from '../helpers/contrats.js';
+import { secondDueDate } from '../../src/utils/extraContractPayments.js';
 
 const { courriels } = vi.hoisted(() => ({
   courriels: { livraison: vi.fn(), reglement: vi.fn() },
@@ -51,7 +52,7 @@ const compte = async (champs = {}) => {
   });
 };
 
-const saison = async (jour) => {
+const saison = async (...jours) => {
   rang += 1;
   return prisma.extraContractSeason.create({
     data: {
@@ -60,14 +61,14 @@ const saison = async (jour) => {
       producerId: ferme.id,
       chequePayee: 'Ferme du test',
       status: 'CLOSED',
-      dates: { create: [{ date: dansJours(jour) }] },
+      dates: { create: jours.map((jour) => ({ date: dansJours(jour) })) },
       products: { create: [{ family: 'Confitures', label: 'Confiture de test', unitPriceCents: 450 }] },
     },
-    include: { dates: true, products: true },
+    include: { dates: { orderBy: { date: 'asc' } }, products: true },
   });
 };
 
-const commande = async (sais, { status = 'ACCEPTED', user = null } = {}) => {
+const commande = async (sais, { status = 'ACCEPTED', user = null, paymentMethod = 'CHEQUE' } = {}) => {
   const adherent = user ?? await compte();
   rang += 1;
   return prisma.extraContractOrder.create({
@@ -77,11 +78,19 @@ const commande = async (sais, { status = 'ACCEPTED', user = null } = {}) => {
       status,
       number: `DEP-${MARQUE}-${rang}`,
       paymentCount: 1,
-      paymentMethod: 'CHEQUE',
-      totalCents: 900,
+      paymentMethod,
+      totalCents: 900 * sais.dates.length,
       processedAt: dansJours(-60),
-      lines: { create: [{ productId: sais.products[0].id, dateId: sais.dates[0].id, quantity: 2, unitPriceCents: 450 }] },
+      lines: { create: sais.dates.map((date) => ({ productId: sais.products[0].id, dateId: date.id, quantity: 2, unitPriceCents: 450 })) },
     },
+  });
+};
+
+// En 2 fois : le 1er à la première livraison, le 2e un mois plus tard.
+const enDeuxFois = async (cmd, sais, { status = 'EXPECTED' } = {}) => {
+  await prisma.extraContractPayment.create({ data: { orderId: cmd.id, dateId: sais.dates[0].id, amountCents: 500 } });
+  return prisma.extraContractPayment.create({
+    data: { orderId: cmd.id, dueDate: secondDueDate(sais.dates[0].date), amountCents: 400, status, reminderSentAt: dansJours(-1) },
   });
 };
 
@@ -171,16 +180,18 @@ describe('Le courriel du déplacement', () => {
     expect(avisDe(cmd)).toEqual([]);
   });
 
-  it('ne prévient que les contrats validés de comptes ouverts', async () => {
+  it('prévient les contrats validés et en correction de comptes ouverts, et eux seuls', async () => {
     const sais = await saison(60);
     const valide = await commande(sais);
+    const enCorrection = await commande(sais, { status: 'REOPENED' });
     const autres = [];
-    for (const status of ['PENDING', 'REOPENED', 'CANCELLED']) autres.push(await commande(sais, { status }));
+    for (const status of ['PENDING', 'CANCELLED']) autres.push(await commande(sais, { status }));
     autres.push(await commande(sais, { user: await compte({ deletedAt: dansJours(-1) }) }));
 
-    expect(await deplacer(sais, 50)).toEqual({ envoyes: 1, echecs: 0 });
+    expect(await deplacer(sais, 50)).toEqual({ envoyes: 2, echecs: 0 });
 
     expect(avisDe(valide)).toHaveLength(1);
+    expect(avisDe(enCorrection).map((arg) => [arg.ancienneDate, arg.premier])).toEqual([[dansJours(60), null]]);
     expect(autres.flatMap(avisDe)).toEqual([]);
   });
 
@@ -211,8 +222,8 @@ describe('Le courriel du déplacement', () => {
 });
 
 describe('Le message de l\'écran', () => {
-  const deplacerParLaRoute = async (sais, date) => {
-    const res = await fetch(`${base}/extra-contract-seasons/${sais.id}/dates/${sais.dates[0].id}`, {
+  const deplacerParLaRoute = async (sais, date, rangDate = 0) => {
+    const res = await fetch(`${base}/extra-contract-seasons/${sais.id}/dates/${sais.dates[rangDate].id}`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json', cookie: admin },
       body: JSON.stringify({ date }),
@@ -232,5 +243,48 @@ describe('Le message de l\'écran', () => {
     expect(premier.corps.message).toBe('Livraison déplacée au 6 mai 2098 : ce qui y était commandé suit, 1 adhérent prévenu par email ; 1 email non parti, voir Suivi des emails');
     const second = await deplacerParLaRoute(sais, '2098-05-13');
     expect(second.corps.message).toBe('Livraison déplacée au 13 mai 2098 : ce qui y était commandé suit, 2 adhérents prévenus par email');
+  });
+
+  it('recale le 2e règlement tant que l\'AMAP le tient, et le dit dans le courriel', async () => {
+    const sais = await saison(60);
+    const attendu = await commande(sais);
+    const secondAttendu = await enDeuxFois(attendu, sais);
+    const enMain = await enDeuxFois(await commande(sais), sais, { status: 'RECEIVED' });
+    const remis = await enDeuxFois(await commande(sais), sais, { status: 'REMITTED' });
+    const virementRecu = await enDeuxFois(await commande(sais, { paymentMethod: 'TRANSFER' }), sais, { status: 'RECEIVED' });
+
+    await deplacerParLaRoute(sais, '2098-05-06');
+
+    const relu = async ({ id }) => prisma.extraContractPayment.findUnique({ where: { id }, select: { dueDate: true, reminderSentAt: true } });
+    const nouvelle = new Date('2098-06-05T22:00:00.000Z');
+    expect(await relu(secondAttendu)).toEqual({ dueDate: nouvelle, reminderSentAt: null });
+    expect(await relu(enMain)).toEqual({ dueDate: nouvelle, reminderSentAt: null });
+    for (const garde of [remis, virementRecu]) {
+      expect(await relu(garde)).toEqual({ dueDate: garde.dueDate, reminderSentAt: garde.reminderSentAt });
+    }
+    expect(avisDe(attendu)[0].second.dueDate).toEqual(nouvelle);
+    const trace = await prisma.auditLog.findFirst({ where: { action: 'UPDATE_EXTRA_CONTRACT_DATE', targetId: sais.dates[0].id } });
+    expect(trace.details).toMatchObject({ secondPayments: 2 });
+  });
+
+  it('laisse le 2e règlement quand la date déplacée n\'est pas la première livraison du contrat', async () => {
+    const sais = await saison(60, 90);
+    const second = await enDeuxFois(await commande(sais), sais);
+
+    await deplacerParLaRoute(sais, '2098-07-01', 1);
+
+    expect((await prisma.extraContractPayment.findUnique({ where: { id: second.id } })).dueDate).toEqual(second.dueDate);
+  });
+
+  it('refuse de poser la livraison sur une autre date de la saison, sans rien recaler', async () => {
+    const sais = await saison(60, 90);
+    await deplacerParLaRoute(sais, '2098-05-06');
+    const second = await enDeuxFois(await commande(sais), sais);
+
+    const refus = await deplacerParLaRoute(sais, '2098-05-06', 1);
+
+    expect(refus).toMatchObject({ statut: 409, corps: { error: { message: 'Le 6 mai 2098 est déjà une date de cette saison' } } });
+    expect((await prisma.extraContractDate.findUnique({ where: { id: sais.dates[1].id } })).date).toEqual(sais.dates[1].date);
+    expect((await prisma.extraContractPayment.findUnique({ where: { id: second.id } })).dueDate).toEqual(second.dueDate);
   });
 });

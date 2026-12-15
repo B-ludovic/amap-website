@@ -162,10 +162,20 @@ describe('Un abonnement en cours garde le compte ouvert', () => {
   });
 });
 
-describe('Une commande de contrat annexe acceptée garde le compte ouvert tant qu\'une livraison reste à venir', () => {
+describe('Une commande de contrat annexe validée ou en correction garde le compte ouvert tant qu\'une livraison reste à venir', () => {
   it('refuse avec une livraison à venir', async () => {
     const user = await adherent();
     await commande(user, 'ACCEPTED', saison.dates[1]);
+
+    const { statut } = await supprimer(user);
+
+    expect(statut).toBe(409);
+    expect(await estSupprime(user)).toBe(false);
+  });
+
+  it('refuse avec un contrat en correction dont une livraison reste à venir', async () => {
+    const user = await adherent();
+    await commande(user, 'REOPENED', saison.dates[1]);
 
     const { statut } = await supprimer(user);
 

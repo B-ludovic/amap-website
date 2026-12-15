@@ -2,6 +2,8 @@
    livraison commandée, le 2e un mois plus tard, à la signature. Le navigateur
    applique la même règle (lib/extraContractOrder.js). */
 
+import { parisIsoDay, parisMidnight } from './parisDate.js';
+
 // En 2 fois : le 1er arrondi à l'euro, le 2e prend le reste (147,30 € → 74 € puis 73,30 €).
 export function splitInTwo(totalCents) {
   const first = Math.round(totalCents / 200) * 100;
@@ -22,6 +24,9 @@ export function addMonths(day, months) {
   const pad = (value) => String(value).padStart(2, '0');
   return `${target.getUTCFullYear()}-${pad(target.getUTCMonth() + 1)}-${pad(Math.min(date, lastDate))}`;
 }
+
+// Le 2e règlement : un mois après la livraison qui porte le 1er, à minuit heure de Paris.
+export const secondDueDate = (deliveryDate) => parisMidnight(addMonths(parisIsoDay(deliveryDate), 1));
 
 /* Payé : chaque règlement en main ou remis à la ferme (chèque), ou reçu (virement),
    comme le « Réglé » des légumes. Attendu, rejeté, manquant, rendu ou annulé : en attente. */

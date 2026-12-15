@@ -8,6 +8,7 @@ import {
 } from '../utils/httpErrors.js';
 import { logAudit } from '../services/audit.service.js';
 import { announceMovedDelivery } from '../jobs/extraContractReminder.job.js';
+import { secondDueDate } from '../utils/extraContractPayments.js';
 import { parisMidnight, parisLongDate } from '../utils/parisDate.js';
 import {
   ExtraContractSeasonSchema,
@@ -261,6 +262,21 @@ export const addSeasonDate = asyncHandler(async (req, res) => {
   });
 });
 
+/* Le 2e règlement suit la livraison qui porte le 1er tant que l'AMAP le tient :
+   attendu, ou chèque dans la pochette du trésorier. Son avis repart sur la nouvelle date. */
+async function recalerSecondsReglements(tx, date) {
+  const echeance = secondDueDate(date.date);
+  const { count } = await tx.extraContractPayment.updateMany({
+    where: {
+      dateId: null,
+      order: { status: 'ACCEPTED', payments: { some: { dateId: date.id } } },
+      OR: [{ status: 'EXPECTED' }, { status: 'RECEIVED', order: { paymentMethod: 'CHEQUE' } }],
+    },
+    data: { dueDate: echeance, reminderSentAt: null },
+  });
+  return count;
+}
+
 // Déplacer une date commandée emporte ses lignes : elles pointent la date, pas le jour.
 export const updateSeasonDate = asyncHandler(async (req, res) => {
   const { date: jour } = valider(ExtraContractDateSchema, req.body);
@@ -272,12 +288,16 @@ export const updateSeasonDate = asyncHandler(async (req, res) => {
     return res.json({ success: true, message: 'Date inchangée', data: avant });
   }
 
-  const apres = await prisma.extraContractDate.update({ where: { id: avant.id }, data: { date } }).catch(dateDejaPrise(date));
+  const { apres, secondPayments } = await prisma.$transaction(async (tx) => {
+    const deplacee = await tx.extraContractDate.update({ where: { id: avant.id }, data: { date } });
+    return { apres: deplacee, secondPayments: await recalerSecondsReglements(tx, deplacee) };
+  }).catch(dateDejaPrise(date));
 
   await logAudit(req, 'UPDATE_EXTRA_CONTRACT_DATE', 'IMPORTANT', cibleDate(saison, apres), {
     before: avant.date,
     after: apres.date,
     orderLines: _count.lines,
+    secondPayments,
   });
 
   const { envoyes, echecs } = _count.lines

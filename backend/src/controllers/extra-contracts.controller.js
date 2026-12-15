@@ -25,7 +25,7 @@ import {
   sendExtraContractPdf,
 } from '../services/extraContractPdf.service.js';
 import { acceptWithNumber, orderNumberPrefix } from '../services/extraContractNumber.service.js';
-import { addMonths, canPayInTwo, isPaid, splitInTwo } from '../utils/extraContractPayments.js';
+import { canPayInTwo, isPaid, secondDueDate, splitInTwo } from '../utils/extraContractPayments.js';
 
 const MA_DEMANDE = { status: true, createdAt: true };
 const DEMANDES_EN_COURS = ['PENDING', 'IN_PROGRESS'];
@@ -264,7 +264,7 @@ function reglementsALaSignature({ paymentCount, totalCents }, premiereLivraison)
   const [premier, second] = splitInTwo(totalCents);
   return [
     { dateId: premiereLivraison.id, amountCents: premier },
-    { dueDate: parisMidnight(addMonths(parisIsoDay(premiereLivraison.date), 1)), amountCents: second },
+    { dueDate: secondDueDate(premiereLivraison.date), amountCents: second },
   ];
 }
 

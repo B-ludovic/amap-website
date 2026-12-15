@@ -126,15 +126,18 @@ async function remindDeliveries(now) {
   }
 }
 
-/* Livraison déplacée par l'équipe : chaque commande suivie qui y porte des produits
-   reçoit aussitôt la nouvelle date. À moins de 30 jours, ce courriel tient lieu
-   d'avis ; au-delà, l'avis repartira 30 jours avant la nouvelle date. */
+// Un contrat en correction est prévenu aussi : il garde ses lignes, sans règlement.
+const COMMANDE_A_PREVENIR = { status: { in: ['ACCEPTED', 'REOPENED'] }, user: { deletedAt: null } };
+
+/* Livraison déplacée par l'équipe : chaque contrat qui y porte des produits reçoit
+   aussitôt la nouvelle date. À moins de 30 jours, ce courriel tient lieu d'avis ;
+   au-delà, l'avis repartira 30 jours avant la nouvelle date. */
 export async function announceMovedDelivery({ dateId, from, to, now = new Date() }) {
   const bilan = { envoyes: 0, echecs: 0 };
   if (to < parisMidnight(parisIsoDay(now))) return bilan;
 
   const orders = await prisma.extraContractOrder.findMany({
-    where: { ...COMMANDE_SUIVIE, lines: { some: { dateId } } },
+    where: { ...COMMANDE_A_PREVENIR, lines: { some: { dateId } } },
     select: {
       ...ENTETE,
       lines: { where: { dateId }, select: LIGNE, orderBy: { product: { position: 'asc' } } },
