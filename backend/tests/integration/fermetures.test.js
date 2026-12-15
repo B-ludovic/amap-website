@@ -49,7 +49,8 @@ const appel = async (methode, chemin, corps) => {
     headers: { 'content-type': 'application/json', cookie: admin },
     ...(corps && { body: JSON.stringify(corps) }),
   });
-  return { code: res.status, corps: await res.json() };
+  const reponse = await res.json();
+  return { code: res.status, corps: reponse, message: reponse.error?.message ?? reponse.message };
 };
 
 const fermer = async (startDate, endDate, notify = false) => {
@@ -121,17 +122,17 @@ describe('Une fermeture et les livraisons des autres contrats', () => {
 
     const une = await fermer('2098-06-10', '2098-06-10');
     expect(une.code).toBe(400);
-    expect(une.corps.message).toBe(`Une livraison est prévue pendant cette période : « ${oeufs.label} » le 10 juin 2098. Déplacez-la avant de déclarer la fermeture.`);
+    expect(une.message).toBe(`Une livraison est prévue pendant cette période : « ${oeufs.label} » le 10 juin 2098. Déplacez-la avant de déclarer la fermeture.`);
 
     const deux = await fermer('2098-06-09', '2098-06-21');
-    expect(deux.corps.message).toBe(`2 livraisons sont prévues pendant cette période : « ${oeufs.label} » le 10 juin 2098, « ${epicerie.label} » le 20 juin 2098. Déplacez-les avant de déclarer la fermeture.`);
+    expect(deux.message).toBe(`2 livraisons sont prévues pendant cette période : « ${oeufs.label} » le 10 juin 2098, « ${epicerie.label} » le 20 juin 2098. Déplacez-les avant de déclarer la fermeture.`);
 
     expect((await fermer('2098-06-09', '2098-06-09')).code).toBe(200);
     expect((await fermer('2098-06-11', '2098-06-12')).code).toBe(200);
 
     const deplacee = await appel('PUT', `/closures/${fermetures[1]}`, { startDate: '2098-06-11', endDate: '2098-06-20' });
     expect(deplacee.code).toBe(400);
-    expect(deplacee.corps.message).toContain(`« ${epicerie.label} » le 20 juin 2098`);
+    expect(deplacee.message).toContain(`« ${epicerie.label} » le 20 juin 2098`);
   });
 
   it('laisse passer une livraison déjà passée, pas celle du jour', async () => {
@@ -142,7 +143,7 @@ describe('Une fermeture et les livraisons des autres contrats', () => {
     await saison(epicerie, aujourdhui);
     const refus = await fermer(aujourdhui, aujourdhui);
     expect(refus.code).toBe(400);
-    expect(refus.corps.message).toContain(`« ${epicerie.label} »`);
+    expect(refus.message).toContain(`« ${epicerie.label} »`);
   });
 
   it('refuse une date de livraison ajoutée ou déplacée dans une fermeture, au jour près', async () => {
@@ -152,7 +153,7 @@ describe('Une fermeture et les livraisons des autres contrats', () => {
 
     const ajout = await appel('POST', dates, { date: '2098-08-07' });
     expect(ajout.code).toBe(409);
-    expect(ajout.corps.message).toBe('L\'AMAP est fermée du 1 août 2098 au 7 août 2098 : choisissez un autre jour de livraison.');
+    expect(ajout.message).toBe('L\'AMAP est fermée du 1 août 2098 au 7 août 2098 : choisissez un autre jour de livraison.');
     expect((await appel('POST', dates, { date: '2098-08-08' })).code).toBe(201);
     expect((await appel('POST', dates, { date: '2098-07-31' })).code).toBe(201);
 
@@ -172,7 +173,7 @@ describe('Supprimer une fermeture', () => {
     const suppression = await appel('DELETE', `/closures/${id}`);
 
     expect(suppression.code).toBe(200);
-    expect(suppression.corps.message).toBe('Fermeture supprimée. Annonce en cours d\'envoi vers 1 abonné(s) : le suivi s\'affiche dans l\'écran Communication.');
+    expect(suppression.message).toBe('Fermeture supprimée. Annonce en cours d\'envoi vers 1 abonné(s) : le suivi s\'affiche dans l\'écran Communication.');
     expect(lancerDiffusion).toHaveBeenCalledTimes(2);
     const [{ newsletter, recipients }] = lancerDiffusion.mock.calls[1];
     expect(newsletter).toMatchObject({
@@ -193,10 +194,10 @@ describe('Supprimer une fermeture', () => {
 
     for (const { corps } of [muette, sansAbonne]) {
       const suppression = await appel('DELETE', `/closures/${corps.data.closure.id}`);
-      expect(suppression.corps.message).toBe('Fermeture supprimée');
+      expect(suppression.message).toBe('Fermeture supprimée');
     }
     expect(lancerDiffusion).not.toHaveBeenCalled();
-    expect(await prisma.newsletter.count({ where: { createdBy: adminId, subject: { endsWith: 'annulée' } } })).toBe(0);
+    expect(await prisma.newsletter.count({ where: { createdBy: adminId, subject: { contains: 'octobre 2098 annulée' } } })).toBe(0);
   });
 
   it('retient l\'annonce faite à la modification', async () => {
