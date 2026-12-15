@@ -31,6 +31,7 @@ describe('Libellés des autres contrats', () => {
     expect(courriels).toContain("EXTRA_CONTRACT_ORDER_REJECTED:    'Commande refusée (autres contrats)'");
     expect(courriels).toContain("EXTRA_CONTRACT_ORDER_CANCELLED:   'Contrat annulé (autres contrats)'");
     expect(courriels).toContain("EXTRA_CONTRACT_ORDER_REOPENED:    'Contrat à corriger (autres contrats)'");
+    expect(courriels).toContain("EXTRA_CONTRACT_SEASON_OPENED:     'Saison ouverte (autres contrats)'");
     expect(courriels).toContain("EXTRA_CONTRACT_DELIVERY_NOTICE:   'Avis de livraison (autres contrats)'");
     expect(courriels).toContain("EXTRA_CONTRACT_PAYMENT_NOTICE:    'Avis de règlement (autres contrats)'");
     expect(courriels).toContain("EXTRA_CONTRACT_REQUEST_NOTICE:    'Nouvelle demande (autres contrats)'");

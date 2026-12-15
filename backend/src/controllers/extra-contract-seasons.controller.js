@@ -7,9 +7,10 @@ import {
   httpStatusCodes
 } from '../utils/httpErrors.js';
 import { logAudit } from '../services/audit.service.js';
+import emailService from '../services/email.service.js';
 import { announceMovedDelivery } from '../jobs/extraContractReminder.job.js';
 import { secondDueDate } from '../utils/extraContractPayments.js';
-import { parisMidnight, parisLongDate } from '../utils/parisDate.js';
+import { parisIsoDay, parisMidnight, parisLongDate } from '../utils/parisDate.js';
 import {
   ExtraContractSeasonSchema,
   UpdateExtraContractSeasonSchema,
@@ -184,6 +185,37 @@ export const updateSeason = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Saison modifiée', data: saison });
 });
 
+// « 2 adhérents prévenus par email ; 1 email non parti, voir Suivi des emails »
+const bilanDesEnvois = ({ envoyes, echecs }) => [
+  envoyes && `${envoyes} ${envoyes > 1 ? 'adhérents prévenus' : 'adhérent prévenu'} par email`,
+  echecs && `${echecs} ${echecs > 1 ? 'emails non partis' : 'email non parti'}, voir Suivi des emails`,
+].filter(Boolean).join(' ; ');
+
+// Chaque compte ouvert dont l'accord attendait la saison apprend qu'elle est ouverte.
+async function prevenirOuverture(saison, rattachees) {
+  const [demandes, prochaine] = await Promise.all([
+    prisma.extraContractRequest.findMany({
+      where: { id: { in: rattachees.map(({ id }) => id) }, user: { deletedAt: null } },
+      select: { id: true, user: { select: { email: true, firstName: true } }, contract: { select: { label: true, slug: true } } },
+    }),
+    prisma.extraContractDate.findFirst({
+      where: { seasonId: saison.id, date: { gte: parisMidnight(parisIsoDay(new Date())) } },
+      orderBy: { date: 'asc' },
+      select: { date: true },
+    }),
+  ]);
+
+  const bilan = { envoyes: 0, echecs: 0 };
+  for (const demande of demandes) {
+    const result = await emailService.sendExtraContractSeasonOpened(
+      { ...demande, season: saison },
+      { prochaineLivraison: prochaine?.date ?? null },
+    );
+    bilan[result.success ? 'envoyes' : 'echecs']++;
+  }
+  return bilan;
+}
+
 // OUVERTURE ET FERMETURE (ADMIN) : une seule saison ouverte par contrat.
 export const updateSeasonStatus = asyncHandler(async (req, res) => {
   const { status } = valider(ExtraContractSeasonStatusSchema, req.body);
@@ -216,14 +248,15 @@ export const updateSeasonStatus = asyncHandler(async (req, res) => {
     }
 
     const saison = await tx.extraContractSeason.update({ where: { id: avant.id }, data: { status } });
-    if (status === 'OPEN') {
-      // Les accords donnés hors saison valent pour celle qui ouvre.
-      await tx.extraContractRequest.updateMany({
+    // Les accords donnés hors saison valent pour celle qui ouvre.
+    const rattachees = status === 'OPEN'
+      ? await tx.extraContractRequest.updateManyAndReturn({
         where: { contractId, status: 'APPROVED', seasonId: null },
         data: { seasonId: saison.id },
-      });
-    }
-    return { saison, avant };
+        select: { id: true },
+      })
+      : [];
+    return { saison, avant, rattachees };
   });
 
   if (issue.avant) {
@@ -231,10 +264,12 @@ export const updateSeasonStatus = asyncHandler(async (req, res) => {
       cibleSaison(issue.saison), { before: issue.avant.status });
   }
 
+  const prevenus = issue.rattachees?.length ? bilanDesEnvois(await prevenirOuverture(issue.saison, issue.rattachees)) : '';
+
   res.json({
     success: true,
     message: status === 'OPEN'
-      ? `Saison « ${issue.saison.label} » ouverte aux commandes`
+      ? `Saison « ${issue.saison.label} » ouverte aux commandes${prevenus ? ` : ${prevenus}` : ''}`
       : `Saison « ${issue.saison.label} » fermée : plus aucune commande ne peut être envoyée`,
     data: issue.saison,
   });
@@ -300,13 +335,9 @@ export const updateSeasonDate = asyncHandler(async (req, res) => {
     secondPayments,
   });
 
-  const { envoyes, echecs } = _count.lines
-    ? await announceMovedDelivery({ dateId: apres.id, from: avant.date, to: apres.date })
-    : { envoyes: 0, echecs: 0 };
-  const prevenus = [
-    envoyes && `${envoyes} ${envoyes > 1 ? 'adhérents prévenus' : 'adhérent prévenu'} par email`,
-    echecs && `${echecs} ${echecs > 1 ? 'emails non partis' : 'email non parti'}, voir Suivi des emails`,
-  ].filter(Boolean).join(' ; ');
+  const prevenus = _count.lines
+    ? bilanDesEnvois(await announceMovedDelivery({ dateId: apres.id, from: avant.date, to: apres.date }))
+    : '';
 
   res.json({
     success: true,

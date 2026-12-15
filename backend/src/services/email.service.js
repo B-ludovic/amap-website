@@ -1590,7 +1590,7 @@ class EmailService {
             <p>Cet accord vaut pour cette saison. Pour la suivante, vous ferez une nouvelle demande.</p>`
       : `
             <p>Votre demande pour ${contrat} est acceptée par l'équipe.</p>
-            <p>La saison n'est pas encore ouverte : à son ouverture, le bouton «\u00a0Remplir mon contrat\u00a0» apparaîtra dans votre espace adhérent.</p>
+            <p>La saison n'est pas encore ouverte : un email vous préviendra à son ouverture, et le bouton «\u00a0Remplir mon contrat\u00a0» apparaîtra alors dans votre espace adhérent.</p>
             ${emailButton(escapeHtml(`${process.env.FRONTEND_URL}/compte`), 'Ouvrir mon espace')}
             <p>Cet accord vaut pour la prochaine saison. Pour la suivante, vous ferez une nouvelle demande.</p>`;
 
@@ -1607,6 +1607,29 @@ class EmailService {
         footerNote: rgpdNote(demande.user.email, 'suite à votre demande'),
       }),
     }, { kind: 'EXTRA_CONTRACT_REQUEST_APPROVED', ref: demande.id });
+  }
+
+  // L'accord donné hors saison vaut pour celle qui ouvre.
+  async sendExtraContractSeasonOpened(demande, { prochaineLivraison = null } = {}) {
+    const contrat = `«\u00a0${escapeHtml(demande.contract.label)}\u00a0»`;
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: demande.user.email,
+      subject: `${demande.contract.label} : la saison est ouverte`,
+      html: renderEmail({
+        title: 'La saison est ouverte',
+        content: `
+            <p>Bonjour ${escapeHtml(demande.user.firstName)},</p>
+            <p>La saison <strong>${escapeHtml(demande.season.label)}</strong> de ${contrat} est ouverte : votre demande ayant été acceptée, vous pouvez remplir votre contrat dès maintenant.</p>
+            ${prochaineLivraison ? `<p>La prochaine livraison a lieu le ${parisLongDate(prochaineLivraison)} ; chaque livraison se commande jusqu'à la veille.</p>` : ''}
+            ${emailButton(this.#pageDuContrat(demande, 'compte'), 'Remplir mon contrat')}
+            <p>Cet accord vaut pour cette saison. Pour la suivante, vous ferez une nouvelle demande.</p>
+            <p>Une question ? Écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
+            <p>À très bientôt,<br>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(demande.user.email, 'suite à votre demande'),
+      }),
+    }, { kind: 'EXTRA_CONTRACT_SEASON_OPENED', ref: demande.id });
   }
 
   async sendExtraContractRequestRejected(demande) {

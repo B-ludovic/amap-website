@@ -236,6 +236,10 @@ export function messagesSortants(emails) {
       envoyer: () => emails.sendExtraContractRequestApproved(demandeContrat),
     },
     {
+      nom: 'saison ouverte pour un accord', methode: 'sendExtraContractSeasonOpened', kind: 'EXTRA_CONTRACT_SEASON_OPENED', public: 'adherent',
+      envoyer: () => emails.sendExtraContractSeasonOpened(demandeContrat, { prochaineLivraison: new Date('2027-06-01T22:00:00.000Z') }),
+    },
+    {
       nom: 'demande de contrat refusée', methode: 'sendExtraContractRequestRejected', kind: 'EXTRA_CONTRACT_REQUEST_REJECTED', public: 'adherent',
       envoyer: () => emails.sendExtraContractRequestRejected(demandeContrat),
     },

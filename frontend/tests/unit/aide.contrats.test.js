@@ -41,7 +41,7 @@ describe('Aide : de la demande au contrat signé', () => {
   it('la demande remplace l’intérêt, pour tous, saison ouverte ou non', () => {
     expect(aide).toContain('Pour remplir un contrat, l’adhérent en fait d’abord la demande depuis son espace, que la saison soit ouverte ou non : chaque demande allume la pastille du menu et part par email à la boîte de l’AMAP.');
     expect(aide).toContain('Traiter une demande : la mettre à l’étude, l’accepter ou la refuser, et écrire une note interne.');
-    expect(aide).toContain('L’accord vaut pour une seule saison : celle qui est ouverte quand vous acceptez, sinon la prochaine à ouvrir.');
+    expect(aide).toContain('L’accord vaut pour une seule saison : celle qui est ouverte quand vous acceptez, sinon la prochaine à ouvrir ; dans ce cas, l’adhérent reçoit un email quand vous l’ouvrez, avec sa prochaine livraison et le lien vers son formulaire.');
     expect(aide).toContain('l’équipe peut la refuser.');
     expect(aide).not.toMatch(/intérêt|intéressé|« Contacté »|Archiver veut dire|l’équipe peut l’archiver/);
   });

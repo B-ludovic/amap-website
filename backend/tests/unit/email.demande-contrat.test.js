@@ -1,7 +1,8 @@
 /* Les quatre messages d'une demande pour un autre contrat. À l'équipe : qui
    demande quoi et quand, la page du contrat, « Répondre » vers l'adhérent.
    À l'adhérent : à l'étude, acceptée (saison ouverte ou à venir, accord d'une
-   saison), refusée sans motif ; rien des notes de l'équipe. */
+   saison), saison ouverte pour un accord qui l'attendait, refusée sans motif ;
+   rien des notes de l'équipe. */
 
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import { viderBoite, viderRegistre, dernierMessage } from '../helpers/boiteDEnvoi.js';
@@ -91,12 +92,12 @@ describe('Demande acceptée', () => {
     expect(html).not.toContain('pas encore ouverte');
   });
 
-  it('sans saison ouverte : annonce le bouton à l\'ouverture et ouvre l\'espace', async () => {
+  it('sans saison ouverte : annonce l\'email et le bouton à l\'ouverture, et ouvre l\'espace', async () => {
     await emails.sendExtraContractRequestApproved({ ...demandeContrat, season: null });
     const { html } = dernierMessage();
 
     expect(html).toContain(`<p>Votre demande pour ${CONTRAT} est acceptée par l'équipe.</p>`);
-    expect(html).toContain(`<p>La saison n'est pas encore ouverte : à son ouverture, le bouton «${NBSP}Remplir mon contrat${NBSP}» apparaîtra dans votre espace adhérent.</p>`);
+    expect(html).toContain(`<p>La saison n'est pas encore ouverte : un email vous préviendra à son ouverture, et le bouton «${NBSP}Remplir mon contrat${NBSP}» apparaîtra alors dans votre espace adhérent.</p>`);
     expect(html).toContain(`<a href="${SITE}/compte" class="button">Ouvrir mon espace</a>`);
     expect(html).toContain('<p>Cet accord vaut pour la prochaine saison. Pour la suivante, vous ferez une nouvelle demande.</p>');
     expect(html).not.toContain('/compte/contrats/');
@@ -112,6 +113,27 @@ describe('Demande acceptée', () => {
 
     expect(html).toContain('<strong>&lt;script&gt;x&lt;/script&gt;</strong>');
     expect(html).toContain(`href="${SITE}/compte/contrats/a%22b"`);
+  });
+});
+
+describe('Saison ouverte, pour un accord qui l\'attendait', () => {
+  it('nomme la saison, donne la prochaine livraison et ouvre le contrat à remplir', async () => {
+    await emails.sendExtraContractSeasonOpened(demandeContrat, { prochaineLivraison: new Date('2027-06-01T22:00:00.000Z') });
+    const { subject, html } = dernierMessage();
+
+    expect(subject).toBe('Contrat œufs : la saison est ouverte');
+    expect(html).toContain(`<p>La saison <strong>Œufs printemps 2027</strong> de ${CONTRAT} est ouverte : votre demande ayant été acceptée, vous pouvez remplir votre contrat dès maintenant.</p>`);
+    expect(html).toContain('<p>La prochaine livraison a lieu le 2 juin 2027 ; chaque livraison se commande jusqu\'à la veille.</p>');
+    expect(html).toContain(`<a href="${SITE}/compte/contrats/oeufs" class="button">Remplir mon contrat</a>`);
+    expect(html).toContain('<p>Cet accord vaut pour cette saison. Pour la suivante, vous ferez une nouvelle demande.</p>');
+  });
+
+  it('se tait sur la livraison quand aucune n\'est à venir, et échappe la saison', async () => {
+    await emails.sendExtraContractSeasonOpened({ ...demandeContrat, season: { ...demandeContrat.season, label: '<b>x</b>' } });
+    const { html } = dernierMessage();
+
+    expect(html).toContain('<strong>&lt;b&gt;x&lt;/b&gt;</strong>');
+    expect(html).not.toContain('prochaine livraison');
   });
 });
 

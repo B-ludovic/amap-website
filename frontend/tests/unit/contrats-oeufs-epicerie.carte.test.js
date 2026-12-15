@@ -85,7 +85,7 @@ describe('Carte des autres contrats', () => {
     const [oeufs] = extraContractsView(deux({}, { myRequest: { status: 'APPROVED', createdAt: '2026-12-08T10:00:00.000Z' } }), EMAIL).items;
 
     expect(oeufs).toEqual({ slug: 'oeufs', label: 'Contrat œufs', availability: 'Bientôt disponible', action: 'APPROVED', text: APPROVED_WAITING });
-    expect(APPROVED_WAITING).toBe('Demande acceptée : le bouton « Remplir mon contrat » apparaîtra à l’ouverture de la saison.');
+    expect(APPROVED_WAITING).toBe('Demande acceptée : un email vous préviendra à l’ouverture de la saison, et le bouton « Remplir mon contrat » apparaîtra ici.');
   });
 
   describe('Saison ouverte', () => {

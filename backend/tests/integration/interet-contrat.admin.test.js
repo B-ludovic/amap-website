@@ -19,6 +19,7 @@ const courriels = vi.hoisted(() => ({
   sendExtraContractRequestInProgress: vi.fn(async () => ({ success: true })),
   sendExtraContractRequestApproved: vi.fn(async () => ({ success: true })),
   sendExtraContractRequestRejected: vi.fn(async () => ({ success: true })),
+  sendExtraContractSeasonOpened: vi.fn(async () => ({ success: true })),
 }));
 vi.mock('../../src/services/email.service.js', () => ({ default: courriels }));
 const envois = () => Object.entries(courriels).flatMap(([nom, fn]) => fn.mock.calls.map(([demande]) => [nom, demande]));
@@ -237,9 +238,11 @@ describe('Décision de l\'équipe', () => {
     expect((await prisma.extraContractRequest.findUnique({ where: { id: autre.id } })).seasonId).toBeNull();
     expect((await prisma.extraContractRequest.findUnique({ where: { id: echu.id } })).seasonId).toBe(ancienne.id);
     expect((await prisma.extraContractRequest.findUnique({ where: { id: enAttente.id } })).seasonId).toBeNull();
+    expect(courriels.sendExtraContractSeasonOpened.mock.calls.map(([rattachee]) => rattachee.id)).toEqual([demande.id]);
 
     const pendant = await interet(await compte(), 'oeufs');
     courriels.sendExtraContractRequestApproved.mockClear();
+    courriels.sendExtraContractSeasonOpened.mockClear();
     const ouverte = await decider(pendant, { status: 'APPROVED' });
     expect(ouverte.corps.data.season).toEqual({ id: saison.id, label: saison.label, status: 'OPEN' });
     expect(envois()).toEqual([['sendExtraContractRequestApproved', expect.objectContaining({ id: pendant.id, season: { id: saison.id, label: saison.label, status: 'OPEN' } })]]);
