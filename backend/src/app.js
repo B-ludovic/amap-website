@@ -10,6 +10,7 @@ import cookieParser from 'cookie-parser';
 import { errorHandler } from './middlewares/error.middleware.js';
 import { adminLimiter, limiteur } from './middlewares/rateLimit.middleware.js';
 import { httpStatusCodes } from './utils/httpErrors.js';
+import { optionsCors } from './config/cors.js';
 
 // Import des routes
 import authRoutes from './routes/auth.routes.js';
@@ -63,35 +64,8 @@ app.use(helmet({
   },
 }));
 
-// CORS - autorise le frontend à appeler l'API
-// Déploiement : frontend sur Vercel (auxptitspois.fr), backend sur Render
-// → Ajouter l'URL Vercel de prévisualisation si besoin (ex: https://amap-website-xxx.vercel.app)
-// → FRONTEND_URL doit être défini dans les variables d'env Render (ex: https://auxptitspois.fr)
-const ALLOWED_ORIGINS = [
-  'http://localhost:3000',
-  'http://localhost:3001',
-  process.env.FRONTEND_URL,   // à configurer sur Render : https://auxptitspois.fr
-  'https://auxptitspois.fr',
-  'https://www.auxptitspois.fr',
-].filter(Boolean);
-
-const corsOptions = {
-  origin: (origin, callback) => {
-    // Requête sans Origin : appel serveur à serveur (composants serveur Next,
-    // health check Render, Postman). Ce n'est pas un navigateur, CORS ne
-    // s'applique pas — on laisse passer sans en-tête d'autorisation.
-    if (!origin) {
-      return callback(null, false);
-    }
-    // Refuser, ce n'est pas planter : callback(null, false) n'ajoute aucun
-    // en-tête CORS, le navigateur bloque donc la lecture de la réponse. Lever
-    // une Error ferait répondre 500 à tout le monde, y compris aux clients
-    // non-navigateur. La protection CSRF, elle, tient au cookie SameSite=Lax.
-    callback(null, ALLOWED_ORIGINS.includes(origin));
-  },
-  credentials: true,
-};
-app.use(cors(corsOptions));
+// CORS - autorise le frontend à appeler l'API (origines dans config/cors.js)
+app.use(cors(optionsCors()));
 
 // Parse le JSON dans le body des requêtes (limité à 100kb)
 // Seul format accepté : aucune route ne consomme de formulaire URL-encoded, et
