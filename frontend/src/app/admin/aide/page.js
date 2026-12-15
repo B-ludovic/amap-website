@@ -82,7 +82,7 @@ const FAMILIES = [
           'Rechercher quelqu’un par nom, email ou téléphone.',
           'Changer le rôle d’un compte : adhérent, bénévole ou administrateur. Le rôle producteur ne s’attribue pas ici : il vient d’une demande d’accès accordée, et se retire depuis Accès espace producteur.',
           'Renvoyer l’email de confirmation à qui n’a jamais validé son adresse.',
-          'Supprimer un compte : ses permanences à venir sont libérées et les autres administrateurs prévenus par email. Un compte producteur perd son accès avec.'
+          'Supprimer un compte : ses permanences à venir sont libérées et les autres administrateurs prévenus par email. Un compte producteur perd son accès avec. La personne reçoit un email qui lui dit que l’équipe a fermé son compte, et jusqu’à quand ses données sont gardées. Un compte qui porte un contrat en cours ne se supprime pas : résiliez d’abord son abonnement dans Abonnements, ou annulez son contrat dans Contrats, puis supprimez le compte.'
         ],
         hint: 'Changer un rôle ou supprimer un compte demande votre mot de passe. Le rôle administrateur donne accès à toute cette administration : à confier avec parcimonie. La relance de l’email de confirmation reste un dépannage : l’adhérent peut la demander lui-même depuis la page de connexion, voir « Quand quelqu’un n’arrive pas à se connecter » en bas de cette page.'
       },
