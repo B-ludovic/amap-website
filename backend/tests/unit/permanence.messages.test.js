@@ -113,6 +113,18 @@ describe('L\'avis de désistement aux admins', () => {
     expect(text).toContain('1 sur 2');
     expect(html).toContain('https://auxptitspois.test/admin/permanences');
   });
+
+  it('échappe le nom jusque dans la ligne d\'aperçu', async () => {
+    await emails.sendShiftWithdrawalNotice(
+      permanence,
+      { email: 'claire@example.org', firstName: 'Claire' },
+      { volunteer: { ...adherente, firstName: '<img src=x onerror=alert(1)>' }, confirmedCount: 1 }
+    );
+    const { html } = dernierMessage();
+
+    expect(html).not.toContain('<img src=x');
+    expect(html).toMatch(/<div class="preheader"[^>]*>&lt;img src=x onerror=alert\(1\)&gt;/);
+  });
 });
 
 describe('La place libérée par un compte supprimé', () => {

@@ -1047,7 +1047,7 @@ class EmailService {
       html: renderEmail({
         title: 'Une place se libère',
         eyebrow: 'Permanences',
-        preheader: `${volunteer.firstName} ${volunteer.lastName} ne tiendra pas la permanence du ${date}.`,
+        preheader: `${qui} ne tiendra pas la permanence du ${date}.`,
         content: `
             <p>Bonjour ${escapeHtml(admin.firstName)},</p>
             ${accountDeleted
