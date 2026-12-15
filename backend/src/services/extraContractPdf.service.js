@@ -165,16 +165,16 @@ export function renderExtraContractHtml(order) {
 
 export const loadContractOrder = (where) => prisma.extraContractOrder.findFirst({ where, select: COMMANDE_PDF });
 
-export const generateExtraContract = (order) => renderPdf(renderExtraContractHtml(order));
+export const generateExtraContract = (order, { compte } = {}) => renderPdf(renderExtraContractHtml(order), { compte });
 
 // Le contrat naît à sa validation : avant, il n'y a rien à imprimer.
-export async function sendExtraContractPdf(res, order) {
+export async function sendExtraContractPdf(res, order, { compte } = {}) {
   if (!order) throw new HttpNotFoundError('Commande introuvable');
   if (order.status !== 'ACCEPTED') {
     throw new HttpConflictError('Le contrat se télécharge une fois validé.');
   }
 
-  const pdf = await generateExtraContract(order);
+  const pdf = await generateExtraContract(order, { compte });
 
   // Nom fait du seul numéro : un nom de famille hors latin-1 ferait échouer l'en-tête.
   res.setHeader('Content-Type', 'application/pdf');

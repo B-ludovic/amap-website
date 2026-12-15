@@ -49,6 +49,7 @@ const errorHandler = (err, req, res, next) => {
 
   // Si c'est une de nos erreurs HTTP custom
   if (err instanceof HttpError) {
+    if (err.retryAfter) res.setHeader('Retry-After', String(err.retryAfter));
     return res.status(status).json({
       success: false,
       error: {

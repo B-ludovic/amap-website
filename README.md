@@ -476,7 +476,10 @@ ne télécharge Chrome qu'au moment où son paquet s'installe, ce qu'un
 
 C'est `chrome-headless-shell` et non Chrome complet, et un contrat à la fois
 (`renderPdf`) : l'instance plafonne à 512 Mo pour le serveur et ses Chromium
-réunis, et deux Chrome complets lancés ensemble la dépassent.
+réunis, et deux Chrome complets lancés ensemble la dépassent. La file garde
+quatre rendus au plus (un en cours, trois en attente) et un seul par compte :
+au-delà, l'API répond 503 avec `Retry-After`, ou 429 au compte qui a déjà un
+contrat en préparation.
 
 `prisma generate` régénère le client à partir du schéma ; `prisma migrate deploy`
 applique au schéma de la base les migrations qui n'y sont pas encore. Sans le

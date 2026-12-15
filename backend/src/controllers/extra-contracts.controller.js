@@ -451,7 +451,7 @@ export const getMyExtraContractOrders = asyncHandler(async (req, res) => {
 
 // CONTRAT PDF : l'adhérent, sur sa commande acceptée.
 export const downloadMyExtraContract = asyncHandler(async (req, res) => {
-  await sendExtraContractPdf(res, await loadContractOrder({ id: req.params.id, userId: req.user.id }));
+  await sendExtraContractPdf(res, await loadContractOrder({ id: req.params.id, userId: req.user.id }), { compte: req.user.id });
 });
 
 // Les intérêts d'un compte supprimé attendent la purge : l'équipe ne les voit plus.

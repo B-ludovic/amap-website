@@ -436,7 +436,7 @@ export const remitSeasonCheques = asyncHandler(async (req, res) => {
 // CONTRAT PDF (ADMIN) : une commande acceptée de la saison.
 export const downloadSeasonOrderContract = asyncHandler(async (req, res) => {
   const commande = await loadContractOrder({ id: req.params.orderId, seasonId: req.params.id, ...COMPTE_VIVANT });
-  await sendExtraContractPdf(res, commande);
+  await sendExtraContractPdf(res, commande, { compte: req.user.id });
 });
 
 // RÉCAPITULATIF POUR LE PRODUCTEUR (ADMIN) : commandes acceptées seulement.

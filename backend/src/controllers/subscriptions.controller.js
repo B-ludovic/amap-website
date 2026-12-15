@@ -989,7 +989,7 @@ const generateContractFromSubscription = asyncHandler(async (req, res) => {
     ?? { method: 'CHEQUE', paymentType: '1' };
 
   // 3. Générer le PDF
-  const pdfBuffer = await contractService.generateContract(subscription, subscription.user, paymentType, method);
+  const pdfBuffer = await contractService.generateContract(subscription, subscription.user, paymentType, method, { compte: req.user.id });
 
   // 4. Renvoyer le PDF en inline pour affichage dans le navigateur
   res.setHeader('Content-Type', 'application/pdf');

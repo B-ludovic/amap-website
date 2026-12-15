@@ -65,6 +65,14 @@ class HttpTooManyRequestsError extends HttpError {
   }
 }
 
+// 503 - serveur saturé : retryAfter (secondes) part dans l'en-tête Retry-After
+class HttpServiceUnavailableError extends HttpError {
+  constructor(message = 'Service momentanément indisponible. Veuillez réessayer dans quelques instants.', retryAfter) {
+    super(message, httpStatusCodes.SERVICE_UNAVAILABLE);
+    this.retryAfter = retryAfter;
+  }
+}
+
 // 500 - erreur serveur interne
 class HttpInternalServerError extends HttpError {
   constructor(message = 'Erreur serveur interne. Veuillez réessayer plus tard.') {
@@ -92,7 +100,8 @@ export const httpStatusCodes = {
   TOO_MANY_REQUESTS: 429,
 
   // erreurs serveur
-  INTERNAL_SERVER_ERROR: 500
+  INTERNAL_SERVER_ERROR: 500,
+  SERVICE_UNAVAILABLE: 503
 };
 
 export {
@@ -104,5 +113,6 @@ export {
   HttpConflictError,
   HttpUnprocessableEntityError,
   HttpTooManyRequestsError,
+  HttpServiceUnavailableError,
   HttpInternalServerError
 };

@@ -17,6 +17,7 @@ import {
 } from '../utils/subscriptionPricing.js';
 import { safeMessage } from '../utils/safeMessage.js';
 import { parisYear } from '../utils/parisDate.js';
+import { HttpServiceUnavailableError, HttpTooManyRequestsError } from '../utils/httpErrors.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -78,12 +79,39 @@ export function logoDataUri() {
 
 /* Un PDF à la fois : chaque rendu lance son propre Chromium, et deux en même
    temps dépassent la mémoire de l'instance, qui tue alors le serveur entier.
-   Le suivant attend la fin du précédent, réussi ou non. */
+   Le suivant attend la fin du précédent, réussi ou non.
+   File bornée, et un rendu par compte : sinon un seul adhérent, depuis plusieurs
+   adresses, occupe le processeur et fait attendre tous les autres. */
+const RENDUS_MAX = 4; // un en cours, trois en attente
+const REESSAYER_DANS_SECONDES = 10;
+
 let fileDesRendus = Promise.resolve();
+let rendusDansLaFile = 0;
+const comptesDansLaFile = new Set();
 
 // HTML déjà compilé → PDF A4, mêmes marges pour tous les contrats.
-export function renderPdf(html) {
-  const rendu = fileDesRendus.then(() => rendreUnPdf(html));
+export function renderPdf(html, { compte } = {}) {
+  if (compte && comptesDansLaFile.has(compte)) {
+    return Promise.reject(new HttpTooManyRequestsError(
+      'Un contrat est déjà en préparation pour votre compte : il s\'ouvre dans un instant.'
+    ));
+  }
+  if (rendusDansLaFile >= RENDUS_MAX) {
+    return Promise.reject(new HttpServiceUnavailableError(
+      'Plusieurs contrats sont en cours de préparation. Réessayez dans quelques secondes.',
+      REESSAYER_DANS_SECONDES
+    ));
+  }
+
+  rendusDansLaFile += 1;
+  if (compte) comptesDansLaFile.add(compte);
+
+  const rendu = fileDesRendus
+    .then(() => rendreUnPdf(html))
+    .finally(() => {
+      rendusDansLaFile -= 1;
+      if (compte) comptesDansLaFile.delete(compte);
+    });
   fileDesRendus = rendu.catch(() => {});
   return rendu;
 }
@@ -121,7 +149,8 @@ async function rendreUnPdf(html) {
 class ContractService {
   // Générer le contrat PDF pour un abonnement //
   
-  async generateContract(subscription, user, paymentType = '1', method = 'CHEQUE') {
+  // compte : l'id du compte qui demande le PDF, admin compris.
+  async generateContract(subscription, user, paymentType = '1', method = 'CHEQUE', { compte } = {}) {
     const isDev = process.env.NODE_ENV !== 'production';
     if (isDev) {
       console.log('[DEV] Génération contrat pour subscription ID:', subscription?.id);
@@ -147,7 +176,7 @@ class ContractService {
     // Générer le HTML
     const html = template(data);
 
-    const pdfBuffer = await renderPdf(html);
+    const pdfBuffer = await renderPdf(html, { compte });
 
     if (isDev) {
       console.log('[DEV] PDF généré, taille:', pdfBuffer.length, 'bytes');

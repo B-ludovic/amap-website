@@ -478,7 +478,7 @@ export const generateContract = asyncHandler(async (req, res) => {
 
   // 3. Générer le PDF
   const { method, paymentType } = modaliteDuContrat(subscription.payments, request);
-  const pdfBuffer = await contractService.generateContract(subscription, subscription.user, paymentType, method);
+  const pdfBuffer = await contractService.generateContract(subscription, subscription.user, paymentType, method, { compte: req.user.id });
 
   // 4. Définir les headers pour le téléchargement
   res.setHeader('Content-Type', 'application/pdf');
