@@ -107,21 +107,18 @@ async function deleteUsersMatching(tx, userWhere) {
     () => tx.extraContractOrderLine.deleteMany({ where: { order: { user: userWhere } } }),
     () => tx.extraContractOrder.deleteMany({ where: { user: userWhere } }),
 
-    /* Le contenu associatif survit à son auteur. Une recette et une newsletter
-       ne sont pas les données personnelles d'un adhérent : ce sont les pages
-       publiques et les archives de communication de l'association, que le
-       bénévole a signées sans en devenir propriétaire. On coupe donc le lien
-       nominatif — c'est ce que le RGPD demande — au lieu de détruire le contenu,
-       lequel emportait au passage les RecipeProduct en cascade et n'existe dans
-       aucune sauvegarde.
+    /* Le contenu associatif survit à son auteur. Une newsletter n'est pas une
+       donnée personnelle d'un adhérent : c'est une archive de communication de
+       l'association, que le bénévole a signée sans en devenir propriétaire. On
+       coupe donc le lien nominatif — c'est ce que le RGPD demande — au lieu de
+       détruire le contenu, qui n'existe dans aucune sauvegarde.
 
        La contrainte de clé étrangère fait déjà ce travail (ON DELETE SET NULL),
-       et ces deux lignes seraient donc redondantes si la purge était le seul
-       chemin de suppression d'un compte. Elles restent parce qu'elles disent
-       l'intention à l'endroit où on la lit : ce job est celui qui détruit, il
-       doit énoncer ce qu'il choisit de ne pas détruire. */
+       et cette ligne serait donc redondante si la purge était le seul chemin de
+       suppression d'un compte. Elle reste parce qu'elle dit l'intention à
+       l'endroit où on la lit : ce job est celui qui détruit, il doit énoncer ce
+       qu'il choisit de ne pas détruire. */
     () => tx.newsletter.updateMany({ where: { author: userWhere }, data: { createdBy: null } }),
-    () => tx.recipe.updateMany({ where: { author: userWhere }, data: { authorId: null } }),
 
     () => tx.user.deleteMany({ where: userWhere }),
   ];

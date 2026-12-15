@@ -925,9 +925,6 @@ const exportMe = asyncHandler(async (req, res) => {
             /* Le contenu appartient à l'association (voir la purge RGPD, qui le
                détache au lieu de le détruire), mais la signature est nominative :
                on restitue donc de quoi identifier ce qu'il a écrit, pas le texte. */
-            recipes: {
-                select: { title: true, slug: true, createdAt: true }
-            },
             newsletters: {
                 select: { subject: true, createdAt: true, sentAt: true }
             },

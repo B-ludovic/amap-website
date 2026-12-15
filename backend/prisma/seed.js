@@ -15,8 +15,6 @@ async function main() {
   console.log('🌱 Début du seed...');
 
   console.log('🧹 Nettoyage de la base...');
-  await prisma.recipeProduct.deleteMany();
-  await prisma.recipe.deleteMany();
   await prisma.shiftVolunteer.deleteMany();
   await prisma.shift.deleteMany();
   await prisma.newsletter.deleteMany();

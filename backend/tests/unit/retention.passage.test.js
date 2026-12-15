@@ -42,7 +42,6 @@ vi.mock('../../src/config/database.js', () => {
     extraContractOrderLine: { deleteMany: efface('rien') },
     extraContractOrder: { deleteMany: efface('rien') },
     newsletter: { updateMany: efface('rien') },
-    recipe: { updateMany: efface('rien') },
     user: {
       deleteMany: async ({ where }) => {
         (base.filtresComptes ??= []).push(where);
