@@ -6,11 +6,22 @@ export const KINDS_PUBLICS = ['EMAIL_VERIFICATION', 'ACCOUNT_ALREADY_EXISTS', 'P
 
 const DELAI_MS = 60 * 60 * 1000;
 const PLAFOND_PAR_DEFAUT = 100;
+const PLAFOND_CONTACT_PAR_DEFAUT = 20;
 
-let jourSignale = null;
+const joursSignales = new Map();
 
 const plafondDuJour = () => Number(process.env.PUBLIC_EMAIL_DAILY_CAP) || PLAFOND_PAR_DEFAUT;
+const plafondContact = () => Number(process.env.CONTACT_EMAIL_DAILY_CAP) || PLAFOND_CONTACT_PAR_DEFAUT;
 const envoye = { status: 'SENT' };
+
+const envoyesDuJour = (kind) => prisma.emailLog.count({ where: { ...envoye, kind, sentAt: { gte: parisMidnight(parisIsoDay()) } } });
+
+const signalerUneFoisParJour = (cle, texte) => {
+  const jour = parisIsoDay();
+  if (joursSignales.get(cle) === jour) return;
+  joursSignales.set(cle, jour);
+  console.warn(texte);
+};
 
 export const envoyeDansLHeure = async (to, kind) => (
   await prisma.emailLog.count({ where: { ...envoye, to, kind, sentAt: { gte: new Date(Date.now() - DELAI_MS) } } })
@@ -22,7 +33,7 @@ export const envoyeDansLHeure = async (to, kind) => (
 export async function envoiPublicRetenu(to, kind) {
   const [recent, duJour] = await Promise.all([
     envoyeDansLHeure(to, kind),
-    prisma.emailLog.count({ where: { ...envoye, kind: { in: KINDS_PUBLICS }, sentAt: { gte: parisMidnight(parisIsoDay()) } } }),
+    envoyesDuJour({ in: KINDS_PUBLICS }),
   ]);
 
   if (recent) return true;
@@ -30,11 +41,16 @@ export async function envoiPublicRetenu(to, kind) {
   const plafond = plafondDuJour();
   if (duJour < plafond) return false;
 
-  const jour = parisIsoDay();
-  if (jourSignale !== jour) {
-    jourSignale = jour;
-    console.warn(`[Email] plafond quotidien des envois publics atteint (${plafond}) : plus rien ne part avant minuit`);
-  }
+  signalerUneFoisParJour('publics', `[Email] plafond quotidien des envois publics atteint (${plafond}) : plus rien ne part avant minuit`);
+  return true;
+}
 
+/* Vrai quand l'avis d'un message de contact ne doit pas partir : plafond du
+   jour atteint. Pas de délai par adresse, l'avis va toujours à la même boîte. */
+export async function avisDeContactRetenu() {
+  const plafond = plafondContact();
+  if (await envoyesDuJour('CONTACT_MESSAGE') < plafond) return false;
+
+  signalerUneFoisParJour('contact', `[Email] plafond quotidien des avis de contact atteint (${plafond}) : les messages restent lisibles dans l'admin, sans avis avant minuit`);
   return true;
 }

@@ -4,6 +4,7 @@ import { prisma } from '../config/database.js';
 import { HttpBadRequestError, HttpNotFoundError, httpStatusCodes } from '../utils/httpErrors.js';
 import { ContactSchema } from '../utils/validation.schemas.js';
 import { logAudit } from '../services/audit.service.js';
+import { avisDeContactRetenu } from '../services/publicEmailGuard.service.js';
 
 // POST /api/contact — Envoi d'un message de contact (public)
 const sendContactMessage = asyncHandler(async (req, res) => {
@@ -19,7 +20,9 @@ const sendContactMessage = asyncHandler(async (req, res) => {
   });
 
   // 2. Envoyer l'email à l'AMAP
-  await emailService.sendContactMessage({ name, email, subject, message });
+  if (!(await avisDeContactRetenu())) {
+    await emailService.sendContactMessage({ name, email, subject, message });
+  }
 
   res.status(httpStatusCodes.CREATED).json({
     success: true,
