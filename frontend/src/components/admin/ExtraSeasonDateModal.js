@@ -48,7 +48,7 @@ export default function ExtraSeasonDateModal({ season, date, onClose }) {
             {date?.ordered && (
               <p id="season-date-hint" className="admin-field-hint">
                 Des commandes portent sur cette date : elles suivent le déplacement. Les adhérents
-                concernés ne sont pas prévenus automatiquement.
+                dont le contrat est validé reçoivent aussitôt un email avec la nouvelle date.
               </p>
             )}
           </div>

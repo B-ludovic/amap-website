@@ -7,6 +7,7 @@ import {
   httpStatusCodes
 } from '../utils/httpErrors.js';
 import { logAudit } from '../services/audit.service.js';
+import { announceMovedDelivery } from '../jobs/extraContractReminder.job.js';
 import { parisMidnight, parisLongDate } from '../utils/parisDate.js';
 import {
   ExtraContractSeasonSchema,
@@ -279,10 +280,18 @@ export const updateSeasonDate = asyncHandler(async (req, res) => {
     orderLines: _count.lines,
   });
 
+  const { envoyes, echecs } = _count.lines
+    ? await announceMovedDelivery({ dateId: apres.id, from: avant.date, to: apres.date })
+    : { envoyes: 0, echecs: 0 };
+  const prevenus = [
+    envoyes && `${envoyes} ${envoyes > 1 ? 'adhérents prévenus' : 'adhérent prévenu'} par email`,
+    echecs && `${echecs} ${echecs > 1 ? 'emails non partis' : 'email non parti'}, voir Suivi des emails`,
+  ].filter(Boolean).join(' ; ');
+
   res.json({
     success: true,
     message: _count.lines
-      ? `Livraison déplacée au ${parisLongDate(date)} : ce qui y était commandé suit`
+      ? `Livraison déplacée au ${parisLongDate(date)} : ce qui y était commandé suit${prevenus ? `, ${prevenus}` : ''}`
       : `Livraison déplacée au ${parisLongDate(date)}`,
     data: apres,
   });

@@ -1414,27 +1414,33 @@ class EmailService {
     }, { kind: 'EXTRA_CONTRACT_ORDER_NOTICE', ref: order.id });
   }
 
-  // Avis 30 jours avant une livraison ; ref : la ligne qui garde l'envoi.
-  async sendExtraContractDeliveryNotice({ order, date, lignes, premier = null, second = null, ref }) {
+  // Avis 30 jours avant une livraison, ou dès son déplacement (ancienneDate) ; ref : la ligne qui garde l'envoi.
+  async sendExtraContractDeliveryNotice({ order, date, lignes, premier = null, second = null, ref, ancienneDate = null }) {
     const contrat = order.season.contract.label;
     const jour = parisLongDate(date);
+    const avant = ancienneDate && parisLongDate(ancienneDate);
     const reglement = premier ? reglementALaLivraison({ order, premier, second }) : null;
+    const leContrat = `votre contrat n° ${escapeHtml(order.number)} (${escapeHtml(order.season.label)})`;
 
     return this.#send({
       from: EMAIL_FROM,
       to: order.user.email,
-      subject: `${contrat} : votre livraison du ${jour}`,
+      subject: avant ? `${contrat} : livraison déplacée au ${jour}` : `${contrat} : votre livraison du ${jour}`,
       html: renderEmail({
-        title: 'Votre livraison approche',
+        title: avant ? 'Votre livraison est déplacée' : 'Votre livraison approche',
         content: `
             <p>Bonjour ${escapeHtml(order.user.firstName)},</p>
-            <p>La prochaine livraison de votre contrat n° ${escapeHtml(order.number)} (${escapeHtml(order.season.label)}) a lieu le <strong>${jour}</strong>.</p>
+            ${avant
+              ? `<p>La livraison du ${avant} de ${leContrat} est déplacée au <strong>${jour}</strong>. Ce que vous y aviez commandé suit.</p>`
+              : `<p>La prochaine livraison de ${leContrat} a lieu le <strong>${jour}</strong>.</p>`}
             ${tableauLivraison(lignes)}
             ${reglement ? `<div class="info-box"><p>${reglement}</p></div>` : ''}
             <p>Si vous ne pouvez pas venir ce jour-là, faites-la récupérer par la personne de votre choix et prévenez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
             ${emailButton(`${process.env.FRONTEND_URL}/compte`, 'Voir mon contrat')}
             <p>Merci de votre soutien,<br>L'équipe Aux P'tits Pois</p>`,
-        footerNote: rgpdNote(order.user.email, `parce qu'une livraison de votre ${contrat.toLowerCase()} approche`),
+        footerNote: rgpdNote(order.user.email, avant
+          ? `parce qu'une livraison de votre ${contrat.toLowerCase()} a changé de date`
+          : `parce qu'une livraison de votre ${contrat.toLowerCase()} approche`),
       }),
     }, { kind: 'EXTRA_CONTRACT_DELIVERY_NOTICE', ref });
   }

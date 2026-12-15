@@ -106,6 +106,22 @@ describe('L\'avis de livraison', () => {
 
     expect(tracesDe('EXTRA_CONTRACT_DELIVERY_NOTICE').map((trace) => [trace.ref, trace.status])).toEqual([['avis-1', 'SENT']]);
   });
+
+  it('annonce une livraison déplacée avec l\'ancienne et la nouvelle date, et ce qui y est commandé', async () => {
+    await emails.sendExtraContractDeliveryNotice({
+      order: commandeEpicerie,
+      date: LIVRAISON,
+      ancienneDate: new Date('2027-05-25T22:00:00.000Z'),
+      lignes,
+      ref: 'avis-1',
+    });
+
+    expect(dernierMessage().subject).toBe('Contrat épicerie : livraison déplacée au 2 juin 2027');
+    expect(texte()).toContain('La livraison du 26 mai 2027 de votre contrat n° EPI-2027-001 (Épicerie 2027) est déplacée au <strong>2 juin 2027</strong>. Ce que vous y aviez commandé suit.');
+    expect(texte()).not.toContain('La prochaine livraison');
+    expect(texte()).toContain('Confiture de test');
+    expect(texte()).toContain('parce qu\'une livraison de votre contrat épicerie a changé de date');
+  });
 });
 
 describe('L\'avis du 2e règlement', () => {

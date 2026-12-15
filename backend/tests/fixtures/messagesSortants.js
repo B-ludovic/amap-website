@@ -208,6 +208,18 @@ export function messagesSortants(emails) {
       }),
     },
     {
+      nom: 'livraison épicerie déplacée', methode: 'sendExtraContractDeliveryNotice', kind: 'EXTRA_CONTRACT_DELIVERY_NOTICE', public: 'adherent',
+      envoyer: () => emails.sendExtraContractDeliveryNotice({
+        order: commandeEpicerie,
+        date: commandeEpicerie.lines[0].date,
+        ancienneDate: new Date('2027-05-25T22:00:00.000Z'),
+        lignes: [commandeEpicerie.lines[0]],
+        premier: commandeEpicerie.payments[0],
+        second: commandeEpicerie.payments[1],
+        ref: 'avis-de-test-0002',
+      }),
+    },
+    {
       nom: 'avis de règlement épicerie', methode: 'sendExtraContractPaymentNotice', kind: 'EXTRA_CONTRACT_PAYMENT_NOTICE', public: 'adherent',
       envoyer: () => emails.sendExtraContractPaymentNotice({ order: commandeEpicerie, payment: commandeEpicerie.payments[1] }),
     },
