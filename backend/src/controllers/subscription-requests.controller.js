@@ -17,6 +17,7 @@ import { findGridInForce } from '../services/pricingGrid.service.js';
 import { findUpcomingClosures } from '../services/closure.service.js';
 import { subscriptionOffer } from '../utils/subscriptionCalendar.js';
 import { parisLongDate } from '../utils/parisDate.js';
+import { signalDAbandon } from '../utils/abandon.js';
 
 /* Le prix n'est pas stocké sur la demande : il découle de la formule choisie,
    des paniers et de la grille fixés à l'envoi. On le calcule à la lecture pour
@@ -478,7 +479,7 @@ export const generateContract = asyncHandler(async (req, res) => {
 
   // 3. Générer le PDF
   const { method, paymentType } = modaliteDuContrat(subscription.payments, request);
-  const pdfBuffer = await contractService.generateContract(subscription, subscription.user, paymentType, method, { compte: req.user.id });
+  const pdfBuffer = await contractService.generateContract(subscription, subscription.user, paymentType, method, { compte: req.user.id, signal: signalDAbandon(res) });
 
   // 4. Définir les headers pour le téléchargement
   res.setHeader('Content-Type', 'application/pdf');

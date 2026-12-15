@@ -14,8 +14,8 @@ import { contratDe } from '../helpers/contrats.js';
 const rendus = vi.hoisted(() => []);
 vi.mock('../../src/services/contract.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  renderPdf: async (html, { compte } = {}) => {
-    rendus.push({ html, compte });
+  renderPdf: async (html, { compte, signal } = {}) => {
+    rendus.push({ html, compte, signal });
     return Buffer.from('%PDF-factice');
   },
 }));
@@ -89,6 +89,7 @@ async function telecharger(chemin, cookie) {
     corps: type?.includes('json') ? await res.json() : await res.text(),
     html: rendus[0]?.html,
     compte: rendus[0]?.compte,
+    signal: rendus[0]?.signal,
   };
 }
 
@@ -160,6 +161,7 @@ describe('Contrat PDF d\'une commande épicerie', () => {
     expect(reponse.disposition).toBe(`attachment; filename="contrat-${sienne.number}.pdf"`);
     expect(reponse.corps).toBe('%PDF-factice');
     expect(reponse.compte).toBe(camille.id);
+    expect(reponse.signal).toBeInstanceOf(AbortSignal);
     const texte = reponse.html.replace(/\s+/g, ' ');
     expect(texte).toContain(sienne.number);
     expect(texte).toContain(`Camille ${camille.lastName}`);
@@ -234,6 +236,7 @@ describe('Contrat PDF d\'une commande épicerie', () => {
     expect(reponse.type).toBe('application/pdf');
     expect(reponse.html).toContain(sienne.number);
     expect(reponse.compte).toBe(admin.id);
+    expect(reponse.signal).toBeInstanceOf(AbortSignal);
   });
 
   it('ne se trouve pas par une autre saison, ni pour un compte supprimé', async () => {

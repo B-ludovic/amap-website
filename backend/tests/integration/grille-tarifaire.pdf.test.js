@@ -22,8 +22,8 @@ vi.mock('../../src/services/contract.service.js', async (importOriginal) => {
   return {
     default: {
       prepareContractData: vrai.prepareContractData.bind(vrai),
-      async generateContract(subscription, user, paymentType, method, { compte } = {}) {
-        imprimes.push({ ...vrai.prepareContractData(subscription, user, paymentType), compte });
+      async generateContract(subscription, user, paymentType, method, { compte, signal } = {}) {
+        imprimes.push({ ...vrai.prepareContractData(subscription, user, paymentType), compte, signal });
         return Buffer.from('%PDF-factice');
       },
     },
@@ -167,6 +167,7 @@ describe('Contrat PDF et grille du contrat', () => {
     expect(statut).toBe(200);
     expect(type).toBe('application/pdf');
     expect(imprime.compte).toBe(admin.id);
+    expect(imprime.signal).toBeInstanceOf(AbortSignal);
     expect(imprime).toMatchObject({
       smallBasketPrice: '21,00',
       largeBasketPrice: '32,00',

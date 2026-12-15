@@ -90,7 +90,8 @@ let rendusDansLaFile = 0;
 const comptesDansLaFile = new Set();
 
 // HTML déjà compilé → PDF A4, mêmes marges pour tous les contrats.
-export function renderPdf(html, { compte } = {}) {
+// signal : levé si le client part, le rendu est alors sauté ou arrêté à l'étape suivante.
+export function renderPdf(html, { compte, signal } = {}) {
   if (compte && comptesDansLaFile.has(compte)) {
     return Promise.reject(new HttpTooManyRequestsError(
       'Un contrat est déjà en préparation pour votre compte : il s\'ouvre dans un instant.'
@@ -107,7 +108,7 @@ export function renderPdf(html, { compte } = {}) {
   if (compte) comptesDansLaFile.add(compte);
 
   const rendu = fileDesRendus
-    .then(() => rendreUnPdf(html))
+    .then(() => rendreUnPdf(html, signal))
     .finally(() => {
       rendusDansLaFile -= 1;
       if (compte) comptesDansLaFile.delete(compte);
@@ -116,10 +117,12 @@ export function renderPdf(html, { compte } = {}) {
   return rendu;
 }
 
-async function rendreUnPdf(html) {
+async function rendreUnPdf(html, signal) {
+  signal?.throwIfAborted();
   let browser;
   try {
     browser = await launchBrowser();
+    signal?.throwIfAborted();
 
     // L'onglet ouvert au lancement : un second onglet coûterait un processus de rendu de plus.
     const page = (await browser.pages())[0] ?? await browser.newPage();
@@ -129,6 +132,7 @@ async function rendreUnPdf(html) {
 
     // Attendre que le contenu soit bien rendu
     await new Promise(resolve => setTimeout(resolve, 500));
+    signal?.throwIfAborted();
 
     return await page.pdf({
       format: 'A4',
@@ -150,7 +154,7 @@ class ContractService {
   // Générer le contrat PDF pour un abonnement //
   
   // compte : l'id du compte qui demande le PDF, admin compris.
-  async generateContract(subscription, user, paymentType = '1', method = 'CHEQUE', { compte } = {}) {
+  async generateContract(subscription, user, paymentType = '1', method = 'CHEQUE', { compte, signal } = {}) {
     const isDev = process.env.NODE_ENV !== 'production';
     if (isDev) {
       console.log('[DEV] Génération contrat pour subscription ID:', subscription?.id);
@@ -176,7 +180,7 @@ class ContractService {
     // Générer le HTML
     const html = template(data);
 
-    const pdfBuffer = await renderPdf(html, { compte });
+    const pdfBuffer = await renderPdf(html, { compte, signal });
 
     if (isDev) {
       console.log('[DEV] PDF généré, taille:', pdfBuffer.length, 'bytes');

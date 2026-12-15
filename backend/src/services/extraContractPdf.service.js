@@ -7,6 +7,7 @@ import { logoDataUri, renderPdf } from './contract.service.js';
 import { euroAmount } from '../utils/subscriptionPricing.js';
 import { parisNumericDate, parisYear } from '../utils/parisDate.js';
 import { HttpConflictError, HttpNotFoundError } from '../utils/httpErrors.js';
+import { signalDAbandon } from '../utils/abandon.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -165,7 +166,7 @@ export function renderExtraContractHtml(order) {
 
 export const loadContractOrder = (where) => prisma.extraContractOrder.findFirst({ where, select: COMMANDE_PDF });
 
-export const generateExtraContract = (order, { compte } = {}) => renderPdf(renderExtraContractHtml(order), { compte });
+export const generateExtraContract = (order, options = {}) => renderPdf(renderExtraContractHtml(order), options);
 
 // Le contrat naît à sa validation : avant, il n'y a rien à imprimer.
 export async function sendExtraContractPdf(res, order, { compte } = {}) {
@@ -174,7 +175,7 @@ export async function sendExtraContractPdf(res, order, { compte } = {}) {
     throw new HttpConflictError('Le contrat se télécharge une fois validé.');
   }
 
-  const pdf = await generateExtraContract(order, { compte });
+  const pdf = await generateExtraContract(order, { compte, signal: signalDAbandon(res) });
 
   // Nom fait du seul numéro : un nom de famille hors latin-1 ferait échouer l'en-tête.
   res.setHeader('Content-Type', 'application/pdf');
