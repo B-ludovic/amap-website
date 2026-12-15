@@ -33,6 +33,10 @@ beforeEach(() => {
   trouverPanier.mockReset();
 });
 
+// Filtre comme la base : chaque champ du where doit correspondre.
+const enBase = (...paniers) => trouverPanier.mockImplementation(async ({ where }) =>
+  paniers.find(p => Object.entries(where).every(([champ, valeur]) => p[champ] === valeur)) ?? null);
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -156,7 +160,7 @@ describe('Ingrédients reçus par la route publique', () => {
 
 describe('Suggestions reçues par la route publique', () => {
   it('répond 404 à un panier introuvable', async () => {
-    trouverPanier.mockResolvedValue(null);
+    enBase();
 
     const { statut, message } = await appeler(getSuggestionsForWeeklyBasket, { params: { weeklyBasketId: 'inconnu' } });
 
@@ -165,11 +169,21 @@ describe('Suggestions reçues par la route publique', () => {
   });
 
   it('sert les recettes qui utilisent le plus de produits du panier', async () => {
-    trouverPanier.mockResolvedValue({ id: 'panier', items: PANIER });
+    enBase({ id: 'panier', isPublished: true, items: PANIER });
 
     const { statut, corps } = await appeler(getSuggestionsForWeeklyBasket, { params: { weeklyBasketId: 'panier' } });
 
     expect(statut).toBe(200);
     expect(ids(corps.data)).toEqual(['16', '19', '34', '40', '53', '57']);
+  });
+
+  it('répond pour un brouillon comme pour un panier introuvable', async () => {
+    enBase({ id: 'brouillon', isPublished: false, items: PANIER });
+
+    const { statut, message, corps } = await appeler(getSuggestionsForWeeklyBasket, { params: { weeklyBasketId: 'brouillon' } });
+
+    expect(statut).toBe(404);
+    expect(message).toBe('Panier hebdomadaire introuvable');
+    expect(corps.data).toBeUndefined();
   });
 });

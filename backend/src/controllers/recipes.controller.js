@@ -119,7 +119,7 @@ export const getSuggestionsForWeeklyBasket = async (req, res, next) => {
 
     // Récupérer le panier depuis la DB
     const weeklyBasket = await prisma.weeklyBasket.findUnique({
-      where: { id: weeklyBasketId },
+      where: { id: weeklyBasketId, isPublished: true },
       include: {
         items: {
           include: {
