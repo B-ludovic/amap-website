@@ -7,10 +7,10 @@ import {
   httpStatusCodes
 } from '../utils/httpErrors.js';
 import { logAudit } from '../services/audit.service.js';
-import emailService from '../services/email.service.js';
-import { announceMovedDelivery } from '../jobs/extraContractReminder.job.js';
+import { findClosureCovering, describeClosure } from '../services/closure.service.js';
+import { announceMovedDelivery, announceSeasonOpening } from '../jobs/extraContractReminder.job.js';
 import { secondDueDate } from '../utils/extraContractPayments.js';
-import { parisIsoDay, parisMidnight, parisLongDate } from '../utils/parisDate.js';
+import { parisMidnight, parisLongDate } from '../utils/parisDate.js';
 import {
   ExtraContractSeasonSchema,
   UpdateExtraContractSeasonSchema,
@@ -191,31 +191,6 @@ const bilanDesEnvois = ({ envoyes, echecs }) => [
   echecs && `${echecs} ${echecs > 1 ? 'emails non partis' : 'email non parti'}, voir Suivi des emails`,
 ].filter(Boolean).join(' ; ');
 
-// Chaque compte ouvert dont l'accord attendait la saison apprend qu'elle est ouverte.
-async function prevenirOuverture(saison, rattachees) {
-  const [demandes, prochaine] = await Promise.all([
-    prisma.extraContractRequest.findMany({
-      where: { id: { in: rattachees.map(({ id }) => id) }, user: { deletedAt: null } },
-      select: { id: true, user: { select: { email: true, firstName: true } }, contract: { select: { label: true, slug: true } } },
-    }),
-    prisma.extraContractDate.findFirst({
-      where: { seasonId: saison.id, date: { gte: parisMidnight(parisIsoDay(new Date())) } },
-      orderBy: { date: 'asc' },
-      select: { date: true },
-    }),
-  ]);
-
-  const bilan = { envoyes: 0, echecs: 0 };
-  for (const demande of demandes) {
-    const result = await emailService.sendExtraContractSeasonOpened(
-      { ...demande, season: saison },
-      { prochaineLivraison: prochaine?.date ?? null },
-    );
-    bilan[result.success ? 'envoyes' : 'echecs']++;
-  }
-  return bilan;
-}
-
 // OUVERTURE ET FERMETURE (ADMIN) : une seule saison ouverte par contrat.
 export const updateSeasonStatus = asyncHandler(async (req, res) => {
   const { status } = valider(ExtraContractSeasonStatusSchema, req.body);
@@ -264,7 +239,9 @@ export const updateSeasonStatus = asyncHandler(async (req, res) => {
       cibleSaison(issue.saison), { before: issue.avant.status });
   }
 
-  const prevenus = issue.rattachees?.length ? bilanDesEnvois(await prevenirOuverture(issue.saison, issue.rattachees)) : '';
+  const prevenus = issue.rattachees?.length
+    ? bilanDesEnvois(await announceSeasonOpening({ saison: issue.saison, demandeIds: issue.rattachees.map(({ id }) => id) }))
+    : '';
 
   res.json({
     success: true,
@@ -280,10 +257,19 @@ const dateDejaPrise = (jour) => (erreur) => {
   throw new HttpConflictError(`Le ${parisLongDate(jour)} est déjà une date de cette saison`);
 };
 
+// Une fermeture dit « aucune distribution » : aucune livraison n'y tombe.
+async function refuserSiFermee(jour) {
+  const fermeture = await findClosureCovering(new Date(jour));
+  if (fermeture) {
+    throw new HttpConflictError(`L'AMAP est fermée ${describeClosure(fermeture)} : choisissez un autre jour de livraison.`);
+  }
+}
+
 // DATES (ADMIN) : un jour « AAAA-MM-JJ », enregistré à minuit, heure de Paris.
 export const addSeasonDate = asyncHandler(async (req, res) => {
   const { date: jour } = valider(ExtraContractDateSchema, req.body);
   const saison = await saisonOu404(req.params.id);
+  await refuserSiFermee(jour);
   const date = parisMidnight(jour);
 
   const creee = await prisma.extraContractDate.create({ data: { seasonId: saison.id, date } }).catch(dateDejaPrise(date));
@@ -317,6 +303,7 @@ export const updateSeasonDate = asyncHandler(async (req, res) => {
   const { date: jour } = valider(ExtraContractDateSchema, req.body);
   const saison = await saisonOu404(req.params.id);
   const { _count, ...avant } = await dateDeLaSaison(saison, req.params.dateId);
+  await refuserSiFermee(jour);
   const date = parisMidnight(jour);
 
   if (date.getTime() === avant.date.getTime()) {

@@ -31,14 +31,16 @@ vi.mock('../../src/config/database.js', async () => {
     ...fausseBase,
     prisma: {
       ...fausseBase.prisma,
-      /* Terrain vide : ni fermeture existante, ni permanence programmée. Les
-         gardes du contrôleur laissent passer, elles ne sont pas le sujet. */
+      /* Terrain vide : ni fermeture existante, ni permanence ni livraison
+         programmée. Les gardes du contrôleur laissent passer, elles ne sont pas le sujet. */
       amapClosure: {
         create: async ({ data }) => ({ id: 'fermeture-0001', ...data }),
+        update: async ({ where, data }) => ({ id: where.id, ...data }),
         findFirst: async () => null,
         findMany: async () => [],
       },
       shift: { findMany: async () => [] },
+      extraContractDate: { findMany: async () => [] },
       newsletter: {
         create: async ({ data }) => {
           const ligne = { id: 'newsletter-annonce', status: 'DRAFT', sentAt: null, sentCount: 0, ...data };

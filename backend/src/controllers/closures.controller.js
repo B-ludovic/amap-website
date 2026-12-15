@@ -12,11 +12,12 @@ import {
   getYearBounds,
   sumClosureDays
 } from '../utils/closurePeriod.js';
-import { formatDateFR } from '../services/closure.service.js';
+import { formatDateFR, describeClosure } from '../services/closure.service.js';
 import { resolveNewsletterRecipients } from '../services/newsletterAudience.service.js';
 import { EMAIL_PALETTE } from '../services/emailTheme.js';
 import { logAudit } from '../services/audit.service.js';
 import { ClosureSchema } from '../utils/validation.schemas.js';
+import { parisIsoDay, parisMidnight } from '../utils/parisDate.js';
 
 /* Le motif est écrit par un administrateur, mais il finit dans un e-mail : on
    l'échappe à la source plutôt que de compter sur le nettoyage en aval. Deux
@@ -54,6 +55,8 @@ const escapeHtml = (value) => String(value)
    fragment reste autonome — il s'affiche même si le client de messagerie jette
    la feuille de style du gabarit — sans pour autant devenir un endroit de plus
    où la charte peut dériver. */
+const ENCADRE = `background:${EMAIL_PALETTE.sand};border-left:3px solid ${EMAIL_PALETTE.terracotta};padding:16px 20px;border-radius:0 4px 4px 0;margin:0 0 16px;`;
+
 function buildClosureEmailHtml(startDate, endDate, reason, isUpdate) {
   const start = formatDateFR(startDate);
   const end = formatDateFR(endDate);
@@ -64,14 +67,13 @@ function buildClosureEmailHtml(startDate, endDate, reason, isUpdate) {
     ? 'Les dates de fermeture annoncées précédemment ont changé.'
     : 'Bonjour,';
 
-  const highlight = `background:${EMAIL_PALETTE.sand};border-left:3px solid ${EMAIL_PALETTE.terracotta};padding:16px 20px;border-radius:0 4px 4px 0;margin:0 0 16px;`;
   const motif = reason
     ? `<p style="color:${EMAIL_PALETTE.textSecondary};margin:0 0 16px;"><strong>Motif :</strong> ${escapeHtml(reason)}</p>`
     : '';
 
   return [
     `<p style="margin:0 0 16px;">${lead}</p>`,
-    `<div style="${highlight}">`,
+    `<div style="${ENCADRE}">`,
     `<p style="margin:0;">L'AMAP sera <strong>fermée du ${start} au ${end}</strong>.`,
     ' Aucune distribution ne sera effectuée pendant cette période.</p>',
     '</div>',
@@ -81,10 +83,31 @@ function buildClosureEmailHtml(startDate, endDate, reason, isUpdate) {
   ].join('');
 }
 
+function buildCancellationEmailHtml(closure) {
+  return [
+    '<p style="margin:0 0 16px;">Bonjour,</p>',
+    `<div style="${ENCADRE}">`,
+    `<p style="margin:0;">La fermeture annoncée ${describeClosure(closure)} est <strong>annulée</strong> :`,
+    ' les distributions ont lieu normalement pendant cette période.</p>',
+    '</div>',
+    '<p style="margin:0;">L\'équipe de votre AMAP</p>',
+  ].join('');
+}
+
+const annonceDeFermeture = (closure, isUpdate) => ({
+  subject: `${isUpdate ? 'Fermeture de l\'AMAP modifiée' : 'Fermeture de l\'AMAP'} ${describeClosure(closure)}`,
+  content: buildClosureEmailHtml(closure.startDate, closure.endDate, closure.reason, isUpdate),
+});
+
+const dementiDeFermeture = (closure) => ({
+  subject: `Fermeture de l'AMAP ${describeClosure(closure)} annulée`,
+  content: buildCancellationEmailHtml(closure),
+});
+
 /* Prévenir les adhérents : la newsletter est d'abord écrite en base — elle
    laisse une trace dans /admin/communication — puis envoyée aux abonnés
    actifs. Sans abonné actif, la trace reste, rien ne part. */
-async function announceClosure({ closure, adminId, isUpdate }) {
+async function announceClosure({ subject, content, adminId }) {
   /* Type ALERT : cette annonce-là part aussi aux adhérents qui ont quitté la
      lettre d'information. Une distribution annulée conditionne le retrait d'un
      panier déjà payé — se taire enverrait quelqu'un attendre devant une porte
@@ -94,11 +117,10 @@ async function announceClosure({ closure, adminId, isUpdate }) {
     type: 'ALERT'
   });
 
-  const prefix = isUpdate ? 'Fermeture de l\'AMAP modifiée' : 'Fermeture de l\'AMAP';
   const newsletter = await prisma.newsletter.create({
     data: {
-      subject: `${prefix} du ${formatDateFR(closure.startDate)} au ${formatDateFR(closure.endDate)}`,
-      content: buildClosureEmailHtml(closure.startDate, closure.endDate, closure.reason, isUpdate),
+      subject,
+      content,
       type: 'ALERT',
       target: 'ACTIVE_SUBSCRIBERS',
       createdBy: adminId
@@ -116,6 +138,15 @@ async function announceClosure({ closure, adminId, isUpdate }) {
   lancerDiffusion({ id: newsletter.id, newsletter, recipients });
 
   return { lancee: true, recipientsCount: recipients.length, newsletterId: newsletter.id };
+}
+
+// Seule une annonce partie appelle un démenti si la fermeture est supprimée.
+async function annoncer(closure, isUpdate, adminId) {
+  const annonce = await announceClosure({ ...annonceDeFermeture(closure, isUpdate), adminId });
+  if (!annonce.lancee) return { closure, annonce };
+
+  const annoncee = await prisma.amapClosure.update({ where: { id: closure.id }, data: { announcedAt: new Date() } });
+  return { closure: annoncee, annonce };
 }
 
 /* Le compte des envois réussis ne peut plus figurer ici : la diffusion commence
@@ -185,6 +216,29 @@ async function refuseIfShiftsPlanned({ start, end }) {
   );
 }
 
+/* Même règle pour les livraisons des autres contrats : l'admin déplace d'abord
+   la date, ce qui prévient ses adhérents. Ces dates sont des minuits de Paris. */
+async function refuseIfDeliveriesPlanned({ start, end }) {
+  const aujourdhui = parisMidnight(parisIsoDay());
+  const debut = parisMidnight(start.toISOString().slice(0, 10));
+
+  const livraisons = await prisma.extraContractDate.findMany({
+    where: { date: { gte: debut > aujourdhui ? debut : aujourdhui, lte: parisMidnight(end.toISOString().slice(0, 10)) } },
+    orderBy: { date: 'asc' },
+    select: { date: true, season: { select: { contract: { select: { label: true } } } } },
+  });
+
+  if (livraisons.length === 0) return;
+
+  const dates = livraisons.map(({ date, season }) => `« ${season.contract.label} » le ${formatDateFR(date)}`).join(', ');
+
+  throw new HttpBadRequestError(
+    livraisons.length === 1
+      ? `Une livraison est prévue pendant cette période : ${dates}. Déplacez-la avant de déclarer la fermeture.`
+      : `${livraisons.length} livraisons sont prévues pendant cette période : ${dates}. Déplacez-les avant de déclarer la fermeture.`
+  );
+}
+
 /* Contrôle commun à la création et à la modification : dates cohérentes et
    quota annuel respecté. */
 async function validateClosurePeriod({ startDate, endDate, excludedId }) {
@@ -227,6 +281,7 @@ async function validateClosurePeriod({ startDate, endDate, excludedId }) {
   }
 
   await refuseIfShiftsPlanned({ start, end });
+  await refuseIfDeliveriesPlanned({ start, end });
 
   return { start, end };
 }
@@ -262,13 +317,13 @@ const createClosure = asyncHandler(async (req, res) => {
 
   const { start, end } = await validateClosurePeriod({ startDate, endDate });
 
-  const closure = await prisma.amapClosure.create({
+  const creee = await prisma.amapClosure.create({
     data: { startDate: start, endDate: end, reason: reason || null }
   });
 
-  const annonce = notify
-    ? await announceClosure({ closure, adminId: req.user.id, isUpdate: false })
-    : { lancee: false, recipientsCount: 0 };
+  const { closure, annonce } = notify
+    ? await annoncer(creee, false, req.user.id)
+    : { closure: creee, annonce: { lancee: false, recipientsCount: 0 } };
 
   await logAudit(req, 'CREATE_CLOSURE', 'IMPORTANT', {
     type: 'AMAP_CLOSURE',
@@ -309,14 +364,14 @@ const updateClosure = asyncHandler(async (req, res) => {
 
   const { start, end } = await validateClosurePeriod({ startDate, endDate, excludedId: id });
 
-  const updated = await prisma.amapClosure.update({
+  const modifiee = await prisma.amapClosure.update({
     where: { id },
     data: { startDate: start, endDate: end, reason: reason || null }
   });
 
-  const annonce = notify
-    ? await announceClosure({ closure: updated, adminId: req.user.id, isUpdate: true })
-    : { lancee: false, recipientsCount: 0 };
+  const { closure: updated, annonce } = notify
+    ? await annoncer(modifiee, true, req.user.id)
+    : { closure: modifiee, annonce: { lancee: false, recipientsCount: 0 } };
 
   await logAudit(req, 'UPDATE_CLOSURE', 'IMPORTANT', {
     type: 'AMAP_CLOSURE',
@@ -339,7 +394,7 @@ const updateClosure = asyncHandler(async (req, res) => {
   });
 });
 
-// SUPPRIMER UNE FERMETURE
+// SUPPRIMER UNE FERMETURE : celle qui a été annoncée est démentie, par le même canal.
 const deleteClosure = asyncHandler(async (req, res) => {
   const { id } = req.params;
 
@@ -355,13 +410,21 @@ const deleteClosure = asyncHandler(async (req, res) => {
 
   await prisma.amapClosure.delete({ where: { id } });
 
+  const dementi = closure.announcedAt
+    ? await announceClosure({ ...dementiDeFermeture(closure), adminId: req.user.id })
+    : null;
+
   await logAudit(req, 'DELETE_CLOSURE', 'IMPORTANT', {
     type: 'AMAP_CLOSURE',
     id,
     label: `${formatDateFR(closure.startDate)} au ${formatDateFR(closure.endDate)}`
-  });
+  }, dementi && { announcementLaunched: dementi.lancee, recipientsCount: dementi.recipientsCount });
 
-  res.json({ success: true, message: 'Fermeture supprimée' });
+  res.json({
+    success: true,
+    message: dementi ? closureNotice('Fermeture supprimée.', dementi) : 'Fermeture supprimée',
+    data: { announcement: dementi }
+  });
 });
 
 export { getAllClosures, createClosure, updateClosure, deleteClosure };

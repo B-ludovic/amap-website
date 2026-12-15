@@ -1,6 +1,7 @@
 /* Ouvrir une saison : les accords donnés hors saison s'y rattachent, et chaque compte
-   ouvert concerné reçoit l'avis d'ouverture avec sa prochaine livraison. Rien à la
-   fermeture ni à la réouverture. Par la vraie route, contre la base de test. */
+   ouvert concerné reçoit l'avis d'ouverture avec sa prochaine livraison, envoyé en
+   parallèle. Rien à la fermeture ni à la réouverture. Un avis refusé repart au job
+   quotidien, trois tentatives au plus. Par la vraie route, contre la base de test. */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -13,11 +14,16 @@ import { contratDe } from '../helpers/contrats.js';
 const { ouverture } = vi.hoisted(() => ({ ouverture: vi.fn() }));
 
 vi.mock('../../src/services/email.service.js', () => ({
-  default: { sendExtraContractSeasonOpened: ouverture },
+  default: {
+    sendExtraContractSeasonOpened: ouverture,
+    sendExtraContractDeliveryNotice: vi.fn().mockResolvedValue({ success: true }),
+    sendExtraContractPaymentNotice: vi.fn().mockResolvedValue({ success: true }),
+  },
 }));
 
 const { errorHandler } = await import('../../src/middlewares/error.middleware.js');
 const seasonsRoutes = (await import('../../src/routes/extra-contract-seasons.routes.js')).default;
+const { checkExtraContractReminders } = await import('../../src/jobs/extraContractReminder.job.js');
 
 const MARQUE = `ouverture-saison-${randomUUID()}`;
 const JOUR = 24 * 60 * 60 * 1000;
@@ -65,6 +71,14 @@ const statut = async (sais, status) => {
   return { code: res.status, corps: await res.json() };
 };
 
+// La trace que laisse un envoi, ici posée à la main : le service est simulé.
+const trace = async (dem, ...statuts) => {
+  const { email } = await prisma.user.findUnique({ where: { id: dem.userId } });
+  for (const status of statuts) {
+    await prisma.emailLog.create({ data: { kind: 'EXTRA_CONTRACT_SEASON_OPENED', ref: dem.id, to: email, subject: 'Saison ouverte', status } });
+  }
+};
+
 const prevenues = () => ouverture.mock.calls.map(([arg]) => arg.id).sort();
 const rattachement = async ({ id }) => (await prisma.extraContractRequest.findUnique({ where: { id } })).seasonId;
 
@@ -99,6 +113,8 @@ afterEach(async () => {
 
 afterAll(async () => {
   if (serveur) await new Promise((resolve) => serveur.close(resolve));
+  await prisma.emailLog.deleteMany({ where: { to: { startsWith: MARQUE } } });
+  await prisma.extraContractOrder.deleteMany({ where: { user: comptes } });
   await prisma.extraContractRequest.deleteMany({ where: { user: comptes } });
   if (ferme) {
     await prisma.auditLog.deleteMany({ where: { targetLabel: { startsWith: `Œufs ${MARQUE}` } } });
@@ -155,5 +171,58 @@ describe('L\'ouverture d\'une saison', () => {
     const { corps } = await statut(sais, 'OPEN');
 
     expect(corps.message).toBe(`Saison « ${sais.label} » ouverte aux commandes : 1 adhérent prévenu par email ; 1 email non parti, voir Suivi des emails`);
+  });
+
+  it('envoie les avis ensemble plutôt qu\'un par un', async () => {
+    const sais = await saison(20);
+    for (let i = 0; i < 3; i += 1) await demande();
+    let enCours = 0;
+    let pic = 0;
+    ouverture.mockImplementation(async () => {
+      enCours += 1;
+      pic = Math.max(pic, enCours);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      enCours -= 1;
+      return { success: true };
+    });
+
+    const { corps } = await statut(sais, 'OPEN');
+
+    expect(corps.message).toBe(`Saison « ${sais.label} » ouverte aux commandes : 3 adhérents prévenus par email`);
+    expect(pic).toBe(3);
+  });
+});
+
+describe('La relance des avis d\'ouverture refusés', () => {
+  it('renvoie l\'avis refusé tant que la saison est ouverte, l\'accord valable, le compte ouvert et le contrat pas rempli', async () => {
+    const sais = await saison(-5, 20, 40);
+    await prisma.extraContractSeason.update({ where: { id: sais.id }, data: { status: 'OPEN' } });
+    const close = await saison(30);
+    const avec = (champs) => demande({ seasonId: sais.id, ...champs });
+
+    const refusee = await avec();
+    await trace(refusee, 'FAILED', 'FAILED');
+    const partieEnsuite = await avec();
+    await trace(partieEnsuite, 'FAILED', 'SENT');
+    const troisFois = await avec();
+    await trace(troisFois, 'FAILED', 'FAILED', 'FAILED');
+    const saisonFermee = await demande({ seasonId: close.id });
+    await trace(saisonFermee, 'FAILED');
+    const dejaRemplie = await avec();
+    await trace(dejaRemplie, 'FAILED');
+    await prisma.extraContractOrder.create({ data: { userId: dejaRemplie.userId, seasonId: sais.id, paymentCount: 1, totalCents: 450 } });
+    const retiree = await avec();
+    await trace(retiree, 'FAILED');
+    await prisma.extraContractRequest.update({ where: { id: retiree.id }, data: { status: 'REJECTED' } });
+    const compteSupprime = await avec({ user: await compte({ deletedAt: dansJours(-1) }) });
+    await trace(compteSupprime, 'FAILED');
+    await avec();
+
+    await checkExtraContractReminders();
+
+    expect(prevenues()).toEqual([refusee.id]);
+    const [[premier, options]] = ouverture.mock.calls;
+    expect(premier).toMatchObject({ season: { id: sais.id, label: sais.label }, contract: { slug: 'oeufs' } });
+    expect(options).toEqual({ prochaineLivraison: sais.dates[1].date });
   });
 });

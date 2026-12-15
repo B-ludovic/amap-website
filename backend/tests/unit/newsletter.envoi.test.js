@@ -77,16 +77,18 @@ vi.mock('../../src/config/database.js', () => ({
       },
     },
 
-    /* Le chemin de création d'une fermeture passe par trois gardes avant
+    /* Le chemin de création d'une fermeture passe par quatre gardes avant
        d'arriver à l'annonce : chevauchement d'une autre fermeture, quota de
-       trois semaines par an, permanences déjà planifiées. Elles ne sont pas le
-       sujet ici — on leur donne un terrain vide pour qu'elles laissent passer. */
+       trois semaines par an, permanences et livraisons déjà planifiées. Elles ne
+       sont pas le sujet ici — on leur donne un terrain vide pour qu'elles laissent passer. */
     amapClosure: {
       create: async ({ data }) => { const c = { id: 'fermeture-0001', ...data }; closuresCreees.push(c); return c; },
+      update: async ({ data }) => Object.assign(closuresCreees.at(-1), data),
       findFirst: async () => null,
       findMany: async () => [],
     },
     shift: { findMany: async () => [] },
+    extraContractDate: { findMany: async () => [] },
   },
 }));
 

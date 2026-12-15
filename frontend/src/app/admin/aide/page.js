@@ -279,7 +279,7 @@ const FAMILIES = [
           'Prévenir les adhérents dont le contrat légumes est actif, par une newsletter envoyée automatiquement à la création comme à la modification. Elle part en « Alerte » : même ceux qui ont coupé la newsletter la reçoivent.',
           'Suivre les jours déjà consommés sur le quota de l’année : trois semaines, soit 21 jours par année civile. Au-delà, la fermeture est refusée.'
         ],
-        hint: 'Une semaine fermée n’a pas de panier : le site n’y prépare pas de brouillon, et refuse d’y créer ou d’y dupliquer un panier. Une fermeture est refusée tant qu’une permanence est prévue dans sa période : supprimez-la ou déplacez-la d’abord. Une fermeture passée ou en cours ne se modifie ni ne se supprime, et supprimer une fermeture à venir ne prévient personne.'
+        hint: 'Une semaine fermée n’a pas de panier : le site n’y prépare pas de brouillon, et refuse d’y créer ou d’y dupliquer un panier. Une fermeture est refusée tant qu’une permanence est prévue dans sa période : supprimez-la ou déplacez-la d’abord. De même tant qu’une livraison d’un autre contrat (épicerie, œufs…) y tombe : déplacez-la d’abord, ses adhérents en sont prévenus ; et une date de livraison ne s’ajoute ni ne se déplace dans une fermeture. Une fermeture passée ou en cours ne se modifie ni ne se supprime. Supprimer une fermeture à venir qui a été annoncée envoie un démenti aux abonnés actifs, par le même canal ; celle qui n’a jamais été annoncée se supprime sans rien envoyer.'
       }
     ]
   },

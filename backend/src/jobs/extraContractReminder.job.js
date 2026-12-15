@@ -181,6 +181,71 @@ export async function announceMovedDelivery({ dateId, from, to, now = new Date()
   return bilan;
 }
 
+// Accords donnés hors saison : les avis partent ensemble, le pool du transporteur en règle le débit.
+export async function announceSeasonOpening({ saison, demandeIds, now = new Date() }) {
+  const [demandes, prochaine] = await Promise.all([
+    prisma.extraContractRequest.findMany({
+      where: {
+        id: { in: demandeIds },
+        status: 'APPROVED',
+        user: { deletedAt: null, extraContractOrders: { none: { seasonId: saison.id } } },
+      },
+      select: { id: true, user: { select: { email: true, firstName: true } }, contract: { select: { label: true, slug: true } } },
+    }),
+    prisma.extraContractDate.findFirst({
+      where: { seasonId: saison.id, date: { gte: parisMidnight(parisIsoDay(now)) } },
+      orderBy: { date: 'asc' },
+      select: { date: true },
+    }),
+  ]);
+
+  const resultats = await Promise.all(demandes.map((demande) => emailService.sendExtraContractSeasonOpened(
+    { ...demande, season: saison },
+    { prochaineLivraison: prochaine?.date ?? null },
+  )));
+  const envoyes = resultats.filter(({ success }) => success).length;
+  return { envoyes, echecs: resultats.length - envoyes };
+}
+
+const AVIS_OUVERTURE = 'EXTRA_CONTRACT_SEASON_OPENED';
+const TENTATIVES_OUVERTURE = 3;
+
+// Un avis d'ouverture refusé par le relais repart au passage suivant, tant que la saison reste ouverte.
+async function retrySeasonOpenings(now) {
+  const refuses = await prisma.emailLog.groupBy({
+    by: ['ref'],
+    where: { kind: AVIS_OUVERTURE, status: 'FAILED', ref: { not: null } },
+    _count: { _all: true },
+  });
+  if (refuses.length === 0) return;
+
+  const partis = await prisma.emailLog.findMany({
+    where: { kind: AVIS_OUVERTURE, status: 'SENT', ref: { in: refuses.map(({ ref }) => ref) } },
+    select: { ref: true },
+  });
+  const dejaPartis = new Set(partis.map(({ ref }) => ref));
+  const aRelancer = refuses
+    .filter(({ ref, _count }) => _count._all < TENTATIVES_OUVERTURE && !dejaPartis.has(ref))
+    .map(({ ref }) => ref);
+  if (aRelancer.length === 0) return;
+
+  const demandes = await prisma.extraContractRequest.findMany({
+    where: { id: { in: aRelancer }, season: { status: 'OPEN' } },
+    select: { id: true, season: { select: { id: true, label: true } } },
+  });
+
+  for (const parSaison of Map.groupBy(demandes, ({ season }) => season.id).values()) {
+    const { envoyes, echecs } = await announceSeasonOpening({
+      saison: parSaison[0].season,
+      demandeIds: parSaison.map(({ id }) => id),
+      now,
+    });
+    if (envoyes + echecs > 0) {
+      console.log(`[RappelsEpicerie] ${envoyes}/${envoyes + echecs} avis d'ouverture relancés`);
+    }
+  }
+}
+
 // Un virement reçu n'appelle plus d'avis ; un chèque pas encore remis n'a rien à encaisser.
 const REGLEMENT_A_ANNONCER = [
   { order: { paymentMethod: 'CHEQUE' }, status: { in: ['RECEIVED', 'REMITTED'] } },
@@ -235,4 +300,5 @@ async function remindSecondPayments(now) {
 export async function checkExtraContractReminders(now = new Date()) {
   await remindDeliveries(now);
   await remindSecondPayments(now);
+  await retrySeasonOpenings(now);
 }

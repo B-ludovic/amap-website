@@ -73,13 +73,16 @@ export default function AdminFermeturesPage() {
   };
 
   const handleDelete = (closure) => {
+    const periode = `du ${dayMonthYearLong(closure.startDate)} au ${dayMonthYearLong(closure.endDate)}`;
     showConfirm(
       'Supprimer la fermeture',
-      `Supprimer la fermeture du ${dayMonthYearLong(closure.startDate)} au ${dayMonthYearLong(closure.endDate)} ? Les adhérents déjà prévenus ne recevront pas de démenti.`,
+      closure.announcedAt
+        ? `Supprimer la fermeture ${periode} ? Elle a été annoncée : les abonnés actifs recevront un démenti par newsletter.`
+        : `Supprimer la fermeture ${periode} ? Elle n'a pas été annoncée : aucun démenti ne partira.`,
       async () => {
         try {
-          await api.closures.delete(closure.id);
-          showSuccess('Fermeture supprimée', 'La période a été retirée du calendrier.');
+          const response = await api.closures.delete(closure.id);
+          showSuccess('Fermeture supprimée', closure.announcedAt ? response.message : 'La période a été retirée du calendrier.');
           fetchClosures();
         } catch (error) {
           showError('Erreur', error.message);
