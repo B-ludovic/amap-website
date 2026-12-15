@@ -42,6 +42,8 @@ vi.mock('../../src/config/database.js', () => {
   const prisma = {
     $transaction: async (travail) => travail(prisma),
     $queryRaw: async () => [],
+    // Plafond des refus éprouvé à part : integration/reauth.plafond.test.js.
+    auditLog: { count: async () => 0 },
     subscription: { count: async () => base.abonnements },
     extraContractOrder: { count: async () => base.commandes },
     producerAccessRequest: {

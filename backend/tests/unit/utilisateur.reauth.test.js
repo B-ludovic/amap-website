@@ -39,6 +39,8 @@ vi.mock('../../src/config/database.js', () => {
   const prisma = {
     $transaction: async (travail) => travail(prisma),
     $queryRaw: async () => [],
+    // Plafond des refus éprouvé à part : integration/reauth.plafond.test.js.
+    auditLog: { count: async () => 0 },
     producerAccessRequest: {
       findFirst: async ({ where }) => base.demandes.find((d) => d.userId === where.userId && d.status === where.status) ?? null,
       update: async ({ where, data }) => Object.assign(base.demandes.find((d) => d.id === where.id), data),
