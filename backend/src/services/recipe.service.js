@@ -1,5 +1,7 @@
 import { prisma } from '../config/database.js';
 import { HttpNotFoundError } from '../utils/httpErrors.js';
+import { deburr, ingredientKey } from '../utils/normalize.js';
+import { MEAL_CATEGORY_FR, MEAL_AREA_FR, VEGETARIAN_CATEGORIES } from '../utils/recipeLabels.js';
 
 // Plafond de la colonne Int : au-delà, Prisma rejette la requête au lieu de ne rien trouver.
 const MAX_RECIPE_ID = 2147483647;
@@ -19,90 +21,6 @@ const LIST_FIELDS = {
 // Petits mots qu'une recherche ignore, écrits sans accent
 const SEARCH_STOP_WORDS = new Set(['de', 'du', 'des', 'd', 'la', 'le', 'les', 'l', 'a', 'au', 'aux', 'en', 'et', 'un', 'une']);
 
-// Catégories et origines s'écrivent en anglais dans recettes.json ; l'écran les affiche en français.
-const MEAL_CATEGORY_FR = {
-    Beef: 'Bœuf',
-    Breakfast: 'Petit-déjeuner',
-    Chicken: 'Poulet',
-    Dessert: 'Dessert',
-    Goat: 'Chèvre',
-    Lamb: 'Agneau',
-    Miscellaneous: 'Plat varié',
-    Pasta: 'Pâtes',
-    Pork: 'Porc',
-    Seafood: 'Produits de la mer',
-    Side: 'Accompagnement',
-    Starter: 'Entrée',
-    Vegan: 'Végétalien',
-    Vegetarian: 'Végétarien',
-};
-
-// Une origine absente de la table n'est pas affichée.
-const MEAL_AREA_FR = {
-    Algerian: 'Algérienne',
-    American: 'Américaine',
-    Argentine: 'Argentine',
-    Australian: 'Australienne',
-    Austrian: 'Autrichienne',
-    Belgian: 'Belge',
-    Brazilian: 'Brésilienne',
-    British: 'Britannique',
-    Canadian: 'Canadienne',
-    Chilean: 'Chilienne',
-    Chinese: 'Chinoise',
-    Colombian: 'Colombienne',
-    Croatian: 'Croate',
-    Cuban: 'Cubaine',
-    Czech: 'Tchèque',
-    Danish: 'Danoise',
-    Dutch: 'Néerlandaise',
-    Egyptian: 'Égyptienne',
-    Filipino: 'Philippine',
-    Finnish: 'Finlandaise',
-    French: 'Française',
-    German: 'Allemande',
-    Greek: 'Grecque',
-    Hungarian: 'Hongroise',
-    Indian: 'Indienne',
-    Indonesian: 'Indonésienne',
-    Iranian: 'Iranienne',
-    Irish: 'Irlandaise',
-    Israeli: 'Israélienne',
-    Italian: 'Italienne',
-    Jamaican: 'Jamaïcaine',
-    Japanese: 'Japonaise',
-    Kenyan: 'Kényane',
-    Lebanese: 'Libanaise',
-    Malaysian: 'Malaisienne',
-    Mexican: 'Mexicaine',
-    Moroccan: 'Marocaine',
-    Norwegian: 'Norvégienne',
-    Peruvian: 'Péruvienne',
-    Polish: 'Polonaise',
-    Portuguese: 'Portugaise',
-    Romanian: 'Roumaine',
-    Russian: 'Russe',
-    Senegalese: 'Sénégalaise',
-    Serbian: 'Serbe',
-    Singaporean: 'Singapourienne',
-    'South African': 'Sud-africaine',
-    'South Korean': 'Coréenne',
-    Spanish: 'Espagnole',
-    Swedish: 'Suédoise',
-    Swiss: 'Suisse',
-    Syrian: 'Syrienne',
-    Taiwanese: 'Taïwanaise',
-    Thai: 'Thaïlandaise',
-    Tunisian: 'Tunisienne',
-    Turkish: 'Turque',
-    Ukrainian: 'Ukrainienne',
-    Uruguayan: 'Uruguayenne',
-    Venezuelan: 'Vénézuélienne',
-    Vietnamese: 'Vietnamienne',
-};
-
-const VEGETARIAN_CATEGORIES = ['Vegetarian', 'Vegan'];
-
 class RecipeService {
     // Par ordre de numéro : à égalité, les résultats gardent cet ordre.
     publishedRecipes() {
@@ -121,14 +39,6 @@ class RecipeService {
         };
     }
 
-    deburr(value) {
-        return String(value)
-            .toLowerCase()
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .replace(/œ/g, 'oe');
-    }
-
     // Accroche courte : on s'arrête à une fin de phrase, jamais au milieu d'un mot
     buildSummary(text, max = 220) {
         const flat = String(text).replace(/\s+/g, ' ').trim();
@@ -144,7 +54,7 @@ class RecipeService {
 
     // Mots utiles d'une requête, sans accent ni marque du pluriel
     searchWords(query) {
-        return this.deburr(query)
+        return deburr(query)
             .split(/[^a-z0-9]+/)
             .filter(word => word && !SEARCH_STOP_WORDS.has(word))
             .map(word => (word.length > 3 ? word.replace(/[sx]$/, '') : word));
@@ -152,7 +62,7 @@ class RecipeService {
 
     // Mot entier, pluriel en s ou x toléré : « pois » ne se lit pas dans « poivre »
     containsWord(text, word) {
-        return new RegExp(`(^|[^a-z0-9])${word}[sx]?([^a-z0-9]|$)`).test(this.deburr(text));
+        return new RegExp(`(^|[^a-z0-9])${word}[sx]?([^a-z0-9]|$)`).test(deburr(text));
     }
 
     // Une recette telle qu'elle apparaît dans une liste de résultats
@@ -214,26 +124,22 @@ class RecipeService {
 
     // Nom exact s'il figure dans les recettes (« Pomme » ne prend pas « Pomme de terre »), sinon tous ses mots dans un même ingrédient
     ingredientMatcher(name, knownKeys) {
-        const key = this.ingredientKey(name);
-        if (knownKeys.has(key)) return ingredient => this.ingredientKey(ingredient) === key;
+        const key = ingredientKey(name);
+        if (knownKeys.has(key)) return ingredient => ingredientKey(ingredient) === key;
 
         const words = this.searchWords(name);
         if (words.length === 0) return () => false;
         return ingredient => words.every(word => this.containsWord(ingredient, word));
     }
 
-    ingredientKey(name) {
-        return this.deburr(name).replace(/\s+/g, ' ').trim();
-    }
-
     // Les recettes qui utilisent le plus de produits demandés ; à égalité, l'ordre des numéros
     async findByIngredients(ingredients, number = 6) {
         const recipes = await this.publishedRecipes();
-        const knownKeys = new Set(recipes.flatMap(recipe => recipe.extendedIngredients.map(({ name }) => this.ingredientKey(name))));
+        const knownKeys = new Set(recipes.flatMap(recipe => recipe.extendedIngredients.map(({ name }) => ingredientKey(name))));
 
         const asked = [];
         for (const name of ingredients.filter(Boolean)) {
-            if (!asked.some(other => this.ingredientKey(other.name) === this.ingredientKey(name))) {
+            if (!asked.some(other => ingredientKey(other.name) === ingredientKey(name))) {
                 asked.push({ name, matches: this.ingredientMatcher(name, knownKeys) });
             }
         }
@@ -252,6 +158,20 @@ class RecipeService {
                 const { id, title, image, ...rest } = this.listItem(recipe);
                 return { id, title, image, usedIngredientCount: matchedIngredients.length, ...rest, matchedIngredients };
             });
+    }
+
+    // Orthographe établie de chaque ingrédient : le catalogue d'abord, sa plus ancienne fiche en tête, puis les recettes, brouillons compris
+    async ingredientAligner() {
+        const [products, recipes] = await Promise.all([
+            prisma.product.findMany({ where: { isExample: false, deletedAt: null }, orderBy: { createdAt: 'asc' }, select: { name: true } }),
+            prisma.recipe.findMany({ orderBy: { id: 'asc' }, select: { extendedIngredients: true } }),
+        ]);
+
+        const known = new Map();
+        for (const name of [...products.map(product => product.name), ...recipes.flatMap(recipe => recipe.extendedIngredients.map(ingredient => ingredient.name))]) {
+            if (!known.has(ingredientKey(name))) known.set(ingredientKey(name), name);
+        }
+        return name => known.get(ingredientKey(name)) ?? name;
     }
 
     // Obtenir des suggestions de recettes pour un panier hebdomadaire

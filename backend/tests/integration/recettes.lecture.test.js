@@ -1,6 +1,6 @@
 /* Le service lit les recettes publiées par le vrai client Prisma : un brouillon
    n'est servi nulle part, et un numéro trop grand pour la colonne reçoit un 404
-   au lieu d'une erreur de Prisma. */
+   au lieu d'une erreur de Prisma. L'orthographe établie se lit dans la même base. */
 
 import { describe, it, expect, afterAll } from 'vitest';
 import { prisma } from '../../src/config/database.js';
@@ -35,6 +35,14 @@ describe('Lecture des recettes en base', () => {
 
   it('répond 404, et non 500, à un numéro au-delà de la colonne Int', async () => {
     await expect(recipeService.getRecipeDetails('2147483648')).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it('lit l\'orthographe établie des ingrédients dans le catalogue et les recettes', async () => {
+    const aligner = await recipeService.ingredientAligner();
+
+    expect(aligner('oeuf')).toBe('Œuf');
+    expect(aligner('POMME  DE TERRE')).toBe('Pomme de terre');
+    expect(aligner('Truffe blanche')).toBe('Truffe blanche');
   });
 
   it('ne sert un brouillon ni en fiche, ni en recherche, ni en suggestion', async () => {

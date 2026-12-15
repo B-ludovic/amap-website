@@ -62,11 +62,52 @@ const normalizePhone = (str) => {
   return national.match(/\d{2}/g).join(' ');
 };
 
+// Texte d'une recette : Unicode composé (un « é » collé depuis macOS peut
+// arriver en deux caractères), apostrophe droite comme dans les recettes
+// d'origine (un clavier Apple la met courbe d'office), espaces resserrés.
+
+const squeezeRecipeText = (str) => String(str ?? '')
+  .normalize('NFC')
+  .replace(/[\u2018\u2019]/g, "'")
+  .replace(/\s+/g, ' ')
+  .trim();
+
+// Titre, étape, nom d'ingrédient : première lettre en majuscule, le reste tel
+// que saisi (« T80 », « Saint-Jacques »).
+
+const normalizeRecipeText = (str) => {
+  const s = squeezeRecipeText(str);
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+// Mesure : « 500 g » et « q.s. » restent en minuscules.
+
+const normalizeRecipeMeasure = squeezeRecipeText;
+
+// Un mot va d'une espace à l'autre : « l'eau » et « laissez-la » en font un.
+
+const countWords = (str) => String(str ?? '').split(/\s+/).filter(Boolean).length;
+
+// Sans casse, accents ni espaces en trop : « Œufs  » et « oeufs » se comparent.
+
+const deburr = (value) => String(value)
+  .toLowerCase()
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .replace(/œ/g, 'oe');
+
+const ingredientKey = (name) => deburr(name).replace(/\s+/g, ' ').trim();
+
 export {
   normalizeFirstName,
   normalizeLastName,
   normalizeTitleCase,
   normalizeProductName,
   normalizeEmail,
-  normalizePhone
+  normalizePhone,
+  normalizeRecipeText,
+  normalizeRecipeMeasure,
+  countWords,
+  deburr,
+  ingredientKey
 };

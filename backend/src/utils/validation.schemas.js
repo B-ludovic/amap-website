@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PAYMENT_TYPES, PAYMENT_METHODS } from './subscriptionPricing.js';
-import { normalizePhone } from './normalize.js';
+import { normalizePhone, normalizeRecipeText, normalizeRecipeMeasure, countWords, ingredientKey } from './normalize.js';
+import { MEAL_CATEGORY_FR, MEAL_AREA_FR } from './recipeLabels.js';
 import { CGU_VERSION } from '../config/cgu.js';
 
 /* Un champ numérique laissé vide dans un formulaire arrive en « » : sans ce
@@ -437,3 +438,85 @@ export const ExtraContractProductOrderSchema = z.object({
   productIds: z.array(identifiant('Produit invalide'), { error: 'Liste des produits requise' })
     .min(1, 'Liste des produits requise').max(500, 'Liste des produits : 500 maximum'),
 });
+
+// Plafonds d'une recette saisie, que les recettes d'origine respectent toutes.
+// Les mots se comptent après normalisation ; les caractères arrêtent un mot sans fin.
+export const RECIPE_LIMITS = {
+  title:       { words: 12, chars: 90 },
+  step:        { words: 50, chars: 350 },
+  ingredient:  { words: 5, chars: 50 },
+  measure:     { words: 4, chars: 30 },
+  steps:       { min: 3, max: 8 },
+  ingredients: { min: 2, max: 20 },
+  minutes:     { min: 1, max: 720 },
+  servings:    { min: 1, max: 20 },
+};
+
+const horsLimites = (texte, { words, chars }, libelle, requis) => {
+  if (!texte) return requis;
+  if (texte.length > chars) return `${libelle} : ${chars} caractères maximum`;
+  if (countWords(texte) > words) return `${libelle} : ${words} mots maximum`;
+  return null;
+};
+
+const { steps: ETAPES, ingredients: INGREDIENTS } = RECIPE_LIMITS;
+
+/* alignName rend l'orthographe établie d'un nom d'ingrédient (voir
+   recipeService.ingredientAligner). Ordre : normaliser, aligner, compter, puis
+   refuser les doublons ; deux espaces ne font ni un mot ni un nom de plus. */
+export const buildRecipeSchema = (alignName = (name) => name) => {
+  return z.object({
+    title: z.string({ error: 'Titre requis' }).transform(normalizeRecipeText),
+    readyInMinutes: entier('Durée requise', RECIPE_LIMITS.minutes.min, RECIPE_LIMITS.minutes.max, 'Durée (minutes)'),
+    servings: entier('Nombre de parts requis', RECIPE_LIMITS.servings.min, RECIPE_LIMITS.servings.max, 'Parts'),
+    category: z.enum(Object.keys(MEAL_CATEGORY_FR), { error: 'Catégorie inconnue' }),
+    area: z.preprocess(
+      (value) => (value === '' || value === undefined ? null : value),
+      z.enum(Object.keys(MEAL_AREA_FR), { error: 'Origine inconnue' }).nullable()
+    ),
+    extendedIngredients: z.array(z.object({
+      name: z.string({ error: 'Nom d\'ingrédient invalide' }).transform((name) => alignName(normalizeRecipeText(name))),
+      measure: z.string({ error: 'Mesure invalide' }).transform(normalizeRecipeMeasure),
+    }), { error: 'Liste des ingrédients requise' })
+      .min(INGREDIENTS.min, `De ${INGREDIENTS.min} à ${INGREDIENTS.max} ingrédients`)
+      .max(INGREDIENTS.max, `De ${INGREDIENTS.min} à ${INGREDIENTS.max} ingrédients`),
+    steps: z.array(z.object({
+      text: z.string({ error: 'Texte d\'étape invalide' }).transform(normalizeRecipeText),
+      ingredients: z.array(z.string({ error: 'Ingrédient d\'étape invalide' }).transform(normalizeRecipeText))
+        .max(INGREDIENTS.max, `Une étape cite ${INGREDIENTS.max} ingrédients au plus`)
+        .default([]),
+    }), { error: 'Liste des étapes requise' })
+      .min(ETAPES.min, `De ${ETAPES.min} à ${ETAPES.max} étapes`)
+      .max(ETAPES.max, `De ${ETAPES.min} à ${ETAPES.max} étapes`),
+    hasPhoto: z.boolean({ error: 'Photo en ligne : oui ou non' }).default(false),
+  }).superRefine((recette, ctx) => {
+    const signaler = (path, message) => message && ctx.addIssue({ code: 'custom', path, message });
+
+    signaler(['title'], horsLimites(recette.title, RECIPE_LIMITS.title, 'Titre', 'Titre requis'));
+
+    const listes = new Set();
+    recette.extendedIngredients.forEach(({ name, measure }, i) => {
+      signaler(['extendedIngredients', i, 'name'], horsLimites(name, RECIPE_LIMITS.ingredient, `Ingrédient ${i + 1}`, `Ingrédient ${i + 1} : nom requis`));
+      signaler(['extendedIngredients', i, 'measure'], horsLimites(measure, RECIPE_LIMITS.measure, `Mesure de l'ingrédient ${i + 1}`, `Ingrédient ${i + 1} : mesure requise`));
+      if (name && listes.has(ingredientKey(name))) signaler(['extendedIngredients', i, 'name'], `« ${name} » figure deux fois dans les ingrédients`);
+      listes.add(ingredientKey(name));
+    });
+
+    recette.steps.forEach(({ text, ingredients }, i) => {
+      signaler(['steps', i, 'text'], horsLimites(text, RECIPE_LIMITS.step, `Étape ${i + 1}`, `Étape ${i + 1} : texte requis`));
+      for (const cite of ingredients) {
+        if (!listes.has(ingredientKey(cite))) signaler(['steps', i, 'ingredients'], `Étape ${i + 1} : « ${cite} » n'est pas dans la liste des ingrédients`);
+      }
+    });
+  }).transform((recette) => {
+    // Les ingrédients cités par une étape : une fois chacun, dans l'ordre de la liste.
+    const noms = recette.extendedIngredients.map(({ name }) => name);
+    return {
+      ...recette,
+      steps: recette.steps.map(({ text, ingredients }) => {
+        const cites = new Set(ingredients.map(ingredientKey));
+        return { text, ingredients: noms.filter((nom) => cites.has(ingredientKey(nom))) };
+      }),
+    };
+  });
+};
