@@ -8,7 +8,7 @@ const aide = readFileSync(new URL('../../src/app/admin/aide/page.js', import.met
 
 describe('Aide : contrats', () => {
   it('la saison nomme le bénéficiaire des règlements, plus l’ordre des chèques', () => {
-    expect(aide).toContain('Créer une saison : le bénéficiaire des règlements et leur nombre maximum, 1 ou 2,');
+    expect(aide).toContain('Créer une saison, qui naît en brouillon : le bénéficiaire des règlements et leur nombre maximum, 1 ou 2,');
     expect(aide).not.toContain('l’ordre des chèques et leur nombre maximum');
   });
 
@@ -17,8 +17,9 @@ describe('Aide : contrats', () => {
     expect(aide).toContain('Tout autre changement passe par « Corriger » et demande votre mot de passe.');
   });
 
-  it('l’encadré dit le choix de l’adhérent, les règlements créés, les avis et l’espace adhérent', () => {
-    expect(aide).toContain('L’adhérent y choisit de régler par chèques ou par virements, en 1 ou 2 fois.');
+  it('l’encadré dit le règlement par chèque, le virement « bientôt disponible », les règlements créés, les avis et l’espace adhérent', () => {
+    expect(aide).toContain('L’adhérent y règle par chèque, en 1 ou 2 fois ; le virement lui est annoncé « bientôt disponible ».');
+    expect(aide).not.toContain('choisit de régler par chèques ou par virements');
     expect(aide).toContain('La signature crée ses règlements, attendus : le 1er à sa première livraison, le 2e un mois plus tard, le même jour du mois (le dernier jour quand ce mois est plus court).');
     expect(aide).toContain('Trente jours avant chaque livraison commandée, l’adhérent reçoit un avis qui la détaille');
     expect(aide).toContain('L’adhérent suit ses règlements, leur état et leur date, depuis son espace.');

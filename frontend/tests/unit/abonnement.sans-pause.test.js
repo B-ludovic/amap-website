@@ -30,7 +30,7 @@ describe('Retrait de la pause', () => {
   });
 
   it('l’Aide filtre les abonnements par les états qui existent', () => {
-    expect(lire('app/admin/aide/page.js')).toContain("'Filtrer par état (actif, en attente, expiré, résilié) et par formule.'");
+    expect(lire('app/admin/aide/page.js')).toContain('filtrer par état (actif, en attente, expiré, résilié) et par formule');
   });
 
   it('le tableau de bord compte les actifs seuls, et la distribution n’a plus de ligne de pause', () => {

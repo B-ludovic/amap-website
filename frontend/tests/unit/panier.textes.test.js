@@ -55,16 +55,17 @@ describe('Tableau de bord', () => {
 describe('Aide', () => {
   it('décrit le panier composé sur l\'étal', () => {
     contient(aide, [
-      '\'Composer le panier de la semaine sur l’étal : un clic par produit des fermes présentes ce mercredi. Retrouver aussi ceux des semaines passées.\'',
-      '\'Écrire à la main un produit qui n’est pas à l’étal, et retirer d’un clic ce qui n’y est plus : ferme absente, produit arrêté ou retiré.\'',
+      '\'Composer le panier de la semaine sur l’étal : un clic par produit des fermes présentes ce mercredi, rangés en « De saison », « Saisons voisines » et « Le reste ». Une croix marque ce qui est déjà dans le panier, et le survol dit ce que fera le clic.\'',
+      '\'Écrire à la main un produit qui n’est pas à l’étal, qui prend une majuscule tout seul, et retirer d’un clic ce qui n’y est plus : ferme absente, produit arrêté ou retiré.\'',
       '\'Publier le panier depuis son étal, en choisissant de prévenir ou non les abonnés par courriel : chacun reçoit la liste de sa formule.\'',
       '\'Dupliquer un panier vers un autre mercredi : ses produits, leurs formules et son mot de la semaine sont recopiés en brouillon.\'',
-      'hint: \'Chaque jeudi, le site prépare un brouillon vide pour le mercredi suivant. Les adhérents ne voient le panier qu’une fois publié. Un panier publié reste modifiable : vos changements se voient tout de suite sur le site, sans nouveau courriel.\'',
+      '\'Retrouver les paniers des semaines passées, en ne gardant que les publiés ou les brouillons.\'',
+      'hint: \'Chaque jeudi, le site prépare un brouillon vide pour le mercredi suivant. Les adhérents ne voient le panier qu’une fois publié. Un panier publié reste modifiable : vos changements se voient tout de suite sur le site, sans nouveau courriel. Supprimé, le panier du mercredi qui vient est remplacé par un brouillon vide dans l’heure.\'',
     ]);
   });
 
   it('ouvre la distribution sur le panier à venir, même en brouillon', () => {
-    expect(aide).toContain('hint: \'L’écran s’ouvre sur le panier de la prochaine distribution, même s’il n’est pas encore publié : une ligne le signale. L’administration accepte 200 requêtes');
+    expect(aide).toContain('L’écran s’ouvre sur le panier de la prochaine distribution, même s’il n’est pas encore publié : une ligne le signale. L’administration accepte 200 requêtes');
   });
 
   it('écarte de l\'étal la ferme absente', () => {
@@ -72,7 +73,7 @@ describe('Aide', () => {
   });
 
   it('dit qu\'une semaine fermée n\'a pas de panier', () => {
-    expect(aide).toContain('hint: \'Une semaine fermée n’a pas de panier : le site n’y prépare pas de brouillon, et refuse d’y créer ou d’y dupliquer un panier.\'');
+    expect(aide).toContain('hint: \'Une semaine fermée n’a pas de panier : le site n’y prépare pas de brouillon, et refuse d’y créer ou d’y dupliquer un panier.');
   });
 
   it('n\'annonce plus aucun tirage', () => {

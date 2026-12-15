@@ -67,8 +67,8 @@ describe('Aide : de la demande au contrat signé', () => {
 });
 
 describe('Aide : carte Producteurs', () => {
-  it('cite les champs des contrats, absents de la fiche publique, et la mention bio sans ses variantes', () => {
-    expect(aide).toContain('et, pour les contrats, la rue, l’exploitant·e et le SIRET, qui ne paraissent jamais sur la fiche publique.');
+  it('cite les champs des contrats, ce que la page publique en montre, et la mention bio sans ses variantes', () => {
+    expect(aide).toContain('et, pour les contrats, la rue, l’exploitant·e et le SIRET. La rue et le SIRET ne paraissent jamais sur la page publique ; l’exploitant·e, seulement pour la ferme principale.');
     expect(aide).toContain('La certification décide aussi de la mention bio imprimée sur les autres contrats.');
     expect(aide).not.toMatch(/en conversion bio|certifiés BIO/);
   });
