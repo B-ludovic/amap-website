@@ -17,9 +17,9 @@ import { safeMessage } from '../utils/safeMessage.js';
 
 /* Brevo ne signe pas ses appels : il n'y a ni HMAC ni certificat client à
    vérifier, seulement ce qu'on lui a demandé de porter. Le même secret est donc
-   accepté sous les quatre formes que sa console sait produire — token,
-   authentification basique, en-tête libre, ou paramètre d'URL — pour que le
-   branchement ne dépende pas de l'option qu'elle propose ce jour-là.
+   accepté dans les en-têtes qu'il sait produire — token, authentification
+   basique, en-tête libre. Jamais dans l'URL : les journaux d'accès la gardent
+   entière, secret compris.
 
    En authentification basique, l'identifiant est ignoré : il n'est pas secret,
    voyage à côté du mot de passe dans le même base64, et rien ne serait gagné à
@@ -39,7 +39,7 @@ function secretPresente(req) {
   // Certaines consoles postent le jeton nu, sans préfixe de schéma.
   if (entete) return entete;
 
-  return String(req.get?.('x-webhook-secret') ?? req.headers?.['x-webhook-secret'] ?? req.query?.s ?? '');
+  return String(req.get?.('x-webhook-secret') ?? req.headers?.['x-webhook-secret'] ?? '');
 }
 
 /* Comparaison à temps constant, comme pour le sceau de désabonnement : un ===

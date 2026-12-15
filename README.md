@@ -418,20 +418,19 @@ https://api.auxptitspois.fr/api/emails/brevo
 L'authentification est un secret partagé — la valeur de `BREVO_WEBHOOK_SECRET`,
 inventée une fois (`openssl rand -hex 32`) et recopiée à l'identique des deux
 côtés. Brevo ne signe pas ses appels : ce secret est la seule chose qui distingue
-son serveur de n'importe qui d'autre. Quatre façons de le porter, toutes
-acceptées, pour que le branchement ne dépende pas de l'option que la console
-propose :
+son serveur de n'importe qui d'autre. Il voyage dans un en-tête, sous l'une de
+ces trois formes :
 
-| Forme | Ce que Brevo envoie |
-|---|---|
-| **Token** (recommandé) | `Authorization: Bearer LE-SECRET` |
-| Authentification basique | `Authorization: Basic …` — l'identifiant est ignoré, seul le mot de passe vaut preuve |
-| En-tête libre | `X-Webhook-Secret: LE-SECRET` |
-| Paramètre d'URL | `…/api/emails/brevo?s=LE-SECRET` |
+| Forme | Où la régler | Ce que Brevo envoie |
+|---|---|---|
+| **Authentification basique** (recommandé) | la console : URL `https://brevo:LE-SECRET@api.auxptitspois.fr/api/emails/brevo` | `Authorization: Basic …` — l'identifiant est ignoré, seul le mot de passe vaut preuve |
+| Token | l'API Brevo seulement (`auth` de type `bearer`) | `Authorization: Bearer LE-SECRET` |
+| En-tête libre | la console, si elle propose d'ajouter un en-tête | `X-Webhook-Secret: LE-SECRET` |
 
-Le paramètre d'URL est le dernier choix : le secret se retrouve alors dans les
-journaux d'accès de Render et de tout proxy traversé, là où les trois autres
-formes le gardent dans un en-tête.
+Le secret en paramètre d'URL (`?s=`) est refusé : les journaux d'accès de Render
+et de tout proxy traversé gardent l'URL entière. Une URL `https://brevo:…@`
+n'a pas ce défaut : Brevo en retire l'identifiant et le mot de passe pour les
+mettre dans l'en-tête.
 
 Événements à cocher : `delivered`, `soft_bounce`, `hard_bounce`, `blocked`,
 `invalid_email`, `spam`, `deferred`, `unsubscribed`. Les ouvertures et les clics

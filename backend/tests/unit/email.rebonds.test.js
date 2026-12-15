@@ -41,9 +41,8 @@ const evenement = (event, options = {}) => ({
   reason: options.reason,
 });
 
-/* Les quatre formes que la console Brevo sait produire. Le webhook doit les
-   accepter toutes : l'option offerte varie d'un écran à l'autre, et une seule
-   forme supportée transformerait ce choix en impasse. */
+/* Les formes que Brevo sait produire. Le webhook accepte toutes celles d'en-tête :
+   l'option offerte varie d'un écran à l'autre. Celle d'URL est refusée. */
 const PORTEURS = {
   entete:  (secret) => ({ headers: { 'x-webhook-secret': secret }, query: {} }),
   url:     (secret) => ({ headers: {}, query: { s: secret } }),
@@ -101,7 +100,6 @@ describe('La porte du webhook', () => {
 
   it.each([
     ['un en-tête libre',            'entete'],
-    ['un paramètre d\'URL',         'url'],
     ['un token',                    'bearer'],
     ['un token sans son préfixe',   'nu'],
     ['une authentification basique', 'basique'],
@@ -110,6 +108,13 @@ describe('La porte du webhook', () => {
 
     expect(reponse.statut).toBe(200);
     expect(registreSuppressions).toHaveLength(1);
+  });
+
+  it('refuse le bon secret porté dans l\'URL, que les journaux d\'accès recopient', async () => {
+    const reponse = await poster(evenement('hard_bounce'), { porteur: 'url' });
+
+    expect(reponse.statut).toBe(401);
+    expect(registreSuppressions).toHaveLength(0);
   });
 
   it('refuse un mot de passe basique qui n\'est pas le secret', async () => {
