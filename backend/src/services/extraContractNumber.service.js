@@ -3,15 +3,20 @@ import { parisYear } from '../utils/parisDate.js';
 
 /* Numéro d'une commande acceptée, sur le patron de subscriptionNumber.service.js :
    le plus grand numéro attribué plus un, jamais leur nombre (une purge le ferait
-   redescendre), et un nouvel essai quand deux acceptations se croisent. */
+   redescendre). Les signatures d'un même préfixe font la queue derrière un verrou ;
+   le nouvel essai ne rattrape plus qu'un numéro écrit hors de ce service. */
 
 const MAX_ATTEMPTS = 5;
 
 // L'année est celle de la saison, prise sur sa première livraison.
 export const orderNumberPrefix = (numberPrefix, firstDelivery) => `${numberPrefix}-${parisYear(firstDelivery)}-`;
 
-// Maximum arithmétique : l'ordre alphabétique mettrait EPI-2027-1000 avant EPI-2027-999.
+/* Maximum arithmétique : l'ordre alphabétique mettrait EPI-2027-1000 avant EPI-2027-999.
+   Sans le verrou, chaque tour d'essais ne sert qu'une signature : la sixième de six
+   simultanées épuisait les cinq essais. */
 const nextNumber = async (tx, prefix) => {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`extra-contract-number-${prefix}`}))`;
+
   const existing = await tx.extraContractOrder.findMany({
     where: { number: { startsWith: prefix } },
     select: { number: true },

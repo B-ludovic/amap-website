@@ -271,4 +271,31 @@ describe('Numéro posé à la signature', () => {
     expect(new Set(numeros).size).toBe(6);
     expect(await prisma.extraContractOrder.count({ where: { number: { startsWith: prefixe() } } })).toBe(avant + 6);
   });
+
+  it('fait attendre la signature suivante au lieu de la laisser prendre le même numéro', async () => {
+    const [premiere, seconde] = [await commande(await compte(), s.lointaine), await commande(await compte(), s.lointaine)];
+    const essais = { premiere: 0, seconde: 0 };
+    let numerotee;
+    const premiereNumerotee = new Promise((resolve) => { numerotee = resolve; });
+    let liberer;
+    const liberee = new Promise((resolve) => { liberer = resolve; });
+
+    const signer = (cible, cle, avantEcriture) => acceptWithNumber(async (tx, numberFor) => {
+      essais[cle] += 1;
+      const number = await numberFor(prefixe());
+      if (essais[cle] === 1) await avantEcriture();
+      return tx.extraContractOrder.update({ where: { id: cible.id }, data: { status: 'ACCEPTED', number }, select: { number: true } });
+    });
+
+    const signaturePremiere = signer(premiere, 'premiere', () => { numerotee(); return liberee; });
+    await premiereNumerotee;
+    const signatureSeconde = signer(seconde, 'seconde', async () => {});
+    // Le temps que la seconde lise le même maximum, si rien ne l'arrête.
+    await new Promise((resolve) => { setTimeout(resolve, 300); });
+    liberer();
+
+    const [a, b] = await Promise.all([signaturePremiere, signatureSeconde]);
+    expect(essais).toEqual({ premiere: 1, seconde: 1 });
+    expect(Number.parseInt(b.number.slice(prefixe().length), 10)).toBe(Number.parseInt(a.number.slice(prefixe().length), 10) + 1);
+  });
 });
