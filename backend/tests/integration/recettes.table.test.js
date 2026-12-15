@@ -1,11 +1,11 @@
-/* La table des recettes porte, par sa migration, les recettes de
-   src/data/recettes.json, publiées et sous leur numéro. */
+/* La table des recettes porte, par sa migration, les recettes de la fixture
+   recettes.json, publiées et sous leur numéro. */
 
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, afterAll } from 'vitest';
 import { prisma } from '../../src/config/database.js';
 
-const fichier = JSON.parse(readFileSync(new URL('../../src/data/recettes.json', import.meta.url), 'utf8'));
+const fichier = JSON.parse(readFileSync(new URL('../fixtures/recettes.json', import.meta.url), 'utf8'));
 const importees = { id: { lte: fichier.length } };
 
 class Annulation extends Error {}

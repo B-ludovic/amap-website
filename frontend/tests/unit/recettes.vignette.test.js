@@ -6,7 +6,7 @@ import { getRecipeIcon } from '../../src/constants/productIcons.js';
 const lire = (chemin) =>
   readFileSync(fileURLToPath(new URL(`../../${chemin}`, import.meta.url)), 'utf8').replace(/\s+/g, ' ');
 const recettes = JSON.parse(
-  readFileSync(fileURLToPath(new URL('../../../backend/src/data/recettes.json', import.meta.url)), 'utf8')
+  readFileSync(fileURLToPath(new URL('../../../backend/tests/fixtures/recettes.json', import.meta.url)), 'utf8')
 );
 const recette = (id) => recettes.find((r) => r.id === id);
 const avec = (...noms) => ({ extendedIngredients: noms.map((name) => ({ name, measure: '1' })) });

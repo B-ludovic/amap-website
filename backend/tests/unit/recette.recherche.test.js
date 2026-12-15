@@ -1,17 +1,18 @@
-/* La recherche par mots se fait dans src/data/recettes.json, sans réseau :
-   tous les mots dans le titre ou les ingrédients, le titre d'abord. */
+/* La recherche par mots se fait en base, sans réseau, parmi les recettes
+   publiées : tous les mots dans le titre ou les ingrédients, le titre d'abord. */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { appeler } from '../helpers/expressFactice.js';
+import { tableDesRecettes, recettesDuFichier, enLigne } from '../helpers/recettesEnBase.js';
 
+const base = vi.hoisted(() => ({}));
 
-vi.mock('../../src/config/database.js', () => ({ prisma: {} }));
+vi.mock('../../src/config/database.js', () => ({ prisma: base }));
 
 const { default: recipeService } = await import('../../src/services/recipe.service.js');
 const { searchRecipes } = await import('../../src/controllers/recipes.controller.js');
 
-const recettes = JSON.parse(readFileSync(new URL('../../src/data/recettes.json', import.meta.url), 'utf8'));
+const recettes = recettesDuFichier();
 const ids = (resultats) => resultats.map(r => r.id);
 
 let fetchFactice;
@@ -19,15 +20,16 @@ let fetchFactice;
 beforeEach(() => {
   fetchFactice = vi.fn();
   vi.stubGlobal('fetch', fetchFactice);
+  base.recipe = tableDesRecettes();
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Recherche dans le fichier', () => {
-  it('rend chaque résultat comme un extrait de la fiche, ingrédients compris', () => {
-    const [premier] = recipeService.searchRecipes('velouté');
+describe('Recherche en base', () => {
+  it('rend chaque résultat comme un extrait de la fiche, ingrédients compris', async () => {
+    const [premier] = await recipeService.searchRecipes('velouté');
     const recette = recettes.find(r => r.id === premier.id);
 
     expect(premier).toEqual({
@@ -45,38 +47,38 @@ describe('Recherche dans le fichier', () => {
     ]);
   });
 
-  it('met d\'abord les titres qui portent le mot, puis les ingrédients, et s\'arrête à douze', () => {
-    expect(ids(recipeService.searchRecipes('carotte'))).toEqual(
+  it('met d\'abord les titres qui portent le mot, puis les ingrédients, et s\'arrête à douze', async () => {
+    expect(ids(await recipeService.searchRecipes('carotte'))).toEqual(
       ['31', '38', '40', '53', '76', '86', '96', '98', '14', '16', '17', '29']
     );
   });
 
-  it('ignore la casse, les accents et le pluriel', () => {
-    expect(ids(recipeService.searchRecipes('Carottes'))).toEqual(ids(recipeService.searchRecipes('carotte')));
-    expect(ids(recipeService.searchRecipes('veloute'))).toEqual(['11', '19', '21', '34', '58', '78']);
-    expect(ids(recipeService.searchRecipes('VELOUTÉS'))).toEqual(['11', '19', '21', '34', '58', '78']);
-    expect(ids(recipeService.searchRecipes('œufs'))).toEqual(ids(recipeService.searchRecipes('oeuf')));
+  it('ignore la casse, les accents et le pluriel', async () => {
+    expect(ids(await recipeService.searchRecipes('Carottes'))).toEqual(ids(await recipeService.searchRecipes('carotte')));
+    expect(ids(await recipeService.searchRecipes('veloute'))).toEqual(['11', '19', '21', '34', '58', '78']);
+    expect(ids(await recipeService.searchRecipes('VELOUTÉS'))).toEqual(['11', '19', '21', '34', '58', '78']);
+    expect(ids(await recipeService.searchRecipes('œufs'))).toEqual(ids(await recipeService.searchRecipes('oeuf')));
   });
 
-  it('exige tous les mots, et ignore les petits mots', () => {
-    expect(ids(recipeService.searchRecipes('salade aux radis'))).toEqual(['59', '2', '20', '82']);
-    expect(ids(recipeService.searchRecipes('Choux-fleurs'))).toEqual(['27', '91', '29']);
-    expect(recipeService.searchRecipes('de la')).toEqual([]);
+  it('exige tous les mots, et ignore les petits mots', async () => {
+    expect(ids(await recipeService.searchRecipes('salade aux radis'))).toEqual(['59', '2', '20', '82']);
+    expect(ids(await recipeService.searchRecipes('Choux-fleurs'))).toEqual(['27', '91', '29']);
+    expect(await recipeService.searchRecipes('de la')).toEqual([]);
   });
 
-  it('cherche des mots entiers : « pois » ne trouve ni le poivre ni le poivron', () => {
-    const resultats = recipeService.searchRecipes('pois');
+  it('cherche des mots entiers : « pois » ne trouve ni le poivre ni le poivron', async () => {
+    const resultats = await recipeService.searchRecipes('pois');
     const noms = new Set(resultats.flatMap(r => recettes.find(x => x.id === r.id).extendedIngredients.map(i => i.name)));
 
     expect(ids(resultats)).toEqual(['4', '14', '21', '23', '44', '45', '64', '81', '89', '91']);
     expect([...noms].filter(n => /pois/i.test(n))).toEqual(['Petit pois', 'Pois chiches']);
   });
 
-  it('cherche des mots entiers : « œuf » ne trouve pas le bœuf, ni « pignon » le champignon', () => {
-    expect(ids(recipeService.searchRecipes('œuf'))).toEqual(
+  it('cherche des mots entiers : « œuf » ne trouve pas le bœuf, ni « pignon » le champignon', async () => {
+    expect(ids(await recipeService.searchRecipes('œuf'))).toEqual(
       ['80', '82', '1', '2', '24', '30', '31', '41', '50', '54', '60', '73']
     );
-    const pignons = recipeService.searchRecipes('pignon');
+    const pignons = await recipeService.searchRecipes('pignon');
     expect(pignons.length).toBeGreaterThan(0);
     expect(pignons.every(r => recettes.find(x => x.id === r.id).extendedIngredients.some(i => i.name === 'Pignon de pin'))).toBe(true);
   });
@@ -85,19 +87,25 @@ describe('Recherche dans le fichier', () => {
     expect(recipeService.searchWords('Jus de riz aux pois')).toEqual(['jus', 'riz', 'poi']);
   });
 
-  it('trouve une recette par un ingrédient que son titre ne nomme pas', () => {
-    const resultats = recipeService.searchRecipes('oignon');
+  it('trouve une recette par un ingrédient que son titre ne nomme pas', async () => {
+    const resultats = await recipeService.searchRecipes('oignon');
 
     expect(resultats).toHaveLength(12);
     expect(resultats.every(r => !/oignon/i.test(r.title))).toBe(true);
   });
 
-  it('respecte le nombre de résultats demandé', () => {
-    expect(recipeService.searchRecipes('oignon', 5)).toHaveLength(5);
+  it('respecte le nombre de résultats demandé', async () => {
+    expect(await recipeService.searchRecipes('oignon', 5)).toHaveLength(5);
   });
 
-  it('ne sort pas sur le réseau', () => {
-    ['carotte', 'salade aux radis', 'pois', 'z'.repeat(60)].forEach(q => recipeService.searchRecipes(q));
+  it('laisse de côté les recettes en brouillon', async () => {
+    base.recipe = tableDesRecettes(recettes.map(r => enLigne(r, { isPublished: r.id !== '11' })));
+
+    expect(ids(await recipeService.searchRecipes('veloute'))).toEqual(['19', '21', '34', '58', '78']);
+  });
+
+  it('ne sort pas sur le réseau', async () => {
+    await Promise.all(['carotte', 'salade aux radis', 'pois', 'z'.repeat(60)].map(q => recipeService.searchRecipes(q)));
 
     expect(fetchFactice).not.toHaveBeenCalled();
   });

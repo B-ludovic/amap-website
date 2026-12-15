@@ -1,5 +1,5 @@
 /* TheMealDB et la traduction automatique sont retirés : les recettes se lisent
-   dans src/data/recettes.json. */
+   en base. */
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';

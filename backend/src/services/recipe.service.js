@@ -1,8 +1,20 @@
-import { readFileSync } from 'node:fs';
+import { prisma } from '../config/database.js';
 import { HttpNotFoundError } from '../utils/httpErrors.js';
 
-const RECIPES = JSON.parse(readFileSync(new URL('../data/recettes.json', import.meta.url), 'utf8'));
-const RECIPES_BY_ID = new Map(RECIPES.map(recipe => [recipe.id, recipe]));
+// Plafond de la colonne Int : au-delà, Prisma rejette la requête au lieu de ne rien trouver.
+const MAX_RECIPE_ID = 2147483647;
+
+// Les champs d'une liste de résultats : les étapes restent en base.
+const LIST_FIELDS = {
+    id: true,
+    title: true,
+    image: true,
+    readyInMinutes: true,
+    servings: true,
+    category: true,
+    area: true,
+    extendedIngredients: true,
+};
 
 // Petits mots qu'une recherche ignore, écrits sans accent
 const SEARCH_STOP_WORDS = new Set(['de', 'du', 'des', 'd', 'la', 'le', 'les', 'l', 'a', 'au', 'aux', 'en', 'et', 'un', 'une']);
@@ -92,7 +104,10 @@ const MEAL_AREA_FR = {
 const VEGETARIAN_CATEGORIES = ['Vegetarian', 'Vegan'];
 
 class RecipeService {
-    #ingredientKeys = new Set(RECIPES.flatMap(recipe => recipe.extendedIngredients.map(({ name }) => this.ingredientKey(name))));
+    // Par ordre de numéro : à égalité, les résultats gardent cet ordre.
+    publishedRecipes() {
+        return prisma.recipe.findMany({ where: { isPublished: true }, orderBy: { id: 'asc' }, select: LIST_FIELDS });
+    }
 
     // Métadonnées affichables d'un plat : catégorie et origine traduites
     mealMeta({ category, area }) {
@@ -143,7 +158,7 @@ class RecipeService {
     // Une recette telle qu'elle apparaît dans une liste de résultats
     listItem(recipe) {
         return {
-            id: recipe.id,
+            id: String(recipe.id),
             title: recipe.title,
             image: recipe.image,
             readyInMinutes: recipe.readyInMinutes,
@@ -154,13 +169,13 @@ class RecipeService {
     }
 
     // Tous les mots dans le titre ou les ingrédients ; un titre qui les porte tous passe devant
-    searchRecipes(query, number = 12) {
+    async searchRecipes(query, number = 12) {
         const words = this.searchWords(query);
         if (words.length === 0) return [];
 
         const byTitle = [];
         const byIngredients = [];
-        for (const recipe of RECIPES) {
+        for (const recipe of await this.publishedRecipes()) {
             const ingredients = recipe.extendedIngredients.map(({ name }) => name).join(' | ');
             if (words.every(word => this.containsWord(recipe.title, word))) {
                 byTitle.push(recipe);
@@ -173,14 +188,17 @@ class RecipeService {
     }
 
     // Fiche complète : instructions, résumé, libellés et badges se calculent à la lecture
-    getRecipeDetails(recipeId) {
-        const recipe = RECIPES_BY_ID.get(recipeId);
+    async getRecipeDetails(recipeId) {
+        const id = Number(recipeId);
+        const recipe = id <= MAX_RECIPE_ID
+            ? await prisma.recipe.findUnique({ where: { id, isPublished: true } })
+            : null;
         if (!recipe) throw new HttpNotFoundError('Recette introuvable');
 
         const instructions = recipe.steps.map(step => step.text).join('\n\n');
 
         return {
-            id: recipe.id,
+            id: String(recipe.id),
             title: recipe.title,
             image: recipe.image,
             readyInMinutes: recipe.readyInMinutes,
@@ -195,9 +213,9 @@ class RecipeService {
     }
 
     // Nom exact s'il figure dans les recettes (« Pomme » ne prend pas « Pomme de terre »), sinon tous ses mots dans un même ingrédient
-    ingredientMatcher(name) {
+    ingredientMatcher(name, knownKeys) {
         const key = this.ingredientKey(name);
-        if (this.#ingredientKeys.has(key)) return ingredient => this.ingredientKey(ingredient) === key;
+        if (knownKeys.has(key)) return ingredient => this.ingredientKey(ingredient) === key;
 
         const words = this.searchWords(name);
         if (words.length === 0) return () => false;
@@ -208,16 +226,19 @@ class RecipeService {
         return this.deburr(name).replace(/\s+/g, ' ').trim();
     }
 
-    // Les recettes qui utilisent le plus de produits demandés ; à égalité, l'ordre du fichier
-    findByIngredients(ingredients, number = 6) {
+    // Les recettes qui utilisent le plus de produits demandés ; à égalité, l'ordre des numéros
+    async findByIngredients(ingredients, number = 6) {
+        const recipes = await this.publishedRecipes();
+        const knownKeys = new Set(recipes.flatMap(recipe => recipe.extendedIngredients.map(({ name }) => this.ingredientKey(name))));
+
         const asked = [];
         for (const name of ingredients.filter(Boolean)) {
             if (!asked.some(other => this.ingredientKey(other.name) === this.ingredientKey(name))) {
-                asked.push({ name, matches: this.ingredientMatcher(name) });
+                asked.push({ name, matches: this.ingredientMatcher(name, knownKeys) });
             }
         }
 
-        return RECIPES
+        return recipes
             .map(recipe => ({
                 recipe,
                 matchedIngredients: asked
@@ -235,7 +256,7 @@ class RecipeService {
 
     // Obtenir des suggestions de recettes pour un panier hebdomadaire
 
-    getSuggestionsForWeeklyBasket(weeklyBasketItems) {
+    async getSuggestionsForWeeklyBasket(weeklyBasketItems) {
         // Un item du panier peut être libre (customProductName) et n'avoir aucun produit
         const ingredients = weeklyBasketItems
             .map(item => item.product?.name || item.customProductName)

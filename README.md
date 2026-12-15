@@ -638,7 +638,7 @@ Le prix d'un contrat ne s'écrit nulle part à la main : il se déduit de deux n
 - Côté vitrine, `frontend/src/lib/pricing.js` lit la grille et le calendrier, avec cinq minutes de cache, pour la page Nos abonnements et les données structurées SEO (`OfferCatalog`) : une formule ouverte au plein tarif prend les prix du calendrier (en décembre, ceux de l'année suivante), les autres ceux de la grille du jour. Sans grille, la page n'affiche aucun prix ; sans grille ou sans calendrier, aucune offre n'est publiée. `frontend/src/constants/subscriptions.js` décrit les formules sans aucun prix
 
 ### Recettes & Cuisine
-- 100 recettes écrites à la main (`backend/src/data/recettes.json`), servies sans appel externe ni traduction
+- Recettes en base, 100 écrites à la main et versées par migration, servies sans appel externe ni traduction ; seules les recettes publiées sont servies
 - Recherche par mots dans le titre et les ingrédients, sans accent ni pluriel, les titres qui portent tous les mots en tête
 - Suggestions du panier et pastilles : en tête les recettes qui utilisent le plus de produits demandés
 - Pilules légumes saisonnières cliquables (Printemps / Été / Automne / Hiver) avec icônes SVG OpenMoji
@@ -694,7 +694,7 @@ Le schéma Prisma comprend :
 - **ProducerAbsence** - Absences déclarées d'une ferme, dont les produits ne sont pas proposés sur l'étal pendant la période
 - **Product** - Produits, saisons et tailles de panier éligibles
 - **ProducerInquiry** - Candidatures de producteurs
-- **Recipe** / **RecipeProduct** - Recettes et légumes associés
+- **Recipe** - Recettes : étapes et ingrédients en JSON, publiées ou en brouillon
 
 **Administration**
 - **Newsletter** - Communications (type, cible, programmation)

@@ -1,20 +1,21 @@
-/* Pastilles, « autres idées » et suggestions du panier se lisent dans
-   src/data/recettes.json, sans réseau : en tête, les recettes qui utilisent le
-   plus de produits demandés. Un nom connu des recettes se compare tel quel,
-   un autre par tous ses mots dans un même ingrédient. */
+/* Pastilles, « autres idées » et suggestions du panier se lisent en base, sans
+   réseau, parmi les recettes publiées : en tête, celles qui utilisent le plus
+   de produits demandés. Un nom connu des recettes se compare tel quel, un autre
+   par tous ses mots dans un même ingrédient. */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { appeler } from '../helpers/expressFactice.js';
+import { tableDesRecettes, recettesDuFichier, enLigne } from '../helpers/recettesEnBase.js';
 
 const trouverPanier = vi.hoisted(() => vi.fn());
+const base = vi.hoisted(() => ({ weeklyBasket: { findUnique: trouverPanier } }));
 
-vi.mock('../../src/config/database.js', () => ({ prisma: { weeklyBasket: { findUnique: trouverPanier } } }));
+vi.mock('../../src/config/database.js', () => ({ prisma: base }));
 
 const { default: recipeService } = await import('../../src/services/recipe.service.js');
 const { findRecipesByIngredients, getSuggestionsForWeeklyBasket } = await import('../../src/controllers/recipes.controller.js');
 
-const recettes = JSON.parse(readFileSync(new URL('../../src/data/recettes.json', import.meta.url), 'utf8'));
+const recettes = recettesDuFichier();
 const rang = (id) => recettes.findIndex(r => r.id === id);
 const ids = (resultats) => resultats.map(r => r.id);
 
@@ -31,6 +32,7 @@ beforeEach(() => {
   fetchFactice = vi.fn();
   vi.stubGlobal('fetch', fetchFactice);
   trouverPanier.mockReset();
+  base.recipe = tableDesRecettes();
 });
 
 // Filtre comme la base : chaque champ du where doit correspondre.
@@ -42,8 +44,8 @@ afterEach(() => {
 });
 
 describe('Recettes par ingrédients', () => {
-  it('rend chaque résultat comme un extrait de la fiche, avec le compte et les produits utilisés', () => {
-    const [premier] = recipeService.findByIngredients(['Poireau', 'Carotte']);
+  it('rend chaque résultat comme un extrait de la fiche, avec le compte et les produits utilisés', async () => {
+    const [premier] = await recipeService.findByIngredients(['Poireau', 'Carotte']);
     const recette = recettes.find(r => r.id === premier.id);
 
     expect(Object.keys(premier)).toEqual([
@@ -59,23 +61,23 @@ describe('Recettes par ingrédients', () => {
     });
   });
 
-  it('compare tel quel un nom connu des recettes : « Pomme » ne prend pas la pomme de terre', () => {
+  it('compare tel quel un nom connu des recettes : « Pomme » ne prend pas la pomme de terre', async () => {
     const pommes = ['15', '32', '39', '55', '59', '60', '78', '85', '100'];
 
-    expect(ids(recipeService.findByIngredients(['Pomme'], 12))).toEqual(pommes);
-    expect(ids(recipeService.findByIngredients(['pomme'], 12))).toEqual(pommes);
-    expect(ids(recipeService.findByIngredients(['pomme de terre'], 12))).toEqual(
+    expect(ids(await recipeService.findByIngredients(['Pomme'], 12))).toEqual(pommes);
+    expect(ids(await recipeService.findByIngredients(['pomme'], 12))).toEqual(pommes);
+    expect(ids(await recipeService.findByIngredients(['pomme de terre'], 12))).toEqual(
       ['7', '18', '19', '34', '36', '40', '54', '57', '58', '75', '88', '98']
     );
   });
 
-  it('reconnaît un autre nom par tous ses mots dans un même ingrédient', () => {
-    expect(ids(recipeService.findByIngredients(['Radis'], 12))).toEqual(['2', '20', '22', '44', '59', '63', '81', '82']);
-    expect(recipeService.findByIngredients(['Carottes nouvelles'])).toEqual([]);
+  it('reconnaît un autre nom par tous ses mots dans un même ingrédient', async () => {
+    expect(ids(await recipeService.findByIngredients(['Radis'], 12))).toEqual(['2', '20', '22', '44', '59', '63', '81', '82']);
+    expect(await recipeService.findByIngredients(['Carottes nouvelles'])).toEqual([]);
   });
 
-  it('met en tête les recettes qui utilisent le plus de produits, à égalité dans l\'ordre du fichier', () => {
-    const resultats = recipeService.findByIngredients(['Poireau', 'Carotte', 'Pomme de terre', 'Oignon jaune'], 12);
+  it('met en tête les recettes qui utilisent le plus de produits, à égalité dans l\'ordre des numéros', async () => {
+    const resultats = await recipeService.findByIngredients(['Poireau', 'Carotte', 'Pomme de terre', 'Oignon jaune'], 12);
 
     expect(resultats[0].usedIngredientCount).toBeGreaterThan(resultats.at(-1).usedIngredientCount);
     resultats.slice(1).forEach((r, i) => {
@@ -86,22 +88,22 @@ describe('Recettes par ingrédients', () => {
     resultats.forEach(r => expect(r.usedIngredientCount).toBe(r.matchedIngredients.length));
   });
 
-  it('nomme les produits utilisés comme ils ont été demandés, une seule fois chacun', () => {
-    const [premier] = recipeService.findByIngredients(['carotte', 'Carotte', 'CAROTTE']);
+  it('nomme les produits utilisés comme ils ont été demandés, une seule fois chacun', async () => {
+    const [premier] = await recipeService.findByIngredients(['carotte', 'Carotte', 'CAROTTE']);
 
     expect(premier.matchedIngredients).toEqual(['carotte']);
     expect(premier.usedIngredientCount).toBe(1);
   });
 
-  it('écarte une recette qui n\'utilise aucun produit, et s\'arrête au nombre demandé', () => {
-    expect(recipeService.findByIngredients(['Truffe blanche'])).toEqual([]);
-    expect(recipeService.findByIngredients(['de la'])).toEqual([]);
-    expect(recipeService.findByIngredients(['chou'])).toHaveLength(6);
-    expect(recipeService.findByIngredients(['chou'], 3)).toHaveLength(3);
+  it('écarte une recette qui n\'utilise aucun produit, et s\'arrête au nombre demandé', async () => {
+    expect(await recipeService.findByIngredients(['Truffe blanche'])).toEqual([]);
+    expect(await recipeService.findByIngredients(['de la'])).toEqual([]);
+    expect(await recipeService.findByIngredients(['chou'])).toHaveLength(6);
+    expect(await recipeService.findByIngredients(['chou'], 3)).toHaveLength(3);
   });
 
-  it('tire du panier les produits et les produits libres, sans les lignes vides', () => {
-    const resultats = recipeService.getSuggestionsForWeeklyBasket(PANIER);
+  it('tire du panier les produits et les produits libres, sans les lignes vides', async () => {
+    const resultats = await recipeService.getSuggestionsForWeeklyBasket(PANIER);
 
     expect(resultats.map(r => [r.id, r.matchedIngredients])).toEqual([
       ['16', ['Poireau', 'Carotte']],
@@ -111,12 +113,18 @@ describe('Recettes par ingrédients', () => {
       ['53', ['Poireau', 'Carotte']],
       ['57', ['Carotte', 'Pommes de terre']],
     ]);
-    expect(recipeService.getSuggestionsForWeeklyBasket([])).toEqual([]);
+    expect(await recipeService.getSuggestionsForWeeklyBasket([])).toEqual([]);
   });
 
-  it('ne sort pas sur le réseau', () => {
-    recipeService.findByIngredients(['Poireau', 'Radis', 'Truffe blanche']);
-    recipeService.getSuggestionsForWeeklyBasket(PANIER);
+  it('laisse de côté les recettes en brouillon', async () => {
+    base.recipe = tableDesRecettes(recettes.map(r => enLigne(r, { isPublished: r.id !== '16' })));
+
+    expect(ids(await recipeService.getSuggestionsForWeeklyBasket(PANIER))).toEqual(['19', '34', '40', '53', '57', '58']);
+  });
+
+  it('ne sort pas sur le réseau', async () => {
+    await recipeService.findByIngredients(['Poireau', 'Radis', 'Truffe blanche']);
+    await recipeService.getSuggestionsForWeeklyBasket(PANIER);
 
     expect(fetchFactice).not.toHaveBeenCalled();
   });

@@ -1,12 +1,13 @@
-/* Les recettes servies à la place de TheMealDB. Le catalogue se lit dans
-   seed-demo.js comme du texte : l'importer viderait la base locale. */
+/* Les recettes versées en base par la migration 20261215220000_recipes_in_database,
+   gardées en fixture. Le catalogue se lit dans seed-demo.js comme du texte :
+   l'importer viderait la base locale. */
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 const lire = (fichier) => readFileSync(new URL(`../../${fichier}`, import.meta.url), 'utf8');
 
-const brut = lire('src/data/recettes.json');
+const brut = lire('tests/fixtures/recettes.json');
 const recettes = JSON.parse(brut);
 const service = lire('src/services/recipe.service.js');
 const seed = lire('prisma/seed-demo.js');
