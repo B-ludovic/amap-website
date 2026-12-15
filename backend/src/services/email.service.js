@@ -511,7 +511,7 @@ class EmailService {
      à échéance : dire les deux temps évite qu'un adhérent croie ses données
      déjà détruites, ou au contraire conservées sans terme. C'est aussi la seule
      fenêtre pendant laquelle une suppression accidentelle peut être défaite. */
-  async sendAccountDeleted(user, { effaceLe, permanencesLiberees = 0 }) {
+  async sendAccountDeleted(user, { effaceLe, permanencesLiberees = 0, parLEquipe = false }) {
     return this.#send({
       from: EMAIL_FROM,
       to: user.email,
@@ -520,7 +520,7 @@ class EmailService {
         title: 'Votre compte a été supprimé',
         content: `
             <p>Bonjour ${escapeHtml(user.firstName)},</p>
-            <p>Votre compte Aux P'tits Pois est fermé : la connexion n'est plus possible et vous ne recevrez plus aucun message de notre part.</p>
+            <p>${parLEquipe ? 'L\'équipe d\'Aux P\'tits Pois a fermé votre compte' : 'Votre compte Aux P\'tits Pois est fermé'} : la connexion n'est plus possible et vous ne recevrez plus aucun message de notre part.</p>
             ${permanencesLiberees === 1
               ? '<p>Votre inscription à une permanence à venir est annulée, et l\'équipe en est prévenue : vous n\'avez pas à venir la tenir.</p>'
               : ''}
@@ -535,7 +535,9 @@ class EmailService {
             </div>
             <div class="warning">Cette suppression n'est pas ce que vous vouliez ? Écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a> avant cette date : passé ce délai, plus rien ne pourra être rétabli.</div>
             <p>Merci pour le temps passé avec nous,<br>L'équipe Aux P'tits Pois</p>`,
-        footerNote: rgpdNoteSansCompte(user.email, 'pour accuser réception de la suppression de votre compte'),
+        footerNote: rgpdNoteSansCompte(user.email, parLEquipe
+          ? 'pour vous informer de la suppression de votre compte'
+          : 'pour accuser réception de la suppression de votre compte'),
       }),
     }, { kind: 'ACCOUNT_DELETED', ref: user.id });
   }

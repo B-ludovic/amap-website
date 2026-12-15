@@ -26,6 +26,7 @@ vi.mock('../../src/services/email.service.js', () => ({
       messages.push({ email: user.email, ...details });
       return { success: true };
     },
+    sendAccountDeleted: async () => ({ success: true }),
   },
 }));
 
@@ -41,6 +42,9 @@ vi.mock('../../src/config/database.js', () => {
     $queryRaw: async () => [],
     // Plafond des refus éprouvé à part : integration/reauth.plafond.test.js.
     auditLog: { count: async () => 0 },
+    // Sans contrat en cours : le refus est éprouvé dans integration/utilisateur.suppression-admin.test.js.
+    subscription: { count: async () => 0 },
+    extraContractOrder: { count: async () => 0 },
     producerAccessRequest: {
       findFirst: async ({ where }) => base.demandes.find((d) => d.userId === where.userId && d.status === where.status) ?? null,
       update: async ({ where, data }) => Object.assign(base.demandes.find((d) => d.id === where.id), data),

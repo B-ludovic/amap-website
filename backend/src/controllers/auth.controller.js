@@ -40,7 +40,7 @@ import { announceWithdrawal, releaseUpcomingShifts } from '../services/shiftRele
 import { revokeProducerAccess } from '../services/producerAccess.service.js';
 import { DELETED_ACCOUNT_RETENTION_DAYS } from '../jobs/dataRetention.job.js';
 import { CONTACT_EMAIL } from '../config/association.js';
-import { parisIsoDay, parisMidnight } from '../utils/parisDate.js';
+import { runningContracts } from '../services/runningContract.service.js';
 import { safeMessage } from '../utils/safeMessage.js';
 import { BCRYPT_COST } from '../config/bcrypt.js';
 
@@ -998,22 +998,6 @@ const exportMe = asyncHandler(async (req, res) => {
     });
 });
 
-/* Contrat en cours : abonnement en attente, actif ou en pause, ou commande de
-   contrat annexe acceptée dont une livraison reste à venir, aujourd'hui compris. */
-async function hasRunningContract(userId, now = new Date()) {
-    const debutDuJour = parisMidnight(parisIsoDay(now));
-    const [abonnements, commandes] = await Promise.all([
-        prisma.subscription.count({
-            where: { userId, status: { in: ['PENDING', 'ACTIVE', 'PAUSED'] } },
-        }),
-        prisma.extraContractOrder.count({
-            where: { userId, status: 'ACCEPTED', lines: { some: { date: { date: { gte: debutDuJour } } } } },
-        }),
-    ]);
-
-    return abonnements + commandes > 0;
-}
-
 // Suppression du compte — soft delete + déconnexion immédiate (RGPD art. 17)
 const deleteMe = asyncHandler(async (req, res) => {
     const user = await prisma.user.findUnique({ where: { id: req.user.id } });
@@ -1032,7 +1016,8 @@ const deleteMe = asyncHandler(async (req, res) => {
         }
     }
 
-    if (await hasRunningContract(user.id)) {
+    const { abonnements, commandes } = await runningContracts(user.id);
+    if (abonnements + commandes > 0) {
         throw new HttpConflictError(
             `Votre compte porte un contrat en cours : sa suppression passe par l'équipe, qui règle la fin du contrat avec le producteur. Écrivez-nous à ${CONTACT_EMAIL}.`
         );

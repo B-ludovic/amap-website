@@ -12,7 +12,9 @@ import { logAudit } from '../services/audit.service.js';
 import { confirmPassword } from '../services/reauth.service.js';
 import { announceWithdrawal, releaseUpcomingShifts } from '../services/shiftRelease.service.js';
 import { revokeProducerAccess } from '../services/producerAccess.service.js';
+import { runningContracts } from '../services/runningContract.service.js';
 import emailService from '../services/email.service.js';
+import { DELETED_ACCOUNT_RETENTION_DAYS } from '../jobs/dataRetention.job.js';
 import { normalizeTitleCase, normalizeProductName } from '../utils/normalize.js';
 import { getUtcDayBounds } from '../utils/closurePeriod.js';
 
@@ -856,6 +858,15 @@ const deleteUser = asyncHandler(async (req, res) => {
     throw new HttpBadRequestError('Vous ne pouvez pas supprimer votre propre compte');
   }
 
+  const { abonnements, commandes } = await runningContracts(userId);
+  if (abonnements + commandes > 0) {
+    const aFaire = [
+      abonnements && `résiliez ${abonnements > 1 ? 'ses abonnements' : 'son abonnement'} depuis « Abonnements »`,
+      commandes && `annulez ${commandes > 1 ? 'ses contrats' : 'son contrat'} depuis « Contrats », dans les commandes de la saison`,
+    ].filter(Boolean).join(', et ');
+    throw new HttpConflictError(`Ce compte porte un contrat en cours : ${aFaire}, puis supprimez le compte.`);
+  }
+
   await confirmPassword(req, req.body?.password, {
     cible: { type: 'USER', id: userId, label: user.email },
     details: { geste: 'DELETE_USER' },
@@ -882,6 +893,10 @@ const deleteUser = asyncHandler(async (req, res) => {
   }
 
   await Promise.all(placesLiberees.map((place) => announceWithdrawal(place, { accountDeleted: true, actorId: req.user.id })));
+
+  const effaceLe = new Date();
+  effaceLe.setDate(effaceLe.getDate() + DELETED_ACCOUNT_RETENTION_DAYS);
+  await emailService.sendAccountDeleted(user, { effaceLe, permanencesLiberees: placesLiberees.length, parLEquipe: true });
 
   res.json({
     success: true,
