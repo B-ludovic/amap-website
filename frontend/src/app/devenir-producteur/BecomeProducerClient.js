@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useModal } from '../../contexts/ModalContext';
 import api from '../../lib/api';
 import { PRODUCER_INQUIRY_WORDS, wordCounter, wordLimitError } from '../../lib/producerInquiry';
@@ -92,7 +91,7 @@ const EMPTY_FORM = {
   availability: '',
 };
 
-export default function BecomeProducerClient({ partnerYears }) {
+export default function BecomeProducerClient({ partnerYears, partnerPhoto }) {
   const partnership = partnershipText(partnerYears);
   const { showError } = useModal();
 
@@ -355,12 +354,8 @@ export default function BecomeProducerClient({ partnerYears }) {
           </div>
 
           <div className="producer-quote-photo">
-            <Image
-              src="/images/ferme-maraichage.webp"
-              alt="Maraîchage de plein champ"
-              width={1078}
-              height={1076}
-            />
+            {/* eslint-disable-next-line @next/next/no-img-element -- chemin ou URL libre saisi par l'admin : hôte et dimensions inconnus d'avance. */}
+            <img src={partnerPhoto.src} alt={partnerPhoto.alt} loading="lazy" />
           </div>
         </div>
       </section>

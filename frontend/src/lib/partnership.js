@@ -11,3 +11,11 @@ export function partnershipText(years) {
     since: `partenaire depuis ${years} ${unit}`,
   };
 }
+
+// La photo de la fiche de la ferme principale ; à défaut, l'illustration d'origine.
+const ILLUSTRATION = { src: '/images/ferme-maraichage.webp', alt: 'Maraîchage de plein champ' };
+
+export function partnerPhoto(producers) {
+  const main = producers.find((producer) => producer.isMainPartner);
+  return main?.image ? { src: main.image, alt: main.name } : ILLUSTRATION;
+}

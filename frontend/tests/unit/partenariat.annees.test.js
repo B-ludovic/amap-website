@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { MAIN_FARM_PARTNERSHIP_START } from '../../src/constants/association.js';
 import { yearsSinceMonth } from '../../src/lib/format.js';
-import { partnershipText } from '../../src/lib/partnership.js';
+import { partnerPhoto, partnershipText } from '../../src/lib/partnership.js';
 
 describe('Les années de partenariat', () => {
   it('partent de septembre 2022', () => {
@@ -40,5 +40,23 @@ describe('Le texte du témoignage', () => {
 
   it('repasse aux chiffres au-delà des nombres écrits en lettres', () => {
     expect(partnershipText(20).eyebrow).toBe('Notre partenaire, 20 ans plus tard');
+  });
+});
+
+describe('La photo du témoignage', () => {
+  const simon = { name: 'Les Trois Parcelles', isMainPartner: true, image: '/images/simon-parcelle.webp' };
+  const voisine = { name: 'Ferme des Lilas', isMainPartner: false, image: '/images/lilas.webp' };
+  const illustration = { src: '/images/ferme-maraichage.webp', alt: 'Maraîchage de plein champ' };
+
+  it('est celle de la fiche de la ferme principale', () => {
+    expect(partnerPhoto([voisine, simon])).toEqual({ src: '/images/simon-parcelle.webp', alt: 'Les Trois Parcelles' });
+  });
+
+  it.each([
+    ['la ferme principale n’a pas de photo', [voisine, { ...simon, image: null }]],
+    ['aucune ferme n’est principale', [voisine]],
+    ['l’API n’a rien rendu', []],
+  ])('revient à l’illustration quand %s', (_cas, fermes) => {
+    expect(partnerPhoto(fermes)).toEqual(illustration);
   });
 });
