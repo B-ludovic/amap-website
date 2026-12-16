@@ -42,6 +42,8 @@ describe('Formulaire de profil', () => {
     expect(profileError(profil({ phone: '06.61.19.17.37' }))).toBe('');
     expect(profileError(profil({ firstName: ' ' }))).toBe('Prénom requis');
     expect(profileError(profil({ lastName: 'M4rtin' }))).toBe('Nom invalide');
+    expect(profileError(profil({ firstName: '-' }))).toBe('Prénom invalide');
+    expect(profileError(profil({ lastName: '́' }))).toBe('Nom invalide');
   });
 
   it('porte les textes validés et ne renvoie plus vers le formulaire de contact', () => {

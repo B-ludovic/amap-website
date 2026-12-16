@@ -50,6 +50,8 @@ describe('ProfileSchema', () => {
     expect(erreur(ProfileSchema.safeParse(profil({ firstName: '' })))).toBe('Prénom requis');
     expect(erreur(ProfileSchema.safeParse(profil({ lastName: 'M4rtin' })))).toBe('Nom invalide');
     expect(ProfileSchema.safeParse(profil({ firstName: 'Anne-Lise', lastName: 'N’Diaye' })).success).toBe(true);
+    expect(erreur(ProfileSchema.safeParse(profil({ firstName: '-' })))).toBe('Prénom invalide');
+    expect(erreur(ProfileSchema.safeParse(profil({ lastName: '\'' })))).toBe('Nom invalide');
   });
 });
 

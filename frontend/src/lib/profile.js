@@ -1,7 +1,7 @@
 import { splitAddress } from './address';
 
 // Mêmes règles et mêmes mots que ProfileSchema (backend/src/utils/validation.schemas.js).
-export const NOM_VALIDE = /^[\p{L}\p{M}\s'’-]+$/u;
+export const NOM_VALIDE = /^(?=.*\p{L})[\p{L}\p{M}\s'’-]+$/u;
 export const TELEPHONE_VALIDE = /^[0-9+\s.-]{6,20}$/;
 
 /* Une adresse qu'on ne sait pas découper reste entière dans la rue : laissée

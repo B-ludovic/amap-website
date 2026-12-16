@@ -30,7 +30,8 @@ export const CguAcceptanceSchema = z.object({
   version: cguEnVigueur('Acceptez les conditions générales d\'utilisation pour continuer.'),
 });
 
-const NOM_VALIDE = /^[\p{L}\p{M}\s'’-]+$/u;
+// Au moins une lettre : « - », « ' » ou un accent seul ne font pas un nom.
+const NOM_VALIDE = /^(?=.*\p{L})[\p{L}\p{M}\s'’-]+$/u;
 const TELEPHONE_VALIDE = /^[0-9+\s.-]{6,20}$/;
 
 export const RegisterSchema = z.object({

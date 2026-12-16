@@ -164,6 +164,14 @@ describe('Les autres schémas partagés', () => {
     expect(data.email).toBe('awa@exemple.fr');
   });
 
+  it('l\'inscription exige au moins une lettre dans le prénom et le nom', () => {
+    for (const sansLettre of ['-', '\'', '’', '- -', '́']) {
+      expect(premierMessage(RegisterSchema, { ...inscription, firstName: sansLettre })).toBe('Prénom invalide');
+      expect(premierMessage(RegisterSchema, { ...inscription, lastName: sansLettre })).toBe('Nom invalide');
+    }
+    expect(RegisterSchema.safeParse({ ...inscription, firstName: 'Zoé', lastName: 'N’Diaye-Ba' }).success).toBe(true);
+  });
+
   it('la demande d\'abonnement nomme le type refusé', () => {
     expect(premierMessage(SubscriptionRequestSchema, {
       type: 'MENSUEL', basketSize: 'SMALL', pricingType: 'NORMAL', paymentType: '1',
