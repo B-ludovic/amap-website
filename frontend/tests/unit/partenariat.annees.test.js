@@ -26,19 +26,19 @@ describe('Les années de partenariat', () => {
 describe('Le texte du témoignage', () => {
   it('écrit le surtitre en lettres et la signature en chiffres', () => {
     expect(partnershipText(4)).toEqual({
-      eyebrow: 'Un partenaire, quatre ans plus tard',
+      eyebrow: 'Notre partenaire, quatre ans plus tard',
       since: 'partenaire depuis 4 ans',
     });
   });
 
   it('accorde une seule année au singulier', () => {
     expect(partnershipText(1)).toEqual({
-      eyebrow: 'Un partenaire, un an plus tard',
+      eyebrow: 'Notre partenaire, un an plus tard',
       since: 'partenaire depuis 1 an',
     });
   });
 
   it('repasse aux chiffres au-delà des nombres écrits en lettres', () => {
-    expect(partnershipText(20).eyebrow).toBe('Un partenaire, 20 ans plus tard');
+    expect(partnershipText(20).eyebrow).toBe('Notre partenaire, 20 ans plus tard');
   });
 });
