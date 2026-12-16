@@ -126,7 +126,7 @@
   width: 100%;
 }
 
-/* ---------- Ce que tient l'AMAP ---------- */
+/* ---------- Fiche de la ferme, en lecture ---------- */
 
 .pspace-card {
   border: var(--border-width) solid var(--border-card);
@@ -135,10 +135,26 @@
   padding: 22px 20px;
 }
 
+.pspace-card + .pspace-card {
+  margin-top: 16px;
+}
+
+.pspace-card > :last-child {
+  margin-bottom: 0;
+}
+
 .pspace-card-title {
   margin: 0 0 16px;
   font-size: 15px;
   font-weight: var(--font-weight-semibold);
+}
+
+.pspace-card-text {
+  margin: 0 0 16px;
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .pspace-facts {

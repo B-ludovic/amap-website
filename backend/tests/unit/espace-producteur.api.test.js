@@ -31,7 +31,6 @@ vi.mock('../../src/config/database.js', () => {
     },
     producer: {
       findUnique: async ({ where }) => (ficheDe(where.id) ? { ...ficheDe(where.id) } : null),
-      update: async ({ where, data }) => ({ ...Object.assign(ficheDe(where.id), data) }),
     },
     product: {
       findMany: async ({ where }) => base.produits
@@ -161,7 +160,6 @@ describe('Routeur de l\'espace producteur', () => {
     expect(rang(producerOnly)).toBe(1);
     expect(routes.map((couche) => `${Object.keys(couche.route.methods)[0].toUpperCase()} ${couche.route.path}`)).toEqual([
       'GET /farm',
-      'PUT /farm',
       'GET /catalogue',
       'GET /products',
       'POST /products',
@@ -182,143 +180,6 @@ describe('Fiche de la ferme', () => {
 
     expect(statut).toBe(200);
     expect(corps.data.producer.id).toBe('ferme-0001');
-  });
-
-  const ficheModifiee = (details) => [{
-    action: 'UPDATE_PRODUCER',
-    severite: 'IMPORTANT',
-    cible: { type: 'PRODUCER', id: 'ferme-0001', label: 'La Ferme des Lilas' },
-    details,
-    code: 'FICHE_MODIFIEE',
-  }];
-
-  // Ce que le formulaire envoie à chaque sauvegarde : les six champs, modifiés ou non.
-  const formulaire = (champs) => ({
-    description: 'Maraîchage', specialty: '', farmDetailLabel: '', farmDetail: '', phone: '', image: '', ...champs,
-  });
-
-  it('écrit les champs du producteur, vide en null, sous le verrou de la fiche, et ne consigne que ceux qui changent', async () => {
-    const { statut } = await appel(espace.updateOwnFarm, {
-      body: { description: 'Légumes de plein champ', specialty: '', phone: '01 23 45 67 89' },
-    });
-
-    expect(statut).toBe(200);
-    expect(ficheDe('ferme-0001')).toMatchObject({
-      description: 'Légumes de plein champ',
-      specialty: null,
-      phone: '01 23 45 67 89',
-    });
-    expect(verrous).toEqual([{ table: 'Producer', id: 'ferme-0001' }]);
-    expect(journal).toEqual(ficheModifiee({ champs: ['description', 'phone'] }));
-  });
-
-  it('ne consigne que le téléphone quand le formulaire complet ne change que lui', async () => {
-    const { statut } = await appel(espace.updateOwnFarm, { body: formulaire({ phone: '01 23 45 67 89' }) });
-
-    expect(statut).toBe(200);
-    expect(journal).toEqual(ficheModifiee({ champs: ['phone'] }));
-  });
-
-  it('consigne l\'image avant et après quand elle change', async () => {
-    ficheDe('ferme-0001').image = 'https://exemple.org/ancienne.jpg';
-    const { statut } = await appel(espace.updateOwnFarm, { body: formulaire({ image: 'https://exemple.org/nouvelle.jpg' }) });
-
-    expect(statut).toBe(200);
-    expect(journal).toEqual(ficheModifiee({
-      champs: ['image'],
-      before: { image: 'https://exemple.org/ancienne.jpg' },
-      after: { image: 'https://exemple.org/nouvelle.jpg' },
-    }));
-  });
-
-  it('consigne une image retirée, de son adresse à null', async () => {
-    ficheDe('ferme-0001').image = 'https://exemple.org/ancienne.jpg';
-    await appel(espace.updateOwnFarm, { body: formulaire() });
-
-    expect(ficheDe('ferme-0001').image).toBeNull();
-    expect(journal).toEqual(ficheModifiee({
-      champs: ['image'],
-      before: { image: 'https://exemple.org/ancienne.jpg' },
-      after: { image: null },
-    }));
-  });
-
-  it('n\'écrit ni ne consigne rien quand le formulaire ne change rien', async () => {
-    const ecrire = vi.spyOn(prisma.producer, 'update');
-    const avant = { ...ficheDe('ferme-0001') };
-    const { statut, corps } = await appel(espace.updateOwnFarm, { body: formulaire() });
-
-    expect(statut).toBe(200);
-    expect(corps.message).toBe('Aucune modification');
-    expect(corps.data.producer).toEqual(avant);
-    expect(verrous).toEqual([{ table: 'Producer', id: 'ferme-0001' }]);
-    expect(ecrire).not.toHaveBeenCalled();
-    expect(ficheDe('ferme-0001')).toEqual(avant);
-    expect(journal).toEqual([]);
-  });
-
-  it('refuse en 404 une fiche disparue, sans rien écrire, et le consigne', async () => {
-    base.fiches = base.fiches.filter((f) => f.id !== 'ferme-0001');
-    const ecrire = vi.spyOn(prisma.producer, 'update');
-    const { statut } = await appel(espace.updateOwnFarm, { body: formulaire({ phone: '01 23 45 67 89' }) });
-
-    expect(statut).toBe(404);
-    expect(ecrire).not.toHaveBeenCalled();
-    expect(journal).toEqual([echec(FERME, 'INTROUVABLE', 'MODIFIER_FICHE')]);
-  });
-
-  it.each([
-    ['name', 'Ferme pirate'],
-    ['email', 'pirate@example.org'],
-    ['isActive', false],
-    ['isExample', true],
-    ['city', 'Ailleurs'],
-    ['certification', 'ORGANIC'],
-    ['partnerSince', 1990],
-    ['id', 'ferme-0002'],
-  ])('refuse le champ %s, n\'écrit rien, et le consigne', async (champ, valeur) => {
-    const avant = { ...ficheDe('ferme-0001') };
-    const { statut } = await appel(espace.updateOwnFarm, { body: { description: 'Nouveau', [champ]: valeur }, path: '/api/producer/farm' });
-
-    expect(statut).toBe(400);
-    expect(ficheDe('ferme-0001')).toEqual(avant);
-    expect(journal).toEqual([refusPortee({ type: 'PRODUCER', id: 'ferme-0001' }, 'CHAMP_INTERDIT', 'PUT', '/api/producer/farm', { champs: [champ] })]);
-  });
-
-  it.each([
-    ['une adresse http', 'http://exemple.org/ferme.jpg'],
-    ['un script', 'javascript:alert(1)'],
-    ['un texte', 'ma photo'],
-    ['plus de 500 caractères', `https://exemple.org/${'a'.repeat(490)}`],
-  ])('refuse une image qui est %s', async (_cas, image) => {
-    const { statut } = await appel(espace.updateOwnFarm, { body: { image } });
-
-    expect(statut).toBe(400);
-    expect(ficheDe('ferme-0001').image).toBeNull();
-    expect(journal).toEqual([echec(FERME, 'VALIDATION', 'MODIFIER_FICHE')]);
-  });
-
-  it('refuse une description vide', async () => {
-    const { statut } = await appel(espace.updateOwnFarm, { body: { description: '  ' } });
-
-    expect(statut).toBe(400);
-    expect(ficheDe('ferme-0001').description).toBe('Maraîchage');
-    expect(journal).toEqual([echec(FERME, 'VALIDATION', 'MODIFIER_FICHE')]);
-  });
-
-  it('refuse un corps qui n\'est pas un objet, et le consigne', async () => {
-    const { statut } = await appel(espace.updateOwnFarm, { body: ['description'] });
-
-    expect(statut).toBe(400);
-    expect(journal).toEqual([echec(FERME, 'VALIDATION', 'MODIFIER_FICHE')]);
-  });
-
-  it('consigne une erreur technique, puis la laisse remonter', async () => {
-    vi.spyOn(prisma.producer, 'update').mockRejectedValueOnce(new Error('connexion perdue'));
-    const { erreur } = await appel(espace.updateOwnFarm, { body: { description: 'Nouveau' } });
-
-    expect(erreur.message).toBe('connexion perdue');
-    expect(journal).toEqual([echec(FERME, 'ERREUR_TECHNIQUE', 'MODIFIER_FICHE')]);
   });
 });
 
@@ -404,6 +265,7 @@ describe('Produits de la ferme', () => {
   });
 
   it.each([
+    ['id', 'produit-b'],
     ['producerId', 'ferme-0002'],
     ['isExample', true],
     ['image', 'https://exemple.org/p.jpg'],
@@ -460,6 +322,25 @@ describe('Produits de la ferme', () => {
 
     expect(statut).toBe(400);
     expect(journal).toEqual([echec(FERME, 'VALIDATION', 'CREER_PRODUIT')]);
+  });
+
+  it('refuse un corps qui n\'est pas un objet, et le consigne', async () => {
+    const { statut } = await appel(espace.createOwnProduct, { method: 'POST', body: ['name'] });
+
+    expect(statut).toBe(400);
+    expect(base.produits).toHaveLength(3);
+    expect(journal).toEqual([echec(FERME, 'VALIDATION', 'CREER_PRODUIT')]);
+  });
+
+  it('consigne une erreur technique de l\'écriture, puis la laisse remonter', async () => {
+    vi.spyOn(prisma.product, 'create').mockRejectedValueOnce(new Error('connexion perdue'));
+    const { erreur } = await appel(espace.createOwnProduct, {
+      method: 'POST',
+      body: { name: 'Poireaux', seasons: ['WINTER'], basketSizes: ['LARGE'] },
+    });
+
+    expect(erreur.message).toBe('connexion perdue');
+    expect(journal).toEqual([echec(FERME, 'ERREUR_TECHNIQUE', 'CREER_PRODUIT')]);
   });
 
   it('modifie son produit sous verrou, et le consigne', async () => {
@@ -558,18 +439,21 @@ describe('Produits de la ferme', () => {
   });
 
   it.each([
+    ['id', 'produit-b'],
     ['producerId', 'ferme-0002'],
     ['isExample', true],
     ['deletionRequestedAt', null],
-  ])('refuse le champ %s en modification, et le consigne', async (champ, valeur) => {
+    ['deletedAt', null],
+  ])('refuse le champ %s en modification, n\'écrit rien, et le consigne', async (champ, valeur) => {
+    const avant = { ...produitDe('produit-a') };
     const { statut } = await appel(espace.updateOwnProduct, {
       params: { id: 'produit-a' },
       path: '/api/producer/products/produit-a',
-      body: { [champ]: valeur },
+      body: { description: 'Nouveau', [champ]: valeur },
     });
 
     expect(statut).toBe(400);
-    expect(produitDe('produit-a')).toMatchObject({ producerId: 'ferme-0001', isExample: false, deletionRequestedAt: null });
+    expect(produitDe('produit-a')).toEqual(avant);
     expect(journal).toEqual([refusPortee(PRODUIT('produit-a', 'Carottes'), 'CHAMP_INTERDIT', 'PUT', '/api/producer/products/produit-a', { champs: [champ] })]);
   });
 });

@@ -72,4 +72,10 @@ describe('Aide : carte Producteurs', () => {
     expect(aide).toContain('La certification décide aussi de la mention bio imprimée sur les autres contrats.');
     expect(aide).not.toMatch(/en conversion bio|certifiés BIO/);
   });
+
+  it('laisse la fiche à l’équipe, même pour une ferme qui a un compte producteur', () => {
+    expect(aide).toContain('tenir eux-mêmes les produits et les absences d’une ferme, depuis l’espace producteur ; la fiche de la ferme reste à l’équipe.');
+    expect(aide).toContain('Tenir la fiche de chaque ferme, téléphone compris, même quand elle a un compte producteur : la ferme la lit dans son espace sans pouvoir la modifier');
+    expect(aide).not.toMatch(/règle elle-même|tenir eux-mêmes la fiche/);
+  });
 });

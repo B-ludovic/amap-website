@@ -1345,14 +1345,6 @@ const api = {
       });
     },
 
-    updateFarm: async (data) => {
-      return fetchAPI('/producer/farm', {
-        method: 'PUT',
-        body: data,
-        requiresAuth: true,
-      });
-    },
-
     getCatalogue: async () => {
       return fetchAPI('/producer/catalogue', {
         requiresAuth: true,

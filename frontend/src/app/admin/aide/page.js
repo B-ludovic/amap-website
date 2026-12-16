@@ -191,7 +191,7 @@ const FAMILIES = [
       {
         title: 'Accès espace producteur',
         path: '/admin/acces-producteurs',
-        purpose: 'Les comptes qui demandent à tenir eux-mêmes la fiche, les produits et les absences d’une ferme, depuis l’espace producteur.',
+        purpose: 'Les comptes qui demandent à tenir eux-mêmes les produits et les absences d’une ferme, depuis l’espace producteur ; la fiche de la ferme reste à l’équipe.',
         abilities: [
           'Lire la demande : le compte, son rôle actuel et la ferme qu’il déclare.',
           'Accorder l’accès en choisissant la fiche de la ferme : le compte devient producteur et sa session en cours se ferme.',
@@ -212,7 +212,7 @@ const FAMILIES = [
           'Rendre une ferme visible sur le site public, ou la masquer.',
           'Supprimer une ferme qui ne porte aucun produit ; sinon, la masquer.',
           'Déclarer une absence sur une période (congés, récolte manquée), avec son motif.',
-          'Retrouver ici ce qu’une ferme qui a un compte producteur règle elle-même depuis son espace : sa description, sa spécialité, son détail, son téléphone, sa photo et ses absences.'
+          'Tenir la fiche de chaque ferme, téléphone compris, même quand elle a un compte producteur : la ferme la lit dans son espace sans pouvoir la modifier, et vous écrit pour la corriger. Les absences qu’elle déclare elle-même se retrouvent ici.'
         ],
         hint: 'Pendant une absence, les produits de cette ferme ne sont pas proposés sur l’étal du panier. Une fiche à laquelle un compte producteur est rattaché ne se masque ni ne se supprime : retirez d’abord l’accès dans Accès espace producteur. La certification décide aussi de la mention bio imprimée sur les autres contrats.'
       },

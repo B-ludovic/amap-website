@@ -279,27 +279,6 @@ export const UpdateProducerAbsenceSchema = ProducerAbsenceSchema.omit({ producer
 
 // ESPACE PRODUCTEUR — la clé hors de ces listes est refusée par le contrôleur.
 
-const estUrlHttps = (valeur) => {
-  try {
-    return new URL(valeur).protocol === 'https:';
-  } catch {
-    return false;
-  }
-};
-
-export const OwnFarmSchema = z.object({
-  description:     texteRequis(5000, 'Description requise', 'Description').optional(),
-  specialty:       texteEffacable(200, 'Spécialité'),
-  farmDetailLabel: texteEffacable(40, 'Libellé'),
-  farmDetail:      texteEffacable(200, 'Détail'),
-  phone:           z.string({ error: 'Téléphone invalide' }).trim()
-    .regex(/^([0-9+\s.-]{6,20})?$/, 'Téléphone invalide').transform(normalizePhone).nullable().optional(),
-  image:           z.string({ error: 'Image invalide' }).trim()
-    .max(500, 'Image : 500 caractères maximum')
-    .refine((v) => v === '' || estUrlHttps(v), 'Image : adresse https:// requise')
-    .nullable().optional(),
-});
-
 export const OwnProductSchema = z.object({
   name:        texteRequis(200, 'Nom requis', 'Nom'),
   category:    z.enum(CATEGORIES_PRODUIT, { error: 'Catégorie invalide' }).nullable().optional(),
