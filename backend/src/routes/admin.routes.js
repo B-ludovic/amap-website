@@ -26,6 +26,7 @@ import {
 } from '../controllers/contact.controller.js';
 import {
   getAllRecipes,
+  getRecipeOptions,
   getRecipe,
   createRecipe,
   updateRecipe,
@@ -54,6 +55,7 @@ router.delete('/products/:id', deleteProduct);
 
 // GESTION DES RECETTES
 router.get('/recipes', getAllRecipes);
+router.get('/recipes/options', getRecipeOptions);
 router.get('/recipes/:id', getRecipe);
 router.post('/recipes', createRecipe);
 router.put('/recipes/:id', updateRecipe);

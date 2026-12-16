@@ -1,0 +1,36 @@
+/* Recettes : la liste de l'admin, brouillons compris. */
+
+.admin-recipes-table {
+  --admin-cols: 0.4fr 2.4fr 1fr 0.9fr 0.8fr;
+}
+
+.admin-recipes-table .admin-table-head {
+  background-color: var(--surface-sand);
+  padding: 12px 20px;
+}
+
+@media (max-width: 900px) {
+  .admin-recipes-table {
+    --admin-cols: 0.4fr 2.4fr 0.9fr 0.8fr;
+  }
+
+  .admin-recipes-category {
+    display: none;
+  }
+}
+
+/* En carte : le numéro devant le titre, la photo et le statut dessous. */
+@media (max-width: 700px) {
+  .admin-recipes-table {
+    --admin-cols: auto 1fr;
+    --admin-col-gap: 4px 12px;
+  }
+
+  .admin-recipes-table .admin-table-head {
+    display: none;
+  }
+
+  .admin-recipes-table .admin-table-row {
+    align-items: flex-start;
+  }
+}

@@ -161,7 +161,7 @@ class RecipeService {
     }
 
     // Orthographe établie de chaque ingrédient : le catalogue d'abord, sa plus ancienne fiche en tête, puis les recettes, brouillons compris
-    async ingredientAligner() {
+    async ingredientSpellings() {
         const [products, recipes] = await Promise.all([
             prisma.product.findMany({ where: { isExample: false, deletedAt: null }, orderBy: { createdAt: 'asc' }, select: { name: true } }),
             prisma.recipe.findMany({ orderBy: { id: 'asc' }, select: { extendedIngredients: true } }),
@@ -171,6 +171,11 @@ class RecipeService {
         for (const name of [...products.map(product => product.name), ...recipes.flatMap(recipe => recipe.extendedIngredients.map(ingredient => ingredient.name))]) {
             if (!known.has(ingredientKey(name))) known.set(ingredientKey(name), name);
         }
+        return known;
+    }
+
+    async ingredientAligner() {
+        const known = await this.ingredientSpellings();
         return name => known.get(ingredientKey(name)) ?? name;
     }
 

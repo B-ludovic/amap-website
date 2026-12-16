@@ -82,6 +82,10 @@ const ACTION_LABELS = {
   FAILED_EXTRA_CONTRACT_ORDER_REAUTH: 'Mot de passe refusé (annulation, autres contrats)',
   REOPEN_EXTRA_CONTRACT_ORDER:       'Contrat renvoyé en correction (autres contrats)',
   FAILED_EXTRA_CONTRACT_REOPEN_REAUTH: 'Mot de passe refusé (correction, autres contrats)',
+  CREATE_RECIPE:                     'Recette créée',
+  UPDATE_RECIPE:                     'Recette modifiée',
+  PUBLISH_RECIPE:                    'Recette publiée',
+  UNPUBLISH_RECIPE:                  'Recette dépubliée',
 };
 
 export default function AdminJournalPage() {

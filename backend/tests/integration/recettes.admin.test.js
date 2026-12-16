@@ -10,6 +10,9 @@ import { prisma } from '../../src/config/database.js';
 import { errorHandler } from '../../src/middlewares/error.middleware.js';
 import adminRoutes from '../../src/routes/admin.routes.js';
 import recipeService from '../../src/services/recipe.service.js';
+import { RECIPE_LIMITS } from '../../src/utils/validation.schemas.js';
+import { MEAL_AREA_FR } from '../../src/utils/recipeLabels.js';
+import { ingredientKey } from '../../src/utils/normalize.js';
 
 const MARQUE = randomUUID().slice(0, 8);
 
@@ -202,6 +205,38 @@ describe('Lecture par l\'admin', () => {
     expect((await appel('PUT', '/admin/recipes/2147483647', recette(`Gratin ${MARQUE} perdu`))).statut).toBe(404);
     expect((await appel('POST', '/admin/recipes/2147483648/publish')).statut).toBe(404);
     expect((await appel('POST', '/admin/recipes/2147483647/unpublish')).statut).toBe(404);
+  });
+});
+
+describe('Listes du formulaire', () => {
+  const enOrdre = (textes) => [...textes].sort((a, b) => a.localeCompare(b, 'fr'));
+
+  it('sert catégories et origines rangées par libellé, et les plafonds du tamis', async () => {
+    const { statut, corps } = await appel('GET', '/admin/recipes/options');
+
+    expect(statut).toBe(200);
+    const { categories, areas, limits } = corps.data;
+    expect(categories).toContainEqual({ value: 'Vegetarian', label: 'Végétarien' });
+    expect(categories.map((c) => c.label)).toEqual(enOrdre(categories.map((c) => c.label)));
+    expect(areas).toHaveLength(Object.keys(MEAL_AREA_FR).length);
+    expect(areas.map((a) => a.label)).toEqual(enOrdre(areas.map((a) => a.label)));
+    expect(limits).toEqual(RECIPE_LIMITS);
+  });
+
+  it('sert chaque nom connu une fois, dans son orthographe établie, brouillons compris', async () => {
+    const navet = `Navet ${MARQUE}`;
+    await creer(`Gratin ${MARQUE} aux listes`, {
+      extendedIngredients: [{ name: navet, measure: '2' }, { name: 'Poireau', measure: '2' }],
+      steps: [{ text: 'Lavez.' }, { text: 'Coupez.' }, { text: 'Servez.' }],
+    });
+
+    const { ingredients } = (await appel('GET', '/admin/recipes/options')).corps.data;
+
+    expect(ingredients).toContain(navet);
+    expect(ingredients).toContain('Œuf');
+    expect(ingredients).not.toContain('oeuf');
+    expect(new Set(ingredients.map(ingredientKey)).size).toBe(ingredients.length);
+    expect(ingredients).toEqual(enOrdre(ingredients));
   });
 });
 

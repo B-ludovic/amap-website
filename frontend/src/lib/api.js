@@ -214,6 +214,21 @@ export const admin = {
     },
   },
 
+  // Recettes
+  recipes: {
+    getAll: async () => {
+      return fetchAPI('/admin/recipes', {
+        requiresAuth: true,
+      });
+    },
+
+    getOptions: async () => {
+      return fetchAPI('/admin/recipes/options', {
+        requiresAuth: true,
+      });
+    },
+  },
+
   // Utilisateurs
   users: {
     getAll: async (params = {}) => {

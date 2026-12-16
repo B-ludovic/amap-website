@@ -6,8 +6,9 @@ import {
   HttpNotFoundError,
   httpStatusCodes
 } from '../utils/httpErrors.js';
-import { buildRecipeSchema } from '../utils/validation.schemas.js';
+import { buildRecipeSchema, RECIPE_LIMITS } from '../utils/validation.schemas.js';
 import { ingredientKey } from '../utils/normalize.js';
+import { MEAL_CATEGORY_FR, MEAL_AREA_FR } from '../utils/recipeLabels.js';
 import recipeService, { MAX_RECIPE_ID } from '../services/recipe.service.js';
 import { logAudit } from '../services/audit.service.js';
 
@@ -72,6 +73,25 @@ const getAllRecipes = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     data: recipes.map(({ id, image, ...recipe }) => ({ id: String(id), ...recipe, hasPhoto: image !== null })),
+  });
+});
+
+const parLibelle = (table) => Object.entries(table)
+  .map(([value, label]) => ({ value, label }))
+  .sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+
+// LISTES DU FORMULAIRE : libellés, noms connus dans leur orthographe établie, plafonds
+const getRecipeOptions = asyncHandler(async (req, res) => {
+  const noms = [...(await recipeService.ingredientSpellings()).values()];
+
+  res.json({
+    success: true,
+    data: {
+      categories: parLibelle(MEAL_CATEGORY_FR),
+      areas: parLibelle(MEAL_AREA_FR),
+      ingredients: noms.sort((a, b) => a.localeCompare(b, 'fr')),
+      limits: RECIPE_LIMITS,
+    },
   });
 });
 
@@ -143,6 +163,7 @@ const unpublishRecipe = basculer(false, 'UNPUBLISH_RECIPE', 'Cette recette n\'es
 
 export {
   getAllRecipes,
+  getRecipeOptions,
   getRecipe,
   createRecipe,
   updateRecipe,
