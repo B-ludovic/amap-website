@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { X } from 'lucide-react';
+import { Megaphone, Settings, ShoppingBasket, Tractor, Users, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useModal } from '../../contexts/ModalContext';
 import api from '../../lib/api';
@@ -21,6 +21,7 @@ const MENU_SECTIONS = [
   {
     id: 'semaine',
     title: 'Semaine de distribution',
+    icon: ShoppingBasket,
     items: [
       { title: 'Panier hebdomadaire', path: '/admin/panier-hebdomadaire' },
       { title: 'Distribution', path: '/admin/distribution' },
@@ -30,6 +31,7 @@ const MENU_SECTIONS = [
   {
     id: 'adherents',
     title: 'Adhérents et contrats',
+    icon: Users,
     items: [
       { title: 'Utilisateurs', path: '/admin/utilisateurs' },
       { title: 'Demandes abonnements', path: '/admin/demandes-abonnements', badge: 'subscriptions' },
@@ -42,6 +44,7 @@ const MENU_SECTIONS = [
   {
     id: 'fermes',
     title: 'Fermes et produits',
+    icon: Tractor,
     items: [
       { title: 'Candidatures de fermes', path: '/admin/demandes-producteurs', badge: 'producers' },
       { title: 'Accès espace producteur', path: '/admin/acces-producteurs', badge: 'access' },
@@ -53,6 +56,7 @@ const MENU_SECTIONS = [
   {
     id: 'messages',
     title: 'Parler aux adhérents',
+    icon: Megaphone,
     items: [
       { title: 'Messages', path: '/admin/messages', badge: 'messages' },
       { title: 'Communication', path: '/admin/communication' },
@@ -63,6 +67,7 @@ const MENU_SECTIONS = [
   {
     id: 'coulisses',
     title: 'En coulisse',
+    icon: Settings,
     items: [
       { title: 'Journal d\'audit', path: '/admin/journal' },
       { title: 'Paramètres', path: '/admin/parametres' }
@@ -177,17 +182,20 @@ export default function AdminSidebar({ currentPath, isOpen, onClose }) {
       </div>
 
       <nav className="admin-sidebar-nav" aria-label="Navigation de l'administration">
-        {MENU_SECTIONS.map((section) => (
+        {MENU_SECTIONS.map(({ id, title, icon: Icon, items }) => (
           <div
-            key={section.id}
+            key={id}
             className="admin-nav-section"
-            role={section.title ? 'group' : undefined}
-            aria-labelledby={section.title ? `admin-nav-${section.id}` : undefined}
+            role={title ? 'group' : undefined}
+            aria-labelledby={title ? `admin-nav-${id}` : undefined}
           >
-            {section.title && (
-              <p id={`admin-nav-${section.id}`} className="admin-nav-section-title">{section.title}</p>
+            {title && (
+              <p id={`admin-nav-${id}`} className="admin-nav-section-title">
+                <Icon aria-hidden="true" size={15} strokeWidth={1.75} />
+                <span>{title}</span>
+              </p>
             )}
-            {section.items.map((item) => {
+            {items.map((item) => {
               const count = item.badge ? counts[item.badge] : 0;
 
               return (

@@ -84,6 +84,9 @@
 }
 
 .admin-nav-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   padding: 6px 12px;
   font-family: var(--font-mono);
@@ -92,6 +95,10 @@
   line-height: 1.4;
   text-transform: uppercase;
   color: var(--on-forest-muted);
+}
+
+.admin-nav-section-title svg {
+  flex-shrink: 0;
 }
 
 .admin-nav-item {
@@ -294,6 +301,11 @@
 @media (max-width: 1200px) {
   .admin-layout {
     grid-template-columns: 216px 1fr;
+  }
+
+  /* Icône et titre tiennent sur une ligne dans la barre resserrée. */
+  .admin-nav-section-title {
+    letter-spacing: 0.04em;
   }
 
   .admin-header,
