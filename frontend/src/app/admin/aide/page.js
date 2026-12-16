@@ -239,7 +239,7 @@ const FAMILIES = [
           'Corriger une recette, y compris les cent du départ, puis la publier ou la retirer du site sans la supprimer.',
           'Chercher une recette par son titre, et filtrer la liste entre recettes publiées et brouillons.'
         ],
-        hint: 'Chaque champ a un nombre de mots limité, compté en direct, et un nom d’ingrédient prend l’orthographe du catalogue : « oeuf » devient « Œuf ». Pour une photo, envoyez-la à la personne qui s’occupe du site : elle la met en ligne sous le numéro de la recette. Cochez « Photo en ligne » seulement après sa confirmation, sinon la fiche publique montre une image cassée.'
+        hint: 'Chaque champ a un nombre de mots limité, compté en direct, et un nom d’ingrédient prend l’orthographe du catalogue : « oeuf » devient « Œuf ». Pour une photo, envoyez-la à la personne qui s’occupe du site : elle la met en ligne sous le numéro de la recette. Cochez « Photo en ligne » après sa confirmation : d’ici là, la fiche publique montre la vignette à pictogramme, case cochée ou non.'
       }
     ]
   },

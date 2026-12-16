@@ -233,4 +233,9 @@ describe('Écran de la fiche', () => {
     expect(aide).toContain('envoyez-la à la personne qui s’occupe du site');
     expect(aide).not.toContain('Ludovic');
   });
+
+  it('dit, dans l\'Aide, que la vignette tient la place tant que la photo n\'est pas en ligne', () => {
+    expect(aide).toContain('d’ici là, la fiche publique montre la vignette à pictogramme, case cochée ou non.');
+    expect(aide).not.toContain('image cassée');
+  });
 });
