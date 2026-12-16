@@ -112,6 +112,15 @@ export function parisMonthYear(value) {
   return `${MONTHS[paris.getUTCMonth()]} ${paris.getUTCFullYear()}`;
 }
 
+/* Années pleines depuis un mois (1 à 12), comptées à Paris : l'anniversaire
+   tombe le 1er du mois, à minuit heure de Paris. */
+export function yearsSinceMonth({ year, month }, value = new Date()) {
+  const date = toDate(value);
+  const paris = new Date(date.getTime() + parisOffsetMs(date));
+  const elapsed = paris.getUTCFullYear() - year;
+  return paris.getUTCMonth() + 1 < month ? elapsed - 1 : elapsed;
+}
+
 /* « 45 min », « 60 min », « 1 h 05 », « 2 h » — durée d'une recette */
 export function cookingTime(minutes) {
   if (!Number.isInteger(minutes) || minutes <= 0) return '—';

@@ -11,3 +11,6 @@
    variable absente n'affiche jamais « undefined » sur une page publique.
    Le backend lit la sienne dans config/association.js — même nom, même repli. */
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'contact@auxptitspois.fr';
+
+// Début du partenariat avec Les Trois Parcelles : le témoignage de /devenir-producteur en compte les années.
+export const MAIN_FARM_PARTNERSHIP_START = { year: 2022, month: 9 };
