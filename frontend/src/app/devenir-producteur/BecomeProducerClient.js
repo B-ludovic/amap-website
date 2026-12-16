@@ -345,9 +345,8 @@ export default function BecomeProducerClient({ partnerYears }) {
           <div>
             <div className="eyebrow eyebrow-on-forest">{partnership.eyebrow}</div>
             <blockquote className="producer-quote-text">
-              « Je sais exactement ce que je dois produire, mes légumes sont valorisés à
-              leur juste prix, et le contact direct avec les adhérents est très
-              enrichissant. »
+              « Travailler en AMAP, c&apos;est une vraie visibilité sur mes récoltes et un
+              lien direct chaque semaine avec les familles qui cuisinent nos légumes. »
             </blockquote>
             <div className="producer-quote-author">
               <span className="producer-quote-name">Simon</span>
