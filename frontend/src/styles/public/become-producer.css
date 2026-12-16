@@ -373,6 +373,7 @@
   display: grid;
   grid-template-columns: 150px 1fr 150px;
   gap: 20px;
+  align-items: start;
 }
 
 .producer-field {
