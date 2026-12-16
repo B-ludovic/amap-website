@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PAYMENT_TYPES, PAYMENT_METHODS } from './subscriptionPricing.js';
-import { normalizePhone, normalizeRecipeText, normalizeRecipeMeasure, countWords, ingredientKey } from './normalize.js';
+import { normalizeEmail, normalizePhone, normalizeTitleCase, normalizeRecipeText, normalizeRecipeMeasure, countWords, ingredientKey } from './normalize.js';
 import { MEAL_CATEGORY_FR, MEAL_AREA_FR } from './recipeLabels.js';
 import { CGU_VERSION } from '../config/cgu.js';
 
@@ -67,30 +67,35 @@ export const EmailChangeSchema = z.object({
   email: z.string({ error: 'Email requis' }).trim().toLowerCase().email('Email invalide').max(200, 'Email : 200 caractères maximum'),
 });
 
+/* La fiche passe par les mêmes normaliseurs que la candidature : une ferme
+   s'écrit pareil, qu'elle vienne d'une acceptation ou de l'admin. L'exploitant·e
+   garde sa casse : dans un champ libre, rien ne dit où commence le nom de famille. */
+const resserrer = (texte) => texte && texte.replace(/\s+/g, ' ');
+
 export const ProducerSchema = z.object({
-  name:        z.string().min(1, 'Nom requis').max(200, 'Nom : 200 caractères maximum'),
-  description: z.string().min(1, 'Description requise').max(5000, 'Description : 5000 caractères maximum'),
-  email:       z.string().email('Email invalide'),
+  name:        z.string().trim().min(1, 'Nom requis').max(200, 'Nom : 200 caractères maximum').transform(normalizeTitleCase),
+  description: z.string().trim().min(1, 'Description requise').max(5000, 'Description : 5000 caractères maximum'),
+  email:       z.string().trim().email('Email invalide').transform(normalizeEmail),
   phone:       z.string().max(20).transform(normalizePhone).optional(),
-  specialty:   z.string().max(200).optional(),
+  specialty:   z.string().trim().max(200).optional(),
   image:       z.string().max(500).optional(),
   // Fiche de la ferme, affichée sur la page publique des producteurs.
   // Le formulaire admin envoie une chaîne vide pour un champ laissé de côté :
   // on la ramène à undefined avant de valider, sinon « » deviendrait 0.
-  city:            z.string().max(120).optional().or(z.literal('')),
-  postalCode:      z.string().regex(/^\d{5}$/, 'Code postal : 5 chiffres').optional().or(z.literal('')),
+  city:            z.string().trim().max(120).optional().or(z.literal('')).transform(normalizeTitleCase),
+  postalCode:      z.string().trim().regex(/^\d{5}$/, 'Code postal : 5 chiffres').optional().or(z.literal('')),
   distanceKm:      emptyToUndefined(z.coerce.number().int().min(0).max(300, 'Distance : 300 km maximum')),
   certification:   z.enum(['NONE', 'ORGANIC', 'CONVERSION']).optional(),
-  farmDetailLabel: z.string().max(40, 'Libellé : 40 caractères maximum').optional().or(z.literal('')),
-  farmDetail:      z.string().max(200, 'Détail : 200 caractères maximum').optional().or(z.literal('')),
+  farmDetailLabel: z.string().trim().max(40, 'Libellé : 40 caractères maximum').optional().or(z.literal('')),
+  farmDetail:      z.string().trim().max(200, 'Détail : 200 caractères maximum').optional().or(z.literal('')),
   partnerSince:    emptyToUndefined(z.coerce.number().int().min(1900, 'Année invalide').max(2200, 'Année invalide')),
   // Le lien part tel quel dans un href public : http(s) seulement.
   website:         z.string().trim().max(300, 'Lien : 300 caractères maximum')
                      .refine((v) => v === '' || isHttpUrl(v), 'Lien invalide : il doit commencer par https://')
                      .optional(),
   isMainPartner:   z.boolean().optional(),
-  address:         z.string().trim().max(200, 'Adresse : 200 caractères maximum').optional().or(z.literal('')),
-  representative:  z.string().trim().max(120, 'Exploitant·e : 120 caractères maximum').optional().or(z.literal('')),
+  address:         z.string().trim().max(200, 'Adresse : 200 caractères maximum').optional().or(z.literal('')).transform(normalizeTitleCase),
+  representative:  z.string().trim().max(120, 'Exploitant·e : 120 caractères maximum').optional().or(z.literal('')).transform(resserrer),
   // Saisi groupé ou non, enregistré sans espaces.
   siret:           z.string().transform((v) => v.replace(/\s/g, '')).pipe(z.string().regex(/^(\d{14})?$/, 'SIRET : 14 chiffres')).optional(),
 });

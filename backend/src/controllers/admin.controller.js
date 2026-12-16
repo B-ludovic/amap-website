@@ -15,7 +15,7 @@ import { revokeProducerAccess } from '../services/producerAccess.service.js';
 import { runningContracts } from '../services/runningContract.service.js';
 import emailService from '../services/email.service.js';
 import { DELETED_ACCOUNT_RETENTION_DAYS } from '../jobs/dataRetention.job.js';
-import { normalizeTitleCase, normalizeProductName } from '../utils/normalize.js';
+import { normalizeProductName } from '../utils/normalize.js';
 import { getUtcDayBounds } from '../utils/closurePeriod.js';
 
 // Refus d'un geste admin qui protège un rattachement producteur ou une demande de suppression.
@@ -69,7 +69,7 @@ const createProducer = asyncHandler(async (req, res) => {
 
     return tx.producer.create({
       data: {
-        name: normalizeTitleCase(name),
+        name,
         description,
         email,
         phone,
@@ -130,7 +130,7 @@ const updateProducer = asyncHandler(async (req, res) => {
     return tx.producer.update({
       where: { id },
       data: {
-        name: name ? normalizeTitleCase(name) : undefined,
+        name,
         description,
         email,
         phone,

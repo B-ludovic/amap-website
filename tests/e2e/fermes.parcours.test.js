@@ -53,7 +53,7 @@ test('l\'équipe donne à la ferme son exploitant·e et son SIRET ; sa rue reste
   const succes = equipe.getByRole('dialog', { name: 'Producteur modifié' });
   await expect(succes).toBeVisible();
   expect(await prisma.producer.findUnique({ where: { id: ferme.id }, select: { address: true, representative: true, siret: true } }))
-    .toEqual({ address: '3 chemin du Parcours', representative: 'Camille Exemple', siret: '12345678900012' });
+    .toEqual({ address: '3 Chemin Du Parcours', representative: 'Camille Exemple', siret: '12345678900012' });
 
   await contexte.close();
 });

@@ -80,7 +80,7 @@ describe('Rue de la ferme', () => {
     const creation = await appel('POST', '/admin/producers', fiche);
     expect(creation.statut).toBe(201);
     const { id } = creation.corps.data.producer;
-    expect((await prisma.producer.findUnique({ where: { id } })).address).toBe('3 chemin du Test');
+    expect((await prisma.producer.findUnique({ where: { id } })).address).toBe('3 Chemin Du Test');
 
     const fichePublique = (await fetch(`${base}/producers/${id}`).then((res) => res.json())).data.producer;
     const liste = (await fetch(`${base}/producers`).then((res) => res.json())).data.producers;

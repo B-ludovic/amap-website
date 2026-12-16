@@ -33,7 +33,7 @@ async function appel(methode, chemin, body) {
 const fiche = (suffixe) => ({
   name: `Ferme ${suffixe}`,
   description: 'Légumes de saison',
-  email: `${MARQUE}-${suffixe}@example.invalid`,
+  email: `${MARQUE}-${suffixe.toLowerCase()}@example.invalid`,
   representative: `Exploitant ${suffixe}`,
   siret: '12345678900012',
 });
