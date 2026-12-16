@@ -1,6 +1,6 @@
 {
   "name": "aux-ptits-pois-backend",
-  "version": "1.0.0",
+  "version": "1.0.0-rc.1",
   "description": "API Backend pour Aux P'tits Pois",
   "main": "src/server.js",
   "type": "module",

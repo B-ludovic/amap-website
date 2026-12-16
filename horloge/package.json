@@ -1,6 +1,6 @@
 {
   "name": "aux-ptits-pois-horloge",
-  "version": "1.0.0",
+  "version": "1.0.0-rc.1",
   "description": "Worker Cloudflare qui déclenche chaque heure les jobs de l'API",
   "private": true,
   "type": "module",

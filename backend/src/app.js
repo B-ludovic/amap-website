@@ -36,6 +36,7 @@ import producerSpaceRoutes from './routes/producer-space.routes.js';
 import emailsRoutes from './routes/emails.routes.js';
 import jobsRoutes from './routes/jobs.routes.js';
 import { porteDeLaZone } from './config/proxy.js';
+import paquet from '../package.json' with { type: 'json' };
 
 const app = express();
 
@@ -205,7 +206,7 @@ const producerAccessLimiter = limiteur('demande d\'accès producteur', {
 app.get('/api', (_req, res) => {
   res.json({
     message: 'Bienvenue sur l\'API Aux P\'tits Pois 🌱',
-    version: '1.0.0'
+    version: paquet.version
   });
 });
 
