@@ -4,7 +4,7 @@ import { deburr, ingredientKey } from '../utils/normalize.js';
 import { MEAL_CATEGORY_FR, MEAL_AREA_FR, VEGETARIAN_CATEGORIES } from '../utils/recipeLabels.js';
 
 // Plafond de la colonne Int : au-delà, Prisma rejette la requête au lieu de ne rien trouver.
-const MAX_RECIPE_ID = 2147483647;
+export const MAX_RECIPE_ID = 2147483647;
 
 // Les champs d'une liste de résultats : les étapes restent en base.
 const LIST_FIELDS = {

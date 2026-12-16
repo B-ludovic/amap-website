@@ -1210,6 +1210,11 @@ enum AuditAction {
   // Renvoi en correction d'un contrat signé, mot de passe refusé
   REOPEN_EXTRA_CONTRACT_ORDER
   FAILED_EXTRA_CONTRACT_REOPEN_REAUTH
+  // Recettes : création, fiche, publication, dépublication
+  CREATE_RECIPE
+  UPDATE_RECIPE
+  PUBLISH_RECIPE
+  UNPUBLISH_RECIPE
 }
 
 enum AuditSeverity {
