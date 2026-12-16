@@ -221,7 +221,7 @@ describe('Écran de la fiche', () => {
   });
 
   it('se range après Produits dans le menu', () => {
-    expect(menu).toContain("{ title: 'Produits', path: '/admin/produits' },\n  { title: 'Recettes', path: '/admin/recettes' },\n  { title: 'Panier hebdomadaire'");
+    expect(menu).toMatch(/path: '\/admin\/produits' },\s+{ title: 'Recettes', path: '\/admin\/recettes' }/);
   });
 
   it('renvoie l\'équipe vers la personne qui s\'occupe du site pour une photo', () => {

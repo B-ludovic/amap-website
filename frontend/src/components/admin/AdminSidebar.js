@@ -10,29 +10,70 @@ import { useModal } from '../../contexts/ModalContext';
 import api from '../../lib/api';
 import { REQUESTS_CHANGED } from '../../lib/extraContractRequests';
 
-const MENU_ITEMS = [
-  { title: 'Tableau de bord', path: '/admin', exact: true },
-  { title: 'Utilisateurs', path: '/admin/utilisateurs' },
-  { title: 'Demandes abonnements', path: '/admin/demandes-abonnements', badge: 'subscriptions' },
-  { title: 'Abonnements', path: '/admin/abonnements' },
-  { title: 'Contrats', path: '/admin/contrats', badge: 'extraRequests' },
-  { title: 'Trésorerie', path: '/admin/tresorerie' },
-  { title: 'Tarifs', path: '/admin/tarifs' },
-  { title: 'Candidatures de fermes', path: '/admin/demandes-producteurs', badge: 'producers' },
-  { title: 'Accès espace producteur', path: '/admin/acces-producteurs', badge: 'access' },
-  { title: 'Producteurs', path: '/admin/producteurs' },
-  { title: 'Produits', path: '/admin/produits' },
-  { title: 'Recettes', path: '/admin/recettes' },
-  { title: 'Panier hebdomadaire', path: '/admin/panier-hebdomadaire' },
-  { title: 'Distribution', path: '/admin/distribution' },
-  { title: 'Permanences', path: '/admin/permanences', badge: 'shifts' },
-  { title: 'Messages', path: '/admin/messages', badge: 'messages' },
-  { title: 'Communication', path: '/admin/communication' },
-  { title: 'Suivi des emails', path: '/admin/emails' },
-  { title: 'Fermetures AMAP', path: '/admin/fermetures' },
-  { title: 'Journal d\'audit', path: '/admin/journal' },
-  { title: 'Paramètres', path: '/admin/parametres' },
-  { title: 'Aide', path: '/admin/aide' }
+// Mêmes familles et même ordre que les fiches de la page Aide.
+const MENU_SECTIONS = [
+  {
+    id: 'accueil',
+    items: [
+      { title: 'Tableau de bord', path: '/admin', exact: true }
+    ]
+  },
+  {
+    id: 'semaine',
+    title: 'Semaine de distribution',
+    items: [
+      { title: 'Panier hebdomadaire', path: '/admin/panier-hebdomadaire' },
+      { title: 'Distribution', path: '/admin/distribution' },
+      { title: 'Permanences', path: '/admin/permanences', badge: 'shifts' }
+    ]
+  },
+  {
+    id: 'adherents',
+    title: 'Adhérents et contrats',
+    items: [
+      { title: 'Utilisateurs', path: '/admin/utilisateurs' },
+      { title: 'Demandes abonnements', path: '/admin/demandes-abonnements', badge: 'subscriptions' },
+      { title: 'Abonnements', path: '/admin/abonnements' },
+      { title: 'Contrats', path: '/admin/contrats', badge: 'extraRequests' },
+      { title: 'Trésorerie', path: '/admin/tresorerie' },
+      { title: 'Tarifs', path: '/admin/tarifs' }
+    ]
+  },
+  {
+    id: 'fermes',
+    title: 'Fermes et produits',
+    items: [
+      { title: 'Candidatures de fermes', path: '/admin/demandes-producteurs', badge: 'producers' },
+      { title: 'Accès espace producteur', path: '/admin/acces-producteurs', badge: 'access' },
+      { title: 'Producteurs', path: '/admin/producteurs' },
+      { title: 'Produits', path: '/admin/produits' },
+      { title: 'Recettes', path: '/admin/recettes' }
+    ]
+  },
+  {
+    id: 'messages',
+    title: 'Parler aux adhérents',
+    items: [
+      { title: 'Messages', path: '/admin/messages', badge: 'messages' },
+      { title: 'Communication', path: '/admin/communication' },
+      { title: 'Suivi des emails', path: '/admin/emails' },
+      { title: 'Fermetures AMAP', path: '/admin/fermetures' }
+    ]
+  },
+  {
+    id: 'coulisses',
+    title: 'En coulisse',
+    items: [
+      { title: 'Journal d\'audit', path: '/admin/journal' },
+      { title: 'Paramètres', path: '/admin/parametres' }
+    ]
+  },
+  {
+    id: 'aide',
+    items: [
+      { title: 'Aide', path: '/admin/aide' }
+    ]
+  }
 ];
 
 export default function AdminSidebar({ currentPath, isOpen, onClose }) {
@@ -136,22 +177,34 @@ export default function AdminSidebar({ currentPath, isOpen, onClose }) {
       </div>
 
       <nav className="admin-sidebar-nav" aria-label="Navigation de l'administration">
-        {MENU_ITEMS.map((item) => {
-          const count = item.badge ? counts[item.badge] : 0;
+        {MENU_SECTIONS.map((section) => (
+          <div
+            key={section.id}
+            className="admin-nav-section"
+            role={section.title ? 'group' : undefined}
+            aria-labelledby={section.title ? `admin-nav-${section.id}` : undefined}
+          >
+            {section.title && (
+              <p id={`admin-nav-${section.id}`} className="admin-nav-section-title">{section.title}</p>
+            )}
+            {section.items.map((item) => {
+              const count = item.badge ? counts[item.badge] : 0;
 
-          return (
-            <Link
-              key={item.path}
-              href={item.path}
-              className={`admin-nav-item ${isActive(item) ? 'admin-nav-item-active' : ''}`}
-              aria-current={isActive(item) ? 'page' : undefined}
-              onClick={onClose}
-            >
-              <span>{item.title}</span>
-              {count > 0 && <span className="admin-nav-count">{count}</span>}
-            </Link>
-          );
-        })}
+              return (
+                <Link
+                  key={item.path}
+                  href={item.path}
+                  className={`admin-nav-item ${isActive(item) ? 'admin-nav-item-active' : ''}`}
+                  aria-current={isActive(item) ? 'page' : undefined}
+                  onClick={onClose}
+                >
+                  <span>{item.title}</span>
+                  {count > 0 && <span className="admin-nav-count">{count}</span>}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       <div className="admin-sidebar-footer">
