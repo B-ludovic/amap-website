@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import api from '../../../lib/api';
 import { useModal } from '../../../contexts/ModalContext';
 import AdminModal from '../../../components/admin/AdminModal';
@@ -121,13 +122,22 @@ export default function AdminProducerInquiriesPage() {
     <div className="admin-inquiries">
       <div className="admin-page-head">
         <div>
+          <p className="admin-mono-label admin-page-eyebrow">Nouvelles fermes</p>
           <h1 className="admin-title">Candidatures de fermes</h1>
-          <p className="admin-title-lead">
-            {inquiries.length} {plural(inquiries.length, 'candidature', 'candidatures')}
-            {filter === 'PENDING' ? ' à étudier' : ' avec ce filtre'} — des fermes qui proposent de rejoindre
-            l&apos;AMAP comme fournisseurs, depuis le formulaire « Devenir producteur ».
+          <p className="admin-title-lead admin-page-guide">
+            Une ferme qui ne travaille pas encore avec l&apos;AMAP propose de la rejoindre, depuis le
+            formulaire « Devenir producteur ». L&apos;accepter crée sa fiche sur le site, sans lui ouvrir
+            de compte.
+          </p>
+          <p className="admin-title-lead admin-page-guide">
+            Une ferme déjà partenaire qui veut gérer elle-même ses produits ? C&apos;est dans{' '}
+            <Link href="/admin/acces-producteurs">Accès espace producteur</Link>.
           </p>
         </div>
+        <p className="admin-mono-label">
+          {inquiries.length} {plural(inquiries.length, 'candidature', 'candidatures')}
+          {filter === 'PENDING' ? ' à étudier' : ' avec ce filtre'}
+        </p>
       </div>
 
       <div className="admin-pills">

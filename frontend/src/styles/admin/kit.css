@@ -50,6 +50,29 @@
   color: var(--text-light);
 }
 
+.admin-page-eyebrow {
+  margin: 0 0 10px;
+  color: var(--terracotta);
+}
+
+.admin-page-guide {
+  max-width: 72ch;
+}
+
+.admin-page-guide + .admin-page-guide {
+  margin-top: 8px;
+}
+
+.admin-page-guide a {
+  color: var(--terracotta);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.admin-page-guide a:hover {
+  color: var(--terracotta-dark);
+}
+
 /* En-tête de vue : titre à gauche, action principale alignée sur la ligne de
    base du texte d'introduction. */
 .admin-page-head {
@@ -64,6 +87,10 @@
 /* Le texte d'introduction cède la place jusqu'à 240px ; en deçà, l'action passe dessous. */
 .admin-page-head > :first-child {
   flex: 1 1 240px;
+}
+
+.admin-page-head > .admin-mono-label {
+  margin: 0;
 }
 
 /* L'action de tête ne se comprime jamais : un libellé un peu long passerait à

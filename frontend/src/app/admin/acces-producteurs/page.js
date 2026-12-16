@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import api from '../../../lib/api';
 import { useModal } from '../../../contexts/ModalContext';
@@ -184,13 +185,22 @@ function AdminProducerAccess() {
     <div className="admin-access">
       <div className="admin-page-head">
         <div>
+          <p className="admin-mono-label admin-page-eyebrow">Fermes déjà partenaires</p>
           <h1 className="admin-title">Accès espace producteur</h1>
-          <p className="admin-title-lead">
-            {pagination.total} {plural(pagination.total, 'demande', 'demandes')}
-            {filter === 'PENDING' ? ' à étudier' : ' avec ce filtre'} — des comptes qui demandent à tenir
-            eux-mêmes la fiche, les produits et les absences de leur ferme, depuis l&apos;espace producteur.
+          <p className="admin-title-lead admin-page-guide">
+            Une personne d&apos;une ferme qui livre déjà l&apos;AMAP demande à gérer elle-même la fiche, les
+            produits et les absences de cette ferme. Vérifiez qu&apos;elle en fait bien partie : une fois
+            l&apos;accès accordé, son compte devient producteur, rattaché à la ferme que vous choisissez.
+          </p>
+          <p className="admin-title-lead admin-page-guide">
+            Une ferme qui veut rejoindre l&apos;AMAP ? C&apos;est dans{' '}
+            <Link href="/admin/demandes-producteurs">Candidatures de fermes</Link>.
           </p>
         </div>
+        <p className="admin-mono-label">
+          {pagination.total} {plural(pagination.total, 'demande', 'demandes')}
+          {filter === 'PENDING' ? ' à étudier' : ' avec ce filtre'}
+        </p>
       </div>
 
       <div className="admin-pills">
