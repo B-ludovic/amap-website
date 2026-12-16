@@ -1,7 +1,18 @@
-/* Recettes : la liste de l'admin, brouillons compris. */
+/* Recettes : la liste de l'admin, brouillons compris, et la fiche en modale. */
 
 .admin-recipes-table {
-  --admin-cols: 0.4fr 2.4fr 1fr 0.9fr 0.8fr;
+  --admin-cols: 0.4fr 2.4fr 1fr 0.9fr 0.8fr 0.7fr;
+}
+
+.admin-recipes-add-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.admin-recipes-add-icon {
+  display: none;
 }
 
 .admin-recipes-table .admin-table-head {
@@ -9,9 +20,115 @@
   padding: 12px 20px;
 }
 
+/* FICHE */
+
+.admin-recipe-status {
+  margin: 0;
+}
+
+.admin-recipe-counter {
+  margin: 6px 0 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-light);
+  text-align: right;
+}
+
+.admin-recipe-counter-over {
+  color: var(--error-text);
+  font-weight: 600;
+}
+
+.admin-recipe-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.admin-recipe-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-recipe-line {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-recipe-ingredient {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-recipe-step {
+  padding: 14px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--border-radius-md);
+}
+
+.admin-recipe-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-recipe-step-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.admin-recipe-line-actions {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.admin-recipe-move {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border-card);
+  border-radius: var(--border-radius-sm);
+  background-color: var(--surface-page);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.admin-recipe-move:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.admin-recipe-uses {
+  --admin-choices-cols: 3;
+}
+
+.admin-recipe-add {
+  align-self: flex-start;
+}
+
+.admin-recipe-publish-hint {
+  text-align: right;
+}
+
 @media (max-width: 900px) {
   .admin-recipes-table {
-    --admin-cols: 0.4fr 2.4fr 0.9fr 0.8fr;
+    --admin-cols: 0.4fr 2.4fr 0.9fr 0.8fr 0.7fr;
   }
 
   .admin-recipes-category {
@@ -21,6 +138,34 @@
 
 /* En carte : le numéro devant le titre, la photo et le statut dessous. */
 @media (max-width: 700px) {
+  .admin-recipes-add-button {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    border-radius: var(--border-radius-sm);
+    box-shadow: 0 3px 8px rgba(174, 80, 56, 0.2);
+  }
+
+  .admin-recipes-add-button:active {
+    transform: scale(0.96);
+  }
+
+  .admin-recipes-add-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .admin-recipes-add-icon {
+    display: block;
+  }
+
   .admin-recipes-table {
     --admin-cols: auto 1fr;
     --admin-col-gap: 4px 12px;
@@ -32,5 +177,21 @@
 
   .admin-recipes-table .admin-table-row {
     align-items: flex-start;
+  }
+
+  .admin-recipes-table .admin-cell-right {
+    text-align: left;
+  }
+
+  .admin-recipe-ingredient {
+    grid-template-columns: 1fr auto;
+  }
+
+  .admin-recipe-ingredient .admin-input:first-of-type {
+    grid-column: 1 / -1;
+  }
+
+  .admin-recipe-uses {
+    --admin-choices-cols: 2;
   }
 }

@@ -21,6 +21,7 @@ const VIEW_TITLES = {
   '/admin/acces-producteurs': 'Accès espace producteur',
   '/admin/producteurs': 'Producteurs',
   '/admin/produits': 'Produits',
+  '/admin/recettes': 'Recettes',
   '/admin/panier-hebdomadaire': 'Panier hebdomadaire',
   '/admin/distribution': 'Distribution',
   '/admin/permanences': 'Permanences',

@@ -22,6 +22,7 @@ const MENU_ITEMS = [
   { title: 'Accès espace producteur', path: '/admin/acces-producteurs', badge: 'access' },
   { title: 'Producteurs', path: '/admin/producteurs' },
   { title: 'Produits', path: '/admin/produits' },
+  { title: 'Recettes', path: '/admin/recettes' },
   { title: 'Panier hebdomadaire', path: '/admin/panier-hebdomadaire' },
   { title: 'Distribution', path: '/admin/distribution' },
   { title: 'Permanences', path: '/admin/permanences', badge: 'shifts' },

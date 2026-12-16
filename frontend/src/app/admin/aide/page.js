@@ -228,6 +228,18 @@ const FAMILIES = [
           'Chercher un produit par son nom ou celui de sa ferme, et filtrer le catalogue par ferme, y compris les produits qu’une ferme ajoute elle-même depuis son espace producteur.'
         ],
         hint: 'Une ferme ne supprime jamais un produit elle-même : elle en demande la suppression. Le produit devient aussitôt indisponible, et ne peut pas être remis en disponibilité tant que la demande court ; la ferme peut l’annuler. La demande se lit dans le Journal d’audit, sous « Demande de suppression produit ».'
+      },
+      {
+        title: 'Recettes',
+        path: '/admin/recettes',
+        purpose: 'Les recettes du site, celles que le panier de la semaine suggère.',
+        abilities: [
+          'Ajouter une recette : titre, durée, nombre de parts, catégorie et origine, ingrédients avec leur mesure, puis les étapes. Elle est enregistrée en brouillon, invisible sur le site.',
+          'Cocher sous chaque étape les ingrédients qu’elle utilise, et changer l’ordre des ingrédients ou des étapes avec les flèches.',
+          'Corriger une recette, y compris les cent du départ, puis la publier ou la retirer du site sans la supprimer.',
+          'Chercher une recette par son titre, et filtrer la liste entre recettes publiées et brouillons.'
+        ],
+        hint: 'Chaque champ a un nombre de mots limité, compté en direct, et un nom d’ingrédient prend l’orthographe du catalogue : « oeuf » devient « Œuf ». Pour une photo, envoyez-la à la personne qui s’occupe du site : elle la met en ligne sous le numéro de la recette. Cochez « Photo en ligne » seulement après sa confirmation, sinon la fiche publique montre une image cassée.'
       }
     ]
   },

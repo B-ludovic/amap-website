@@ -227,6 +227,42 @@ export const admin = {
         requiresAuth: true,
       });
     },
+
+    get: async (id) => {
+      return fetchAPI(`/admin/recipes/${id}`, {
+        requiresAuth: true,
+      });
+    },
+
+    create: async (recipeData) => {
+      return fetchAPI('/admin/recipes', {
+        method: 'POST',
+        body: recipeData,
+        requiresAuth: true,
+      });
+    },
+
+    update: async (id, recipeData) => {
+      return fetchAPI(`/admin/recipes/${id}`, {
+        method: 'PUT',
+        body: recipeData,
+        requiresAuth: true,
+      });
+    },
+
+    publish: async (id) => {
+      return fetchAPI(`/admin/recipes/${id}/publish`, {
+        method: 'POST',
+        requiresAuth: true,
+      });
+    },
+
+    unpublish: async (id) => {
+      return fetchAPI(`/admin/recipes/${id}/unpublish`, {
+        method: 'POST',
+        requiresAuth: true,
+      });
+    },
   },
 
   // Utilisateurs
