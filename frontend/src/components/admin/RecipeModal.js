@@ -317,7 +317,7 @@ export default function RecipeModal({ recipeId, options, onClose }) {
                 {id
                   ? `Sa photo porte le nom ${photoPath(id).split('/').pop()}.`
                   : 'Sa photo portera le numéro donné à la recette à son enregistrement.'}
-                {' '}Cochez seulement une fois la photo en ligne : sinon la fiche publique montre une image cassée.
+                {' '}Cochez la case une fois la photo en ligne. Tant qu&apos;elle ne l&apos;est pas, la fiche publique montre la vignette à pictogramme, case cochée ou non.
               </p>
             </div>
 

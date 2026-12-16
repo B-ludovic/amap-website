@@ -216,6 +216,11 @@ describe('Écran de la fiche', () => {
     expect(modale).toContain('disabled={busy || isDirty}');
   });
 
+  it('dit, sous la case photo, que la vignette tient la place tant que la photo n\'est pas en ligne', () => {
+    expect(modale).toContain('la fiche publique montre la vignette à pictogramme, case cochée ou non.');
+    expect(modale).not.toContain('image cassée');
+  });
+
   it('porte son titre dans le fil d\'Ariane', () => {
     expect(lire('src/components/admin/AdminHeader.js')).toContain("'/admin/recettes': 'Recettes',");
   });
