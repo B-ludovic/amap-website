@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useModal } from '../../contexts/ModalContext';
 import api from '../../lib/api';
+import { PRODUCER_INQUIRY_WORDS, wordCounter, wordLimitError } from '../../lib/producerInquiry';
 import { CONTACT_EMAIL } from '../../constants/association';
 import '../../styles/public/become-producer.css';
 
@@ -63,6 +64,15 @@ const NEXT_STEPS = [
 ];
 
 const FORM_STEPS = ['Vos coordonnées', 'Votre exploitation', 'Votre production', 'Parlez-nous de vous'];
+
+function WordCounter({ name, value }) {
+  const { text, over } = wordCounter(name, value);
+  return (
+    <span id={`${name}-count`} className={`field-hint producer-counter${over ? ' producer-counter-over' : ''}`}>
+      {text}
+    </span>
+  );
+}
 
 const EMPTY_FORM = {
   firstName: '',
@@ -141,6 +151,13 @@ export default function BecomeProducerPage() {
       newErrors.products = 'Types de produits requis';
     }
 
+    // Les certifications ne se contrôlent que visibles : une erreur sur un champ caché ne se corrige pas.
+    for (const name of Object.keys(PRODUCER_INQUIRY_WORDS)) {
+      if (newErrors[name] || (name === 'certifications' && !formData.isBio)) continue;
+      const tropLong = wordLimitError(name, formData[name]);
+      if (tropLong) newErrors[name] = tropLong;
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -202,7 +219,7 @@ export default function BecomeProducerPage() {
     onChange: handleChange,
     className: `input ${errors[name] ? 'input-error' : ''}${extra.mono ? ' input-mono' : ''}`,
     'aria-invalid': errors[name] ? 'true' : undefined,
-    'aria-describedby': errors[name] ? `${name}-error` : undefined,
+    'aria-describedby': [extra.counted && `${name}-count`, errors[name] && `${name}-error`].filter(Boolean).join(' ') || undefined,
   });
 
   if (submitted) {
@@ -467,9 +484,10 @@ export default function BecomeProducerPage() {
                   rows={3}
                   maxLength={2000}
                   placeholder="Légumes variés de saison, fruits rouges, œufs…"
-                  {...fieldProps('products')}
+                  {...fieldProps('products', { counted: true })}
                   className={`textarea ${errors.products ? 'input-error' : ''}`}
                 />
+                <WordCounter name="products" value={formData.products} />
                 {errors.products && <span id="products-error" className="field-error">{errors.products}</span>}
               </div>
 
@@ -489,6 +507,7 @@ export default function BecomeProducerPage() {
                 <div className="field producer-field">
                   <label htmlFor="certifications" className="field-label">Certifications</label>
                   <input type="text" maxLength={500} placeholder="AB, Nature &amp; Progrès, Demeter…" {...fieldProps('certifications')} />
+                  {errors.certifications && <span id="certifications-error" className="field-error">{errors.certifications}</span>}
                 </div>
               )}
             </div>
@@ -503,9 +522,11 @@ export default function BecomeProducerPage() {
                   rows={5}
                   maxLength={2000}
                   placeholder="Votre exploitation, votre démarche, vos motivations…"
-                  {...fieldProps('message')}
-                  className="textarea"
+                  {...fieldProps('message', { counted: true })}
+                  className={`textarea ${errors.message ? 'input-error' : ''}`}
                 />
+                <WordCounter name="message" value={formData.message} />
+                {errors.message && <span id="message-error" className="field-error">{errors.message}</span>}
               </div>
 
               <div className="field producer-field">
@@ -513,6 +534,7 @@ export default function BecomeProducerPage() {
                   Disponibilités pour un rendez-vous
                 </label>
                 <input type="text" maxLength={500} placeholder="Disponible les matins en semaine" {...fieldProps('availability')} />
+                {errors.availability && <span id="availability-error" className="field-error">{errors.availability}</span>}
               </div>
             </div>
           </fieldset>

@@ -380,6 +380,15 @@
   gap: 7px;
 }
 
+.producer-counter {
+  font-variant-numeric: tabular-nums;
+}
+
+.producer-counter-over {
+  color: var(--error-text);
+  font-weight: var(--font-weight-semibold);
+}
+
 /* La hauteur vient désormais du token global (48px) ; seule la gouttière
    horizontale est plus serrée ici, conformément à la maquette. */
 .producer-form .input {

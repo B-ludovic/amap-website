@@ -46,6 +46,8 @@ const candidature = {
 
 const soumettre = (body) => appeler(submitInquiry, { body });
 
+const mots = (n, separateur = ' ') => Array.from({ length: n }, () => 'mot').join(separateur);
+
 beforeEach(() => {
   ecrits.length = 0;
 });
@@ -65,6 +67,34 @@ describe('Une candidature conforme', () => {
     await soumettre({ ...candidature, distance: '12' });
 
     expect(ecrits[0].distance).toBe(12);
+  });
+
+  it('passe avec chaque texte au plafond de mots', async () => {
+    const { statut } = await soumettre({
+      ...candidature,
+      farmName: mots(10),
+      address: mots(15),
+      city: mots(6),
+      products: mots(120),
+      certifications: mots(40),
+      message: mots(250),
+      availability: mots(40),
+    });
+
+    expect(statut).toBe(201);
+    expect(ecrits).toHaveLength(1);
+  });
+
+  it('ne compte ni les espaces répétés ni les retours à la ligne comme des mots', async () => {
+    const { statut } = await soumettre({ ...candidature, products: `  ${mots(120, ' \n\n  ')}  ` });
+
+    expect(statut).toBe(201);
+  });
+
+  it('laisse un nom de personne à rallonge sans plafond de mots', async () => {
+    const { statut } = await soumettre({ ...candidature, firstName: 'Marie-Hélène de La Tour du Pin', lastName: mots(12) });
+
+    expect(statut).toBe(201);
   });
 
   it('n\'écrit aucun champ hors formulaire', async () => {
@@ -94,6 +124,22 @@ describe('Une candidature refusée n\'atteint pas la base', () => {
     expect(erreur).toBeInstanceOf(HttpBadRequestError);
     expect(statut).toBe(400);
     expect(message).toBe(attendu);
+    expect(ecrits).toHaveLength(0);
+  });
+
+  it.each([
+    ['farmName', 10, 'Nom de l\'exploitation'],
+    ['address', 15, 'Adresse'],
+    ['city', 6, 'Ville'],
+    ['products', 120, 'Produits'],
+    ['certifications', 40, 'Certifications'],
+    ['message', 250, 'Message'],
+    ['availability', 40, 'Disponibilités'],
+  ])('%s : un mot de trop au-delà de %i', async (champ, plafond, libelle) => {
+    const { statut, message } = await soumettre({ ...candidature, [champ]: mots(plafond + 1) });
+
+    expect(statut).toBe(400);
+    expect(message).toBe(`${libelle} : ${plafond} mots maximum`);
     expect(ecrits).toHaveLength(0);
   });
 

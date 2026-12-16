@@ -157,21 +157,38 @@ const texteRequis = (max, requis, libelle) =>
 const texteFacultatif = (max, libelle) =>
   emptyToUndefined(z.string({ error: `${libelle} invalide` }).trim().max(max, `${libelle} : ${max} caractères maximum`));
 
+// Les caractères bornent la taille, les mots la longueur à lire ; les noms de personne n'ont pas de plafond en mots.
+const enMots = (schema, mots, libelle) =>
+  schema.refine((texte) => countWords(texte) <= mots, `${libelle} : ${mots} mots maximum`);
+
+// Recopiés dans frontend/src/lib/producerInquiry.js : un test du frontend confronte les deux.
+export const PRODUCER_INQUIRY_WORDS = {
+  farmName: 10,
+  address: 15,
+  city: 6,
+  products: 120,
+  certifications: 40,
+  message: 250,
+  availability: 40,
+};
+
+const W = PRODUCER_INQUIRY_WORDS;
+
 export const ProducerInquirySchema = z.object({
   firstName:      texteRequis(100, 'Prénom requis', 'Prénom'),
   lastName:       texteRequis(100, 'Nom requis', 'Nom'),
   email:          z.string({ error: 'Email requis' }).trim().email('Email invalide').max(200, 'Email : 200 caractères maximum'),
   phone:          texteRequis(30, 'Téléphone requis', 'Téléphone').regex(/^[0-9\s.+()-]+$/, 'Téléphone invalide').transform(normalizePhone),
-  farmName:       texteRequis(200, 'Nom de l\'exploitation requis', 'Nom de l\'exploitation'),
-  address:        texteRequis(255, 'Adresse requise', 'Adresse'),
-  city:           texteRequis(100, 'Ville requise', 'Ville'),
+  farmName:       enMots(texteRequis(200, 'Nom de l\'exploitation requis', 'Nom de l\'exploitation'), W.farmName, 'Nom de l\'exploitation'),
+  address:        enMots(texteRequis(255, 'Adresse requise', 'Adresse'), W.address, 'Adresse'),
+  city:           enMots(texteRequis(100, 'Ville requise', 'Ville'), W.city, 'Ville'),
   postalCode:     z.string({ error: 'Code postal requis' }).trim().regex(/^\d{5}$/, 'Code postal invalide (5 chiffres requis).'),
   distance:       emptyToUndefined(z.coerce.number({ error: 'Distance invalide' }).int('Distance invalide').min(0, 'Distance invalide').max(300, 'Distance : 300 km maximum')),
-  products:       texteRequis(2000, 'Types de produits requis', 'Produits'),
+  products:       enMots(texteRequis(2000, 'Types de produits requis', 'Produits'), W.products, 'Produits'),
   isBio:          z.boolean({ error: 'Case « bio » invalide' }).default(false),
-  certifications: texteFacultatif(500, 'Certifications'),
-  message:        texteFacultatif(2000, 'Message'),
-  availability:   texteFacultatif(500, 'Disponibilités'),
+  certifications: enMots(texteFacultatif(500, 'Certifications'), W.certifications, 'Certifications'),
+  message:        enMots(texteFacultatif(2000, 'Message'), W.message, 'Message'),
+  availability:   enMots(texteFacultatif(500, 'Disponibilités'), W.availability, 'Disponibilités'),
 }, { error: 'Formulaire invalide' });
 
 /* Un champ que l'admin vide doit pouvoir l'effacer : null passe jusqu'au
