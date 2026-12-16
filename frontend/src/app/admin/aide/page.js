@@ -183,10 +183,10 @@ const FAMILIES = [
         abilities: [
           'Lire la candidature : exploitation, production, certification, lieu, disponibilités.',
           'Noter l’avis de l’équipe : absent des emails, mais communicable au candidat s’il exerce son droit d’accès.',
-          'Accepter : la fiche de la ferme est créée dans la foulée, déjà visible sur le site public.',
+          'Accepter : la fiche de la ferme est créée dans la foulée, masquée du site public jusqu’à ce que vous l’activiez dans Producteurs.',
           'Passer la candidature à l’étude, ou la refuser. Accepter comme refuser envoie un email de réponse au candidat.'
         ],
-        hint: 'La fiche créée reprend le nom, l’email, le téléphone, les produits et le message de la candidature : complétez-la ensuite dans Producteurs. Si une fiche porte déjà cet email, elle est reprise au lieu d’être créée une seconde fois.'
+        hint: 'La fiche créée reprend l’exploitation, l’exploitant·e, l’email, le téléphone, l’adresse, la ville, le code postal, la distance, la certification bio et les produits (en description). Le message, le texte des certifications et les disponibilités restent dans la candidature. Ajoutez la photo et la spécialité dans Producteurs, puis activez la fiche. Si une fiche porte déjà cet email, elle est reprise telle quelle au lieu d’être créée une seconde fois.'
       },
       {
         title: 'Accès espace producteur',

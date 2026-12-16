@@ -102,10 +102,10 @@ export default function AdminProducerInquiriesPage() {
   const handleAccept = () => {
     showConfirm(
       'Accepter la candidature',
-      `Accepter ${selected.farmName} et créer sa fiche producteur ? Un email de réponse partira vers ${selected.email}.`,
+      `Accepter ${selected.farmName} et créer sa fiche producteur ? La fiche reste masquée du site jusqu'à ce que vous l'activiez dans Producteurs. Un email de réponse partira vers ${selected.email}.`,
       () => applyStatus('ACCEPTED', {
         createProducer: true,
-        successMessage: 'La candidature est acceptée et la fiche producteur créée.'
+        successMessage: 'La candidature est acceptée. La fiche producteur est créée, masquée : complétez-la puis activez-la dans Producteurs.'
       })
     );
   };

@@ -6,7 +6,7 @@ import {
   HttpBadRequestError,
   httpStatusCodes
 } from '../utils/httpErrors.js';
-import { normalizeEmail, normalizeFirstName, normalizeLastName, normalizeTitleCase } from '../utils/normalize.js';
+import { normalizeEmail, normalizeFirstName, normalizeLastName, normalizePhone, normalizeTitleCase } from '../utils/normalize.js';
 import { logAudit } from '../services/audit.service.js';
 import { envoiPublicRetenu } from '../services/publicEmailGuard.service.js';
 import { ProducerInquirySchema } from '../utils/validation.schemas.js';
@@ -101,6 +101,24 @@ const getInquiryById = asyncHandler(async (req, res) => {
   });
 });
 
+/* La fiche naît masquée : l'admin la relit, ajoute photo et spécialité, puis
+   l'active. Chaque valeur repasse par son normaliseur, candidatures anciennes
+   comprises. Le message, adressé à l'AMAP, reste dans la candidature, comme le
+   texte des certifications et les disponibilités, qui n'ont pas de place dans la fiche. */
+const producerFromInquiry = (inquiry) => ({
+  name: normalizeTitleCase(inquiry.farmName),
+  email: normalizeEmail(inquiry.email),
+  phone: normalizePhone(inquiry.phone),
+  description: inquiry.products.trim(),
+  address: normalizeTitleCase(inquiry.address),
+  city: normalizeTitleCase(inquiry.city),
+  postalCode: inquiry.postalCode.trim(),
+  distanceKm: inquiry.distance ?? null,
+  representative: `${normalizeFirstName(inquiry.firstName)} ${normalizeLastName(inquiry.lastName)}`,
+  certification: inquiry.isBio ? 'ORGANIC' : 'NONE',
+  isActive: false
+});
+
 // METTRE À JOUR LE STATUT (ADMIN)
 const updateInquiryStatus = asyncHandler(async (req, res) => {
   const { id } = req.params;
@@ -132,14 +150,7 @@ const updateInquiryStatus = asyncHandler(async (req, res) => {
     });
 
     newProducer = existingProducer ?? await prisma.producer.create({
-      data: {
-        name: inquiry.farmName,
-        email: inquiry.email,
-        phone: inquiry.phone,
-        specialty: inquiry.products,
-        description: inquiry.message,
-        isActive: true
-      }
+      data: producerFromInquiry(inquiry)
     });
   }
 
