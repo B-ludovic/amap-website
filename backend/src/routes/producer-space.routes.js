@@ -3,7 +3,6 @@ import { authMiddleware } from '../middlewares/auth.middleware.js';
 import { producerOnly } from '../middlewares/role.middleware.js';
 import {
   getOwnFarm,
-  updateOwnFarm,
   getCatalogue,
   getOwnProducts,
   createOwnProduct,
@@ -21,7 +20,6 @@ const router = Router();
 router.use(authMiddleware, producerOnly);
 
 router.get('/farm', getOwnFarm);
-router.put('/farm', updateOwnFarm);
 
 router.get('/catalogue', getCatalogue);
 

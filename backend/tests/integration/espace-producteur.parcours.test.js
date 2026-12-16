@@ -1,7 +1,8 @@
 /* Parcours complet de l'espace producteur, par les vrais routeurs et contre la
-   base de test : demande, approbation, fiche, produits, absences, gestes admin,
-   révocation, puis journal. Les étapes partagent leur état et s'enchaînent dans
-   l'ordre. La cloison entre fermes est couverte par espace-producteur.cloison. */
+   base de test : demande, approbation, fiche en lecture, produits, absences,
+   gestes admin, révocation, puis journal. Les étapes partagent leur état et
+   s'enchaînent dans l'ordre. La cloison entre fermes est couverte par
+   espace-producteur.cloison. */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -164,23 +165,27 @@ describe('Parcours de l\'espace producteur', () => {
     expect(r.json.data.user.role).toBe('PRODUCER');
   });
 
-  it('le producteur tient sa fiche, sans champ réservé ni image en http', async () => {
+  it('le producteur lit sa fiche, sans pouvoir l\'écrire', async () => {
     let r = await appel('GET', '/producer/farm', { cookie: cookieProducteur });
     expect(r.json.data.producer.id).toBe(fermeA.id);
 
-    r = await appel('PUT', '/producer/farm', { cookie: cookieProducteur, body: { description: 'Maraîchage de parcours', specialty: '', image: 'https://exemple.org/ferme.jpg' } });
-    expect(r.statut).toBe(200);
-    expect((await prisma.producer.findUnique({ where: { id: fermeA.id } })).specialty).toBeNull();
-
-    r = await appel('PUT', '/producer/farm', { cookie: cookieProducteur, body: { description: 'x', name: 'Pirate' } });
-    expect(r.statut).toBe(400);
-
-    r = await appel('PUT', '/producer/farm', { cookie: cookieProducteur, body: { image: 'http://exemple.org/x.jpg' } });
-    expect(r.statut).toBe(400);
+    const avant = await prisma.producer.findUnique({ where: { id: fermeA.id } });
+    r = await appel('PUT', '/producer/farm', { cookie: cookieProducteur, body: { description: 'Réécrite', phone: '01 23 45 67 89' } });
+    expect(r.statut).toBe(404);
+    expect(await prisma.producer.findUnique({ where: { id: fermeA.id } })).toEqual(avant);
   });
 
-  it('il crée un produit et en demande la suppression, sans réactivation possible pendant la demande', async () => {
-    let r = await appel('POST', '/producer/products', { cookie: cookieProducteur, body: { name: 'carottes', category: 'VEGETABLES', seasons: ['AUTUMN'], basketSizes: ['SMALL', 'LARGE'] } });
+  it('il crée un produit, sans champ réservé, et en demande la suppression, sans réactivation possible pendant la demande', async () => {
+    const produit = { name: 'carottes', category: 'VEGETABLES', seasons: ['AUTUMN'], basketSizes: ['SMALL', 'LARGE'] };
+
+    let r = await appel('POST', '/producer/products', { cookie: cookieProducteur, body: { ...produit, producerId: fermeB.id } });
+    expect(r.statut).toBe(400);
+    expect(await prisma.product.count({ where: { producerId: { in: [fermeA.id, fermeB.id] } } })).toBe(0);
+
+    r = await appel('POST', '/producer/products', { cookie: cookieProducteur, body: { ...produit, name: '  ' } });
+    expect(r.statut).toBe(400);
+
+    r = await appel('POST', '/producer/products', { cookie: cookieProducteur, body: produit });
     expect(r.statut).toBe(201);
     carottes = r.json.data.product;
     ids.products.push(carottes.id);
@@ -272,7 +277,7 @@ describe('Parcours de l\'espace producteur', () => {
     expect(motifsDe('FAILED_PRODUCER_ADMIN_WRITE')).toEqual(['COMPTE_PRODUCTEUR', 'FICHE_RATTACHEE', 'SUPPRESSION_DEMANDEE']);
 
     for (const code of [
-      'FICHE_MODIFIEE', 'ABSENCE_DECLAREE', 'ANNULATION_DEMANDE_SUPPRESSION', 'MOT_DE_PASSE_INCORRECT',
+      'ABSENCE_DECLAREE','ANNULATION_DEMANDE_SUPPRESSION', 'MOT_DE_PASSE_INCORRECT',
       'VALIDATION', 'SUPPRESSION_DEMANDEE', 'FICHE_RATTACHEE', 'COMPTE_PRODUCTEUR',
     ]) {
       expect(sortieAudit.some((ligne) => ligne.endsWith(`(${code})`)), code).toBe(true);

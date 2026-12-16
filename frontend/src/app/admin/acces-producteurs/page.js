@@ -188,9 +188,10 @@ function AdminProducerAccess() {
           <p className="admin-mono-label admin-page-eyebrow">Fermes déjà partenaires</p>
           <h1 className="admin-title">Accès espace producteur</h1>
           <p className="admin-title-lead admin-page-guide">
-            Une personne d&apos;une ferme qui livre déjà l&apos;AMAP demande à gérer elle-même la fiche, les
-            produits et les absences de cette ferme. Vérifiez qu&apos;elle en fait bien partie : une fois
-            l&apos;accès accordé, son compte devient producteur, rattaché à la ferme que vous choisissez.
+            Une personne d&apos;une ferme qui livre déjà l&apos;AMAP demande à gérer elle-même les produits
+            et les absences de cette ferme ; la fiche de la ferme reste à l&apos;équipe. Vérifiez qu&apos;elle
+            en fait bien partie : une fois l&apos;accès accordé, son compte devient producteur, rattaché à la
+            ferme que vous choisissez.
           </p>
           <p className="admin-title-lead admin-page-guide">
             Une ferme qui veut rejoindre l&apos;AMAP ? C&apos;est dans{' '}

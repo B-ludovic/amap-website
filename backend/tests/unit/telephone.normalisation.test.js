@@ -8,7 +8,6 @@ import {
   ProducerSchema,
   UpdateProducerSchema,
   ProducerInquirySchema,
-  OwnFarmSchema,
 } from '../../src/utils/validation.schemas.js';
 import { CGU_VERSION } from '../../src/config/cgu.js';
 import { saisiesTelephone } from '../fixtures/telephones.js';
@@ -66,11 +65,5 @@ describe('Chaque formulaire range le numéro avant la base', () => {
       products: 'Légumes',
     });
     expect(data.phone).toBe(RANGE);
-  });
-
-  it('l’espace producteur, qui peut aussi effacer son numéro', () => {
-    expect(OwnFarmSchema.safeParse({ phone: SAISIE }).data.phone).toBe(RANGE);
-    expect(OwnFarmSchema.safeParse({ phone: '' }).data.phone).toBe('');
-    expect(OwnFarmSchema.safeParse({ phone: null }).data.phone).toBeNull();
   });
 });

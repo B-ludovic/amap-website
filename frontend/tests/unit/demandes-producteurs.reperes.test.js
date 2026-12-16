@@ -16,4 +16,9 @@ describe('Les deux files de demandes des fermes', () => {
     expect(source).toContain(`admin-page-eyebrow">${repere}</p>`);
     expect(source).toContain(`<Link href="/admin/${autre}">`);
   });
+
+  it('acces-producteurs laisse la fiche de la ferme à l\'équipe', () => {
+    const source = ecran('acces-producteurs').replace(/\s+/g, ' ');
+    expect(source).toContain('gérer elle-même les produits et les absences de cette ferme ; la fiche de la ferme reste à l&apos;équipe.');
+  });
 });

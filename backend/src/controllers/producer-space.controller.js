@@ -5,7 +5,6 @@ import { logAudit } from '../services/audit.service.js';
 import { CATALOG_PRODUCER_EMAIL } from '../config/catalogue.js';
 import { validateAbsencePeriod, absenceSelect, describeAbsence } from '../services/producerAbsence.service.js';
 import {
-  OwnFarmSchema,
   OwnProductSchema,
   UpdateOwnProductSchema,
   OwnAbsenceSchema,
@@ -103,39 +102,6 @@ export const getOwnFarm = asyncHandler(async (req, res) => {
   if (!producer) throw new HttpNotFoundError('Fiche introuvable');
 
   res.json({ success: true, data: { producer } });
-});
-
-export const updateOwnFarm = ecriture('MODIFIER_FICHE', laFerme, async (req, res) => {
-  const data = videEnNull(await lireCorps(req, OwnFarmSchema, laFerme));
-
-  // Le front renvoie toute la fiche : seul ce qui change est écrit et consigné.
-  const { avant, producer, champs } = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "Producer" WHERE id = ${req.producerId} FOR UPDATE`;
-    const avant = await tx.producer.findUnique({ where: { id: req.producerId }, select: ficheSelect });
-    if (!avant) throw avecMotif('INTROUVABLE', new HttpNotFoundError('Fiche introuvable'));
-
-    const champs = Object.keys(data).filter((cle) => avant[cle] !== data[cle]);
-    if (!champs.length) return { avant, producer: avant, champs };
-
-    const producer = await tx.producer.update({ where: { id: req.producerId }, data, select: ficheSelect });
-    return { avant, producer, champs };
-  });
-
-  if (!champs.length) {
-    return res.json({ success: true, message: 'Aucune modification', data: { producer } });
-  }
-
-  const details = champs.includes('image')
-    ? { champs, before: { image: avant.image }, after: { image: producer.image } }
-    : { champs };
-
-  await logAudit(req, 'UPDATE_PRODUCER', 'IMPORTANT', {
-    type: 'PRODUCER',
-    id: producer.id,
-    label: producer.name,
-  }, details, 'FICHE_MODIFIEE');
-
-  res.json({ success: true, message: 'Fiche mise à jour', data: { producer } });
 });
 
 // PRODUITS
