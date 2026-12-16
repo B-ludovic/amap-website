@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "photo:recette": "node scripts/photo-recette.js"
   },
   "dependencies": {
     "@tiptap/extension-placeholder": "^3.20.1",

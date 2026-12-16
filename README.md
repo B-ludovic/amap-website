@@ -643,6 +643,7 @@ Le prix d'un contrat ne s'écrit nulle part à la main : il se déduit de deux n
 - Suggestions du panier et pastilles : en tête les recettes qui utilisent le plus de produits demandés
 - Pilules légumes saisonnières cliquables (Printemps / Été / Automne / Hiver) avec icônes SVG OpenMoji
 - Pages dédiées avec liste et détail des recettes
+- **Photo d'une recette** : elle ne passe par aucun service externe. `npm run photo:recette -- photo.jpg 12` (dans `frontend/`) la redresse, la recadre en 1200 × 900, la convertit en WebP sans aucune métadonnée (position GPS comprise) et l'écrit dans `frontend/public/images/recettes/12.webp` ; une photo HEIC s'exporte d'abord en JPEG. On commite, on déploie, puis l'équipe coche « Photo en ligne » sur la recette n° 12. Une photo qui ne se charge pas laisse sa place à la vignette à pictogramme
 
 ### Design & Sécurité
 - Design responsive (desktop, tablet, mobile), design tokens centralisés dans `frontend/src/styles/variables.css`
@@ -736,6 +737,7 @@ Le site n'utilise aucun framework CSS utilitaire — uniquement du CSS natif org
 - `npm start` - Serveur de production
 - `npm run lint` - ESLint
 - `npm test` / `npm run test:watch` - Suite de tests Vitest (une fois / à chaque sauvegarde)
+- `npm run photo:recette -- <photo> <n°> [--remplacer]` - Prépare la photo d'une recette (voir « Recettes & Cuisine »)
 
 ### Horloge
 - `npm test` - Garde-fous de `wrangler.toml` et du Worker

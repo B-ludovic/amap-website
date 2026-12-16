@@ -35,10 +35,15 @@ describe('La vignette de recette', () => {
   const composant = lire('src/components/common/RecipeVisual.js');
 
   it('montre la photo quand la recette en a une, la vignette sinon', () => {
-    expect(composant).toContain('if (recipe.image) {');
+    expect(composant).toContain('if (recipe.image && recipe.image !== failedImage) {');
     expect(composant).toContain('src={recipe.image} alt={recipe.title}');
     expect(composant).toContain('const icon = getRecipeIcon(recipe);');
     expect(composant).toContain('{icon && (');
+  });
+
+  it('reprend la vignette quand la photo ne se charge pas, pour cette photo-là seulement', () => {
+    expect(composant).toContain("'use client';");
+    expect(composant).toContain('onError={() => setFailedImage(recipe.image)}');
   });
 
   it('cache le pictogramme aux lecteurs d’écran, le titre est déjà à côté', () => {
