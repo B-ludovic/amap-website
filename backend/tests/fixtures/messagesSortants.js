@@ -130,6 +130,10 @@ export function messagesSortants(emails) {
       envoyer: () => emails.sendShiftConfirmation(permanence, adherente),
     },
     {
+      nom: 'rappel de permanence', methode: 'sendShiftReminder', kind: 'SHIFT_REMINDER', public: 'adherent',
+      envoyer: () => emails.sendShiftReminder(permanence, adherente, { volunteerId: 'inscription-de-test-0001' }),
+    },
+    {
       nom: 'proposition de permanence non retenue', methode: 'sendShiftRefusal', kind: 'SHIFT_REFUSAL', public: 'adherent',
       envoyer: () => emails.sendShiftRefusal(permanence, adherente),
     },

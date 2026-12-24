@@ -1,4 +1,4 @@
-/* Le planificateur des neuf jobs.
+/* Le planificateur des dix jobs.
 
    Trois portes y mènent : le démarrage du serveur, une minuterie tant qu'il est
    éveillé, et la route /api/jobs/tick qu'une horloge externe appelle pour le
@@ -7,6 +7,7 @@
 
 import { prisma } from '../config/database.js';
 import { safeMessage } from '../utils/safeMessage.js';
+import { checkShiftReminders } from './shiftReminder.job.js';
 import { checkRenewalReminders } from './renewalReminder.job.js';
 import { runRetentionJob } from './dataRetention.job.js';
 import { generateNextWeeklyBasket } from './weeklyBasketGeneration.job.js';
@@ -27,6 +28,8 @@ export const JOBS = [
   { nom: 'generation-panier', toutesLes: HEURE, tache: () => generateNextWeeklyBasket() },
   { nom: 'reprise-annonce-panier', toutesLes: HEURE, tache: reprendreNotificationsPaniers },
   { nom: 'drapeaux-orphelins', toutesLes: HEURE, tache: releaseOrphanFlags },
+  // Le job décide lui-même de l'heure : à partir de 9 h.
+  { nom: 'rappels-permanence', toutesLes: HEURE, tache: () => checkShiftReminders() },
   { nom: 'rappels-cheques', toutesLes: JOUR, tache: checkChequeReminders },
   { nom: 'rappels-epicerie', toutesLes: JOUR, tache: checkExtraContractReminders },
   { nom: 'rappels-renouvellement', toutesLes: JOUR, tache: checkRenewalReminders },

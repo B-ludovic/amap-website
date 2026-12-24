@@ -1,7 +1,8 @@
-/* Six endroits posent un drapeau avant d'envoyer et le relâchent en cas
+/* Sept endroits posent un drapeau avant d'envoyer et le relâchent en cas
    d'échec : rappel de renouvellement, avis de chèque, avis de virement,
-   avis de livraison et de règlement épicerie, newsletter. Un processus
-   mort entre les deux laisse le drapeau levé pour toujours.
+   avis de livraison et de règlement épicerie, rappel de permanence,
+   newsletter. Un processus mort entre les deux laisse le drapeau levé pour
+   toujours.
 
    Le critère est « aucune ligne SENT dans EmailLog », et non « aucune ligne » :
    un processus mort juste après un refus laisse une ligne FAILED, et le message
@@ -140,6 +141,13 @@ export async function releaseOrphanFlags() {
     champ: 'reminderSentAt',
     kind: 'EXTRA_CONTRACT_PAYMENT_NOTICE',
     intitule: 'avis de règlement épicerie',
+  });
+
+  await relacherDrapeauxSimples({
+    modele: 'shiftVolunteer',
+    champ: 'reminderSentAt',
+    kind: 'SHIFT_REMINDER',
+    intitule: 'rappel(s) de permanence',
   });
 
   await effacerAvisDeLivraisonOrphelins();

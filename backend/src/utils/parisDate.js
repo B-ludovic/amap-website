@@ -5,6 +5,8 @@ export const parisYear = (date = new Date()) => Number(anneeParis.format(new Dat
 
 const heureParis = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' });
 
+export const parisHour = (date = new Date()) => Number(heureParis.format(new Date(date)));
+
 /* Minuit à Paris pour un jour « AAAA-MM-JJ ». L'écart lu à minuit UTC vaut pour
    le minuit parisien du même jour : les changements d'heure tombent à 1 h UTC. */
 export function parisMidnight(day) {

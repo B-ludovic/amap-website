@@ -90,6 +90,15 @@ const rgpdNote = (email, raison) =>
 const rgpdNoteSansCompte = (email, raison) =>
   `Cet email a été envoyé à ${escapeHtml(email)} ${raison}.<br>${droitsViaEmail()}`;
 
+// « 18:15 » se lit « 18 h 15 », et « 18:00 » « 18 h ».
+const heureLisible = (heure) => escapeHtml(heure)
+  .replace(/^(\d{1,2}):(\d{2})$/, (_, h, min) => `${Number(h)}\u00a0h${min === '00' ? '' : `\u00a0${min}`}`);
+
+// Les consignes de l'équipe, lignes conservées ; rien quand il n'y en a pas.
+const consignes = ({ notes }) => (notes
+  ? `<p><strong>Consignes :</strong> ${escapeHtml(notes).replace(/\r?\n/g, '<br>')}</p>`
+  : '');
+
 // Entre guillemets : « de Le Verger » ne se dirait pas.
 const deLaFerme = (nom) => (nom ? ` de la ferme «\u00a0<strong>${escapeHtml(nom)}</strong>\u00a0»` : '');
 
@@ -1120,6 +1129,31 @@ class EmailService {
     }, { kind: 'TRANSFER_DUE_NOTICE', ref: payment.id });
   }
 
+  /* Permanence : rappel à trois jours, tant que le désistement en ligne est ouvert */
+  async sendShiftReminder(shift, user, { volunteerId }) {
+    const date = new Date(shift.distributionDate).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const jour = new Date(shift.distributionDate).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long' });
+    const horaire = `${heureLisible(shift.startTime)} à ${heureLisible(shift.endTime)}`;
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: user.email,
+      subject: `Votre permanence de ${jour}`,
+      html: renderEmail({
+        title: `Votre permanence de ${jour}`,
+        preheader: `Vous êtes attendu(e) le ${date}, de ${horaire}.`,
+        content: `
+            <p>Bonjour ${escapeHtml(user.firstName)},</p>
+            <p>Vous tenez la permanence du <strong>${date}</strong>, de <strong>${horaire}</strong>.</p>
+            ${shift.notes ? `<div class="info-box">${consignes(shift)}</div>` : ''}
+            <p>Un empêchement ? Désistez-vous depuis <a href="${escapeHtml(`${process.env.FRONTEND_URL}/compte`)}">votre espace adhérent</a> jusqu'à 48 heures avant. Passé ce délai, écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
+            <p>Merci pour votre aide !</p>
+            <p>À bientôt,<br>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(user.email, 'parce que vous êtes inscrit(e) à cette permanence'),
+      }),
+    }, { kind: 'SHIFT_REMINDER', ref: volunteerId });
+  }
+
   /* Permanence : Confirmation — proposition acceptée ou placement direct par un admin */
   async sendShiftConfirmation(shift, user) {
     const date = new Date(shift.distributionDate).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -1137,6 +1171,7 @@ class EmailService {
               <h3>Détails de la permanence</h3>
               <p><strong>Date :</strong> ${date}</p>
               ${shift.startTime ? `<p><strong>Horaire :</strong> ${escapeHtml(shift.startTime)}${shift.endTime ? ` - ${escapeHtml(shift.endTime)}` : ''}</p>` : ''}
+              ${consignes(shift)}
             </div>
             <p>Un empêchement ? Vous pouvez vous désister depuis <a href="${escapeHtml(`${process.env.FRONTEND_URL}/compte`)}">votre espace adhérent</a> jusqu'à 48 heures avant. Passé ce délai, prévenez le collectif à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
             <p>Merci pour votre engagement dans l'AMAP !</p>

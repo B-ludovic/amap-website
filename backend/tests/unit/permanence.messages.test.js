@@ -1,5 +1,5 @@
-/* Les messages d'une proposition de permanence : la confirmation dit comment se
-   désister, le refus ne donne aucun motif. */
+/* Les messages d'une permanence : la confirmation et le rappel disent comment se
+   désister et portent les consignes de l'équipe, le refus ne donne aucun motif. */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { viderBoite, viderRegistre, dernierMessage } from '../helpers/boiteDEnvoi.js';
@@ -26,6 +26,51 @@ describe('La confirmation de permanence', () => {
     expect(subject).toContain('2 septembre 2026');
     expect(html).toContain('48 heures');
     expect(html).toContain(ESPACE_ADHERENT);
+  });
+});
+
+describe('Le rappel de permanence', () => {
+  const rappel = (champs = {}) => emails.sendShiftReminder(
+    { ...permanence, startTime: '18:15', endTime: '19:00', ...champs }, adherente, { volunteerId: 'inscription-1' }
+  );
+
+  it('dit le jour, l\'horaire et comment se désister', async () => {
+    await rappel();
+    const { to, subject, html, text } = dernierMessage();
+
+    expect(to).toBe(adherente.email);
+    expect(subject).toBe('Votre permanence de mercredi');
+    expect(text.replace(/\u00a0/g, ' ')).toContain('Vous tenez la permanence du mercredi 2 septembre 2026, de 18 h 15 à 19 h.');
+    expect(text).toContain('jusqu\'à 48 heures avant');
+    expect(html).toContain(ESPACE_ADHERENT);
+  });
+
+  it('lit le jour à l\'heure de Paris', async () => {
+    await rappel({ distributionDate: '2026-09-01T22:30:00.000Z' });
+
+    expect(dernierMessage().subject).toBe('Votre permanence de mercredi');
+  });
+});
+
+describe('Les consignes de l\'équipe', () => {
+  const messages = [
+    ['la confirmation', (shift) => emails.sendShiftConfirmation(shift, adherente)],
+    ['le rappel', (shift) => emails.sendShiftReminder(shift, adherente, { volunteerId: 'inscription-1' })],
+  ];
+
+  it.each(messages)('%s les porte, lignes conservées et balises neutralisées', async (_, envoyer) => {
+    await envoyer({ ...permanence, notes: 'Clés chez <b>Dominique</b>\nSortir la balance' });
+    const { html, text } = dernierMessage();
+
+    expect(html).toContain('<strong>Consignes :</strong> Clés chez &lt;b&gt;Dominique&lt;/b&gt;<br>Sortir la balance</p>');
+    expect(text).toMatch(/Consignes : Clés chez <b>Dominique<\/b>\n\s*Sortir la balance/);
+  });
+
+  it.each(messages)('%s n\'en parle pas quand il n\'y en a pas', async (_, envoyer) => {
+    for (const notes of [null, undefined, '']) {
+      await envoyer({ ...permanence, notes });
+      expect(dernierMessage().html).not.toContain('Consignes');
+    }
   });
 });
 

@@ -67,6 +67,7 @@ vi.mock('../../src/jobs/scheduledNewsletter.job.js', () => ({ envoyerNewsletters
 vi.mock('../../src/jobs/weeklyBasketGeneration.job.js', () => ({ generateNextWeeklyBasket: tache('generation-panier') }));
 vi.mock('../../src/jobs/weeklyBasketNotify.job.js', () => ({ reprendreNotificationsPaniers: tache('reprise-annonce-panier') }));
 vi.mock('../../src/jobs/orphanFlags.job.js', () => ({ releaseOrphanFlags: tache('drapeaux-orphelins') }));
+vi.mock('../../src/jobs/shiftReminder.job.js', () => ({ checkShiftReminders: tache('rappels-permanence') }));
 vi.mock('../../src/jobs/chequeReminder.job.js', () => ({ checkChequeReminders: tache('rappels-cheques') }));
 vi.mock('../../src/jobs/extraContractReminder.job.js', () => ({ checkExtraContractReminders: tache('rappels-epicerie') }));
 vi.mock('../../src/jobs/renewalReminder.job.js', () => ({ checkRenewalReminders: tache('rappels-renouvellement') }));
@@ -84,7 +85,7 @@ const T0 = new Date('2026-10-07T06:00:00Z');
 const plus = (ms, depuis = T0) => new Date(depuis.getTime() + ms);
 
 const TOUS = JOBS.map(({ nom }) => nom);
-const HORAIRES = ['generation-panier', 'reprise-annonce-panier', 'drapeaux-orphelins'];
+const HORAIRES = ['generation-panier', 'reprise-annonce-panier', 'drapeaux-orphelins', 'rappels-permanence'];
 
 /* Forme d'une PrismaClientValidationError : l'opération, l'emplacement, les
    arguments avec leurs valeurs, puis le diagnostic. */

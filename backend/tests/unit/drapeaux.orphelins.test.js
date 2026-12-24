@@ -51,6 +51,14 @@ vi.mock('../../src/config/database.js', () => {
           return { count: cibles.length };
         },
       },
+      shiftVolunteer: {
+        findMany: async ({ where }) => filtrerParDrapeau(base.volunteers, 'reminderSentAt', where.reminderSentAt).map(({ id }) => ({ id })),
+        updateMany: async ({ where, data }) => {
+          const cibles = base.volunteers.filter((v) => where.id.in.includes(v.id) && v.reminderSentAt !== null);
+          cibles.forEach((v) => Object.assign(v, data));
+          return { count: cibles.length };
+        },
+      },
       extraContractDeliveryReminder: {
         findMany: async ({ where }) => filtrerParDrapeau(base.deliveryReminders, 'sentAt', where.sentAt).map(({ id }) => ({ id })),
         deleteMany: async ({ where }) => {
@@ -91,10 +99,11 @@ const MINUTES = 60 * 1000;
 const HEURES = 60 * MINUTES;
 const JOURS = 24 * HEURES;
 
-function poserBase({ subscriptions = [], payments = [], extraPayments = [], deliveryReminders = [], newsletters = [], emailLogs = [] } = {}) {
+function poserBase({ subscriptions = [], payments = [], extraPayments = [], volunteers = [], deliveryReminders = [], newsletters = [], emailLogs = [] } = {}) {
   base.subscriptions = subscriptions;
   base.payments = payments;
   base.extraPayments = extraPayments;
+  base.volunteers = volunteers;
   base.deliveryReminders = deliveryReminders;
   base.newsletters = newsletters;
   base.emailLogs = emailLogs;
@@ -207,6 +216,27 @@ describe('Les avis de chèque et de virement partagent leur drapeau', () => {
     await releaseOrphanFlags();
 
     expect(base.payments.map((p) => p.reminderSentAt)).toEqual([pose, pose]);
+  });
+});
+
+describe('Le rappel de permanence', () => {
+  it('relâche celui d\'un bénévole sans trace d\'envoi, garde celui qui est parti', async () => {
+    const pose = ilYA(3 * HEURES);
+    poserBase({
+      volunteers: [
+        { id: 'benevole-oublie', reminderSentAt: pose },
+        { id: 'benevole-prevenu', reminderSentAt: pose },
+      ],
+      emailLogs: [
+        { kind: 'SHIFT_REMINDER', status: 'SENT', ref: 'benevole-prevenu' },
+        { kind: 'SHIFT_CONFIRMATION', status: 'SENT', ref: 'benevole-oublie' },
+      ],
+    });
+
+    await releaseOrphanFlags();
+
+    expect(base.volunteers.map((v) => v.reminderSentAt)).toEqual([null, pose]);
+    expect(journal.join('\n')).toContain('1 rappel(s) de permanence relâché(s)');
   });
 });
 

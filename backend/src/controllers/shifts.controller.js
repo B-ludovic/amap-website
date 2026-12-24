@@ -12,6 +12,7 @@ import { findClosureCovering, describeClosure } from '../services/closure.servic
 import { logAudit } from '../services/audit.service.js';
 import { announceWithdrawal, isUpcoming } from '../services/shiftRelease.service.js';
 import { avisDejaParti } from '../services/publicEmailGuard.service.js';
+import { parisIsoDay } from '../utils/parisDate.js';
 import { ShiftSchema, UpdateShiftSchema, VOLUNTEER_STATUSES } from '../utils/validation.schemas.js';
 
 /* Un adhérent voit l'équipe confirmée et sa propre ligne, jamais les propositions
@@ -359,6 +360,11 @@ const updateShift = asyncHandler(async (req, res) => {
         }
       }
     });
+
+    // Un rappel déjà parti annonçait l'ancien jour : le nouveau aura le sien.
+    if (parisIsoDay(updatedShift.distributionDate) !== parisIsoDay(shift.distributionDate)) {
+      await tx.shiftVolunteer.updateMany({ where: { shiftId: id }, data: { reminderSentAt: null } });
+    }
 
     return { updatedShift, newlyConfirmed, removedConfirmed };
   });

@@ -44,6 +44,7 @@ const KIND_LABELS = {
   CHEQUE_DEPOSIT_NOTICE:            'Avis de dépôt de chèque',
   TREASURER_CHEQUE_DIGEST:          'Remise de chèques (trésorier)',
   SHIFT_CONFIRMATION:               'Permanence confirmée',
+  SHIFT_REMINDER:                   'Rappel de permanence',
   SHIFT_CANCELLATION:               'Permanence annulée',
   SHIFT_WITHDRAWAL:                 'Désinscription permanence',
   SHIFT_REFUSAL:                    'Proposition non retenue',

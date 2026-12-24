@@ -539,7 +539,7 @@ Espace dédié de 25 écrans, pagination unifiée sur toutes les listes :
 - **Aide** : guide d'utilisation intégré, écran par écran, à destination des bénévoles du bureau
 
 ### Automatisations
-Neuf tâches planifiées, orchestrées par `backend/src/jobs/scheduler.js`. Chacune
+Dix tâches planifiées, orchestrées par `backend/src/jobs/scheduler.js`. Chacune
 déclare sa période (15 minutes, une heure ou un jour), et la table `JobRun` tient
 le cahier de bord : la dernière exécution de chaque job, son statut et son
 éventuel message d'échec. Trois portes mènent au planificateur, qui pose à
@@ -559,9 +559,10 @@ chaque job :
 SELECT name, status, "startedAt", "finishedAt", error FROM "JobRun" ORDER BY name;
 ```
 
-Les neuf tâches :
+Les dix tâches :
 - **Rappel de renouvellement** : à partir du 1er décembre, email aux abonnés dont le contrat finit le 31 décembre, avec un lien vers une demande pré-remplie pour l'année suivante, sauf s'ils ont déjà renouvelé (une seule fois par abonnement, voir « Calendrier des adhésions »)
 - **Clôture des abonnements échus** : passage en `EXPIRED` des contrats arrivés au terme, avec email d'avis — sauf pour les contrats échus depuis plus de 7 jours, clôturés en silence, et pour qui a déjà un contrat qui prend la suite
+- **Rappel de permanence** : trois jours avant, à partir de 9 h (Europe/Paris), chaque bénévole confirmé reçoit la date, l'horaire et les consignes de l'équipe, tant qu'il peut encore se désister en ligne ; un passage manqué se rattrape jusqu'à la veille. Rien pour qui vient de recevoir sa confirmation ; un changement de jour donne lieu à un nouveau rappel
 - **Avis d'encaissement** : l'abonné légumes est prévenu 30 jours avant le mois où la ferme encaisse son chèque, ou avant celui où son virement est attendu
 - **Avis des autres contrats** : 30 jours avant chaque livraison d'un autre contrat validé, l'adhérent en reçoit le détail, avec le règlement qui l'accompagne ; un autre avis précède le 2e règlement, chèque en main ou remis, ou virement attendu. Rien pour ce que l'email de la signature vient d'annoncer ; une ligne `ExtraContractDeliveryReminder` posée avant l'envoi empêche le doublon, et un envoi raté se retente au passage suivant
 - **Purge RGPD** : suppression définitive des comptes supprimés depuis 90 jours et des inscriptions non vérifiées depuis 30 jours, en transaction et sur prédicat relationnel (un compte restauré entre-temps échappe à la purge) ; un compte purgé qui a eu un contrat laisse une fiche de preuve (`AccountArchive`), effacée cinq ans après la plus tardive de sa suppression et de la fin de son dernier contrat, et les fiches échues partent au même passage ; chaque passage est consigné au journal d'audit, même quand il n'a rien purgé. Seul job qui détruit, elle attend une heure après chaque déploiement (repéré par `RENDER_GIT_COMMIT`), le temps de vérifier la version mise en ligne — un simple réveil, lui, ne la retient pas

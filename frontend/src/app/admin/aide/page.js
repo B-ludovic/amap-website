@@ -61,6 +61,8 @@ const FAMILIES = [
           'Dupliquer un créneau vers une autre date, une date à la fois : horaires, effectif et consignes sont recopiés, pas l’équipe.',
           'Accepter ou refuser les propositions des adhérents, sans avoir à motiver un refus. Un créneau complet ne laisse plus accepter ; un refus empêche la personne de se proposer à nouveau pour cette date.',
           'Inscrire ou retirer un bénévole à la main, quand quelqu’un s’annonce de vive voix. La personne placée, retirée ou dont le créneau change est prévenue par email.',
+          'Donner des consignes à l’équipe : elles partent dans l’email de confirmation et dans le rappel. Une consigne modifiée après le rappel n’est pas renvoyée.',
+          'Laisser le site rappeler sa permanence à chaque bénévole confirmé : un email part trois jours avant, à partir de 9 h, sauf si sa confirmation vient de partir. Une permanence déplacée à un autre jour donne lieu à un nouveau rappel.',
           'Repérer les distributions qui cherchent encore du monde.',
           'Une fois la date passée, marquer un bénévole absent, ou de nouveau présent après une erreur.',
           'Supprimer un créneau : les bénévoles inscrits reçoivent un email d’annulation.'

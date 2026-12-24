@@ -828,6 +828,9 @@ model ShiftVolunteer {
   userId    String
   role      String?
   status    VolunteerStatus @default(CONFIRMED)
+
+  // Rappel à trois jours. Retombe à null si la permanence change de jour.
+  reminderSentAt DateTime?
   
   shift     Shift    @relation(fields: [shiftId], references: [id], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1402,6 +1405,7 @@ enum EmailKind {
   PRODUCER_INQUIRY_NOTICE
   PRODUCER_ACCESS_REQUEST_NOTICE
   SHIFT_PROPOSAL_NOTICE
+  SHIFT_REMINDER
 }
 
 

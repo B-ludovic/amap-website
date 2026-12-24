@@ -207,7 +207,11 @@ export default function ShiftModal({ shift, onClose }) {
               placeholder="Clés du local, matériel à sortir, particularité du jour…"
               value={formData.notes}
               onChange={handleChange}
+              aria-describedby="sh-notes-hint"
             />
+            <p id="sh-notes-hint" className="admin-field-hint">
+              Envoyées par email aux bénévoles confirmés.
+            </p>
           </div>
 
           <div>
