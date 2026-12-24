@@ -13,6 +13,9 @@ import { errorHandler } from '../../src/middlewares/error.middleware.js';
 import authRoutes from '../../src/routes/auth.routes.js';
 import producerAccessRequestsRoutes from '../../src/routes/producer-access-requests.routes.js';
 import producerSpaceRoutes from '../../src/routes/producer-space.routes.js';
+import { boiteDEnvoi } from '../helpers/boiteDEnvoi.js';
+
+vi.mock('nodemailer', async () => (await import('../helpers/boiteDEnvoi.js')).fauxNodemailer);
 
 const MARQUE = `erreurs-admin-${randomUUID()}`;
 const MDP = 'Erreurs-Admin-2026!';
@@ -76,6 +79,7 @@ const accesAccorde = (user, producerId) => prisma.producerAccessRequest.create({
 });
 
 const etatDu = (user) => prisma.user.findUnique({ where: { id: user.id }, select: { role: true, producerId: true } });
+const sujetsRecusPar = (user) => boiteDEnvoi.filter((m) => m.to === user.email).map((m) => m.subject);
 const nomDeLaFerme = async (cookie) => (await appel('GET', '/producer/farm', { cookie })).json.data.producer.name;
 
 beforeAll(async () => {
@@ -111,6 +115,7 @@ afterAll(async () => {
   if (serveur) await new Promise((resolve) => serveur.close(resolve));
 
   await prisma.auditLog.deleteMany({ where: { adminId: { in: ids.users } } });
+  await prisma.emailLog.deleteMany({ where: { to: { startsWith: MARQUE } } });
   await prisma.user.deleteMany({ where: { id: { in: ids.users } } });
   await prisma.producer.deleteMany({ where: { id: { in: ids.farms } } });
   await prisma.$disconnect();
@@ -151,6 +156,8 @@ describe('Une erreur de l\'admin ne bloque pas le producteur', () => {
       { action: 'REVOKE_PRODUCER_ACCESS', targetId: demande.id },
       { action: 'APPROVE_PRODUCER_ACCESS_REQUEST', targetId: demandes[1].id },
     ]);
+    expect(sujetsRecusPar(paul)).toEqual(['Votre espace producteur est ouvert']);
+    expect(boiteDEnvoi.find((m) => m.to === paul.email).html).toContain(`<strong>${fermeA.name}</strong>`);
   });
 
   it('révoqué par erreur : bloqué trente jours, puis rétabli sur sa ferme', async () => {
@@ -172,6 +179,7 @@ describe('Une erreur de l\'admin ne bloque pas le producteur', () => {
     expect(await prisma.auditLog.count({
       where: { adminId: admin.id, action: 'RESTORE_PRODUCER_ACCESS', targetId: demande.id },
     })).toBe(1);
+    expect(sujetsRecusPar(pierre)).toEqual(['Votre accès producteur a été retiré', 'Votre espace producteur est ouvert']);
   });
 
   it('refusé par erreur : bloqué trente jours, puis la demande rouverte s\'accorde', async () => {
@@ -192,5 +200,6 @@ describe('Une erreur de l\'admin ne bloque pas le producteur', () => {
     expect(await prisma.auditLog.count({
       where: { adminId: admin.id, action: 'REOPEN_PRODUCER_ACCESS_REQUEST', targetId: demande.id },
     })).toBe(1);
+    expect(sujetsRecusPar(julie)).toEqual(['Réponse à votre demande d\'accès producteur', 'Votre espace producteur est ouvert']);
   });
 });

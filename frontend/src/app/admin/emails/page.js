@@ -57,6 +57,7 @@ const KIND_LABELS = {
   PRODUCER_INQUIRY_REJECTED:        'Candidature refusée',
   PRODUCER_ACCESS_APPROVED:         'Accès producteur accordé',
   PRODUCER_ACCESS_REJECTED:         'Accès producteur refusé',
+  PRODUCER_ACCESS_REVOKED:          'Accès producteur retiré',
   CONTACT_MESSAGE:                  'Message de contact',
   EXTRA_CONTRACT_ORDER_ACCEPTED:    'Commande acceptée (autres contrats)',
   EXTRA_CONTRACT_ORDER_REJECTED:    'Commande refusée (autres contrats)',

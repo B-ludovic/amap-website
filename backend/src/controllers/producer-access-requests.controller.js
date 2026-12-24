@@ -4,6 +4,7 @@ import { HttpBadRequestError, HttpConflictError, HttpForbiddenError, HttpNotFoun
 import { logAudit } from '../services/audit.service.js';
 import { confirmPassword } from '../services/reauth.service.js';
 import { revokeProducerAccess } from '../services/producerAccess.service.js';
+import emailService from '../services/email.service.js';
 import { formatDateFR } from '../services/closure.service.js';
 import {
   ProducerAccessRequestSchema,
@@ -13,6 +14,7 @@ import {
 
 // Après un refus ou une révocation, avant une nouvelle demande.
 const DELAI_REDEPOT_MS = 30 * 24 * 60 * 60 * 1000;
+const redepotApres = (fermeture) => new Date(fermeture.getTime() + DELAI_REDEPOT_MS);
 
 const REFUS = {
   EMAIL_NON_VERIFIE:  () => new HttpForbiddenError('Confirmez votre adresse email avant de demander un accès producteur.'),
@@ -76,7 +78,7 @@ export const submitAccessRequest = asyncHandler(async (req, res) => {
       if (derniere) {
         return {
           motif: derniere.status === 'REVOKED' ? 'REVOCATION_RECENTE' : 'REFUS_RECENT',
-          redepot: new Date(derniere.date.getTime() + DELAI_REDEPOT_MS),
+          redepot: redepotApres(derniere.date),
         };
       }
 
@@ -125,7 +127,7 @@ export const getMyAccessRequest = asyncHandler(async (req, res) => {
   const fermeture = derniere.status === 'REJECTED' ? derniere.processedAt
     : derniere.status === 'REVOKED' ? derniere.revokedAt
       : null;
-  const redepot = fermeture ? new Date(fermeture.getTime() + DELAI_REDEPOT_MS) : null;
+  const redepot = fermeture ? redepotApres(fermeture) : null;
 
   res.json({
     success: true,
@@ -185,7 +187,7 @@ async function executer(req, geste, travail) {
 
 const lireDemande = (id) => prisma.producerAccessRequest.findUnique({
   where: { id },
-  select: { id: true, userId: true, user: { select: { email: true } } },
+  select: { id: true, userId: true, user: { select: { email: true, firstName: true, deletedAt: true } } },
 });
 
 const verrouiller = async (tx, userId, requestId) => {
@@ -209,6 +211,18 @@ async function motifFiche(tx, producerId) {
   if (!fiche.isActive) return 'FICHE_INACTIVE';
   return null;
 }
+
+// Nom cité dans le courriel ; un compte producteur sans fiche n'en a pas.
+const nomDeFerme = async (tx, id) => (id
+  ? (await tx.producer.findUnique({ where: { id }, select: { name: true } }))?.name ?? null
+  : null);
+
+// Le geste est déjà écrit : un courriel raté se dit à l'admin, il ne l'annule pas.
+const repondre = (res, message, envoi) => res.json({
+  success: true,
+  message: envoi.success ? `${message}.` : `${message}, mais l'email n'a pas pu partir : prévenez la personne autrement.`,
+  notified: envoi.success,
+});
 
 // Une révocation ou un refus ne se défait que sur la dernière demande du compte, avant la fin du délai de redépôt.
 async function motifHorsDelai(tx, userId, id, fermeture) {
@@ -291,7 +305,7 @@ export const approveAccessRequest = asyncHandler(async (req, res) => {
     refus: 'l\'accès n\'a pas été accordé',
   });
 
-  const { previousRole } = await executer(req, geste, async (tx) => {
+  const { previousRole, farmName } = await executer(req, geste, async (tx) => {
     await verrouiller(tx, demande.userId, id);
 
     const courante = await tx.producerAccessRequest.findUnique({ where: { id }, select: { status: true } });
@@ -321,7 +335,7 @@ export const approveAccessRequest = asyncHandler(async (req, res) => {
         processedBy: req.user.id,
       },
     });
-    return { previousRole: user.role };
+    return { previousRole: user.role, farmName: await nomDeFerme(tx, producerId) };
   });
 
   await logAudit(req, 'APPROVE_PRODUCER_ACCESS_REQUEST', 'CRITICAL', geste.cible, {
@@ -330,7 +344,7 @@ export const approveAccessRequest = asyncHandler(async (req, res) => {
     previousRole,
   });
 
-  res.json({ success: true, message: 'Accès producteur accordé.' });
+  repondre(res, 'Accès producteur accordé', await emailService.sendProducerAccessApproved(demande.user, { requestId: id, farmName }));
 });
 
 // REFUSER UNE DEMANDE (ADMIN) — le compte reste un adhérent ordinaire
@@ -355,23 +369,32 @@ export const rejectAccessRequest = asyncHandler(async (req, res) => {
   }
   const { adminNotes } = parsed.data;
 
-  await executer(req, geste, async (tx) => {
+  const { processedAt } = await executer(req, geste, async (tx) => {
     await verrouiller(tx, demande.userId, id);
 
     const courante = await tx.producerAccessRequest.findUnique({ where: { id }, select: { status: true } });
     if (!courante) return { motif: 'DEMANDE_INTROUVABLE' };
     if (courante.status !== 'PENDING') return { motif: 'DEMANDE_DEJA_TRAITEE' };
 
+    const maintenant = new Date();
     await tx.producerAccessRequest.update({
       where: { id },
-      data: { status: 'REJECTED', adminNotes, processedAt: new Date(), processedBy: req.user.id },
+      data: { status: 'REJECTED', adminNotes, processedAt: maintenant, processedBy: req.user.id },
     });
-    return {};
+    return { processedAt: maintenant };
   });
 
   await logAudit(req, 'REJECT_PRODUCER_ACCESS_REQUEST', 'IMPORTANT', geste.cible, { userId: demande.userId });
 
-  res.json({ success: true, message: 'Demande refusée.' });
+  // Un compte supprimé s'est vu promettre de ne plus rien recevoir.
+  if (demande.user.deletedAt) {
+    return res.json({ success: true, message: 'Demande refusée.', notified: false });
+  }
+
+  repondre(res, 'Demande refusée', await emailService.sendProducerAccessRejected(demande.user, {
+    requestId: id,
+    nextRequestAt: redepotApres(processedAt),
+  }));
 });
 
 // RÉVOQUER UN ACCÈS (ADMIN) — rôle et rattachement retirés ensemble
@@ -402,7 +425,9 @@ export const revokeAccessRequest = asyncHandler(async (req, res) => {
     if (!courante) return { motif: 'DEMANDE_INTROUVABLE' };
     if (courante.status !== 'APPROVED') return { motif: 'ACCES_NON_ACTIF' };
 
-    return (await revokeProducerAccess(tx, demande.userId, req.user.id)) ?? { motif: 'ACCES_NON_ACTIF' };
+    const retrait = await revokeProducerAccess(tx, demande.userId, req.user.id);
+    if (!retrait) return { motif: 'ACCES_NON_ACTIF' };
+    return { ...retrait, farmName: await nomDeFerme(tx, retrait.producerId) };
   });
 
   await logAudit(req, 'REVOKE_PRODUCER_ACCESS', 'CRITICAL', geste.cible, {
@@ -411,7 +436,11 @@ export const revokeAccessRequest = asyncHandler(async (req, res) => {
     restoredRole: revocation.role,
   });
 
-  res.json({ success: true, message: 'Accès producteur retiré.' });
+  repondre(res, 'Accès producteur retiré', await emailService.sendProducerAccessRevoked(demande.user, {
+    requestId: id,
+    farmName: revocation.farmName,
+    nextRequestAt: redepotApres(revocation.revokedAt),
+  }));
 });
 
 /* CHANGER LA FICHE D'UN ACCÈS (ADMIN) — corrige un rattachement erroné sans le
@@ -445,7 +474,7 @@ export const reassignAccessRequest = asyncHandler(async (req, res) => {
     refus: 'la fiche n\'a pas été changée',
   });
 
-  const { nouvelleId, ancienneFiche, previousRole } = await executer(req, geste, async (tx) => {
+  const { nouvelleId, ancienneFiche, previousRole, farmName } = await executer(req, geste, async (tx) => {
     await verrouiller(tx, demande.userId, id);
 
     const courante = await tx.producerAccessRequest.findUnique({
@@ -487,7 +516,12 @@ export const reassignAccessRequest = asyncHandler(async (req, res) => {
       },
       select: { id: true },
     });
-    return { nouvelleId: nouvelle.id, ancienneFiche: user.producerId, previousRole: courante.previousRole };
+    return {
+      nouvelleId: nouvelle.id,
+      ancienneFiche: user.producerId,
+      previousRole: courante.previousRole,
+      farmName: await nomDeFerme(tx, producerId),
+    };
   });
 
   const cause = 'REASSIGN_PRODUCER_ACCESS';
@@ -505,7 +539,10 @@ export const reassignAccessRequest = asyncHandler(async (req, res) => {
     replaces: id,
   });
 
-  res.json({ success: true, message: 'Le compte est rattaché à la nouvelle fiche.' });
+  repondre(res, 'Le compte est rattaché à la nouvelle fiche', await emailService.sendProducerAccessApproved(demande.user, {
+    requestId: nouvelleId,
+    farmName,
+  }));
 });
 
 /* RÉTABLIR UN ACCÈS RÉVOQUÉ (ADMIN) — défait une révocation faite par erreur,
@@ -531,7 +568,7 @@ export const restoreAccessRequest = asyncHandler(async (req, res) => {
     refus: 'l\'accès n\'a pas été rétabli',
   });
 
-  const { producerId, previousRole } = await executer(req, geste, async (tx) => {
+  const { producerId, previousRole, farmName } = await executer(req, geste, async (tx) => {
     await verrouiller(tx, demande.userId, id);
 
     const courante = await tx.producerAccessRequest.findUnique({
@@ -559,7 +596,11 @@ export const restoreAccessRequest = asyncHandler(async (req, res) => {
       where: { id },
       data: { status: 'APPROVED', previousRole: user.role, revokedAt: null, revokedBy: null },
     });
-    return { producerId: courante.producerId, previousRole: user.role };
+    return {
+      producerId: courante.producerId,
+      previousRole: user.role,
+      farmName: await nomDeFerme(tx, courante.producerId),
+    };
   });
 
   await logAudit(req, 'RESTORE_PRODUCER_ACCESS', 'CRITICAL', geste.cible, {
@@ -568,7 +609,7 @@ export const restoreAccessRequest = asyncHandler(async (req, res) => {
     previousRole,
   });
 
-  res.json({ success: true, message: 'Accès producteur rétabli.' });
+  repondre(res, 'Accès producteur rétabli', await emailService.sendProducerAccessApproved(demande.user, { requestId: id, farmName }));
 });
 
 /* ROUVRIR UNE DEMANDE REFUSÉE (ADMIN) — défait un refus fait par erreur : la

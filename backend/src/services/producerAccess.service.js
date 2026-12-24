@@ -25,12 +25,13 @@ export async function revokeProducerAccess(tx, userId, actorId) {
     data: { role, producerId: null, tokenVersion: { increment: 1 } },
   });
 
+  const revokedAt = new Date();
   if (demande) {
     await tx.producerAccessRequest.update({
       where: { id: demande.id },
-      data: { status: 'REVOKED', revokedAt: new Date(), revokedBy: actorId },
+      data: { status: 'REVOKED', revokedAt, revokedBy: actorId },
     });
   }
 
-  return { requestId: demande?.id ?? null, producerId: user.producerId, role };
+  return { requestId: demande?.id ?? null, producerId: user.producerId, role, revokedAt };
 }

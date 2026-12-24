@@ -90,6 +90,9 @@ const rgpdNote = (email, raison) =>
 const rgpdNoteSansCompte = (email, raison) =>
   `Cet email a été envoyé à ${escapeHtml(email)} ${raison}.<br>${droitsViaEmail()}`;
 
+// Entre guillemets : « de Le Verger » ne se dirait pas.
+const deLaFerme = (nom) => (nom ? ` de la ferme «\u00a0<strong>${escapeHtml(nom)}</strong>\u00a0»` : '');
+
 // Règlement d'une commande épicerie acceptée, d'après ses règlements créés : le 1er à la première livraison, le 2e à sa date propre.
 function reglementEpicerie({ paymentMethod, payments, season }) {
   const [premier, second] = payments;
@@ -1262,6 +1265,65 @@ class EmailService {
         footerNote: rgpdNoteSansCompte(inquiry.email, 'suite à votre candidature de producteur'),
       }),
     }, { kind: 'PRODUCER_INQUIRY_REJECTED', ref: inquiry.id });
+  }
+
+  /* Accès producteur accordé, rétabli ou passé à une autre ferme. L'espace ne
+     couvre que le panier de la semaine : le message le dit, pour qu'une ferme
+     sous contrat n'y cherche pas ses œufs ou ses pommes. */
+  async sendProducerAccessApproved(user, { requestId, farmName }) {
+    return this.#send({
+      from: EMAIL_FROM,
+      to: user.email,
+      subject: 'Votre espace producteur est ouvert',
+      html: renderEmail({
+        title: 'Votre espace producteur est ouvert',
+        content: `
+            <p>Bonjour ${escapeHtml(user.firstName)},</p>
+            <p>Vous pouvez maintenant ouvrir l'espace producteur${deLaFerme(farmName)}. Vous y indiquez les produits que vous proposez pour le panier de la semaine, et vos absences.</p>
+            <p>Les contrats (œufs, pommes, épicerie…) restent gérés par l'équipe : pour les vôtres, écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
+            <p>Votre session a été fermée pour activer cet accès : reconnectez-vous.</p>
+            ${emailButton(`${process.env.FRONTEND_URL}/espace-producteur`, 'Ouvrir mon espace producteur')}
+            <p>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(user.email, 'suite à votre demande d\'accès producteur'),
+      }),
+    }, { kind: 'PRODUCER_ACCESS_APPROVED', ref: requestId });
+  }
+
+  // Sans motif, comme la page de demande d'accès.
+  async sendProducerAccessRejected(user, { requestId, nextRequestAt }) {
+    return this.#send({
+      from: EMAIL_FROM,
+      to: user.email,
+      subject: 'Réponse à votre demande d\'accès producteur',
+      html: renderEmail({
+        title: 'Réponse à votre demande d\'accès producteur',
+        content: `
+            <p>Bonjour ${escapeHtml(user.firstName)},</p>
+            <p>Nous avons étudié votre demande et nous ne pouvons pas y donner suite. Votre compte reste ouvert.</p>
+            <p>Vous pourrez déposer une nouvelle demande à partir du <strong>${parisLongDate(nextRequestAt)}</strong>.</p>
+            <p>Une question ? Écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
+            <p>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(user.email, 'suite à votre demande d\'accès producteur'),
+      }),
+    }, { kind: 'PRODUCER_ACCESS_REJECTED', ref: requestId });
+  }
+
+  async sendProducerAccessRevoked(user, { requestId, farmName, nextRequestAt }) {
+    return this.#send({
+      from: EMAIL_FROM,
+      to: user.email,
+      subject: 'Votre accès producteur a été retiré',
+      html: renderEmail({
+        title: 'Votre accès producteur a été retiré',
+        content: `
+            <p>Bonjour ${escapeHtml(user.firstName)},</p>
+            <p>Vous n'avez plus accès à l'espace producteur${deLaFerme(farmName)}. Votre compte reste ouvert, et votre session a été fermée : reconnectez-vous.</p>
+            <p>Vous pourrez déposer une nouvelle demande à partir du <strong>${parisLongDate(nextRequestAt)}</strong>.</p>
+            <p>Une question ? Écrivez-nous à <a href="mailto:${AMAP_EMAIL}">${AMAP_EMAIL}</a>.</p>
+            <p>L'équipe Aux P'tits Pois</p>`,
+        footerNote: rgpdNote(user.email, 'car votre accès producteur vient d\'être retiré par l\'association'),
+      }),
+    }, { kind: 'PRODUCER_ACCESS_REVOKED', ref: requestId });
   }
 
   /* Panier hebdomadaire : Notification aux abonnés actifs (avec batching) */

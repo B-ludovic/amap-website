@@ -22,3 +22,22 @@ describe('Les deux files de demandes des fermes', () => {
     expect(source).toContain('gérer elle-même les produits et les absences de cette ferme ; la fiche de la ferme reste à l&apos;équipe.');
   });
 });
+
+describe('Courriels d\'un accès producteur', () => {
+  const lire = (relatif) => readFileSync(fileURLToPath(new URL(`../../${relatif}`, import.meta.url)), 'utf8');
+
+  it('l\'Aide dit quand la personne est prévenue', () => {
+    const aide = lire('src/app/admin/aide/page.js');
+
+    expect(aide).toContain('Un email prévient la personne quand l’accès est accordé, refusé, retiré, rétabli ou change de fiche, sans motif en cas de refus ; rouvrir une demande n’envoie rien.');
+    expect(aide).not.toContain('Aucun email ne prévient');
+  });
+
+  it('l\'écran des courriels a un libellé pour chacun', () => {
+    const schema = lire('../backend/prisma/schema.prisma');
+    const kinds = [...new Set(schema.match(/^ {2}PRODUCER_ACCESS_(?:APPROVED|REJECTED|REVOKED)$/gm))].map((k) => k.trim());
+
+    expect(kinds).toHaveLength(3);
+    for (const kind of kinds) expect(lire('src/app/admin/emails/page.js')).toContain(`  ${kind}:`);
+  });
+});

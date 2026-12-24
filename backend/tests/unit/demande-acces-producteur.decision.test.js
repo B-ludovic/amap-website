@@ -1,15 +1,31 @@
 /* L'admin approuve, refuse ou révoque une demande d'accès producteur. Rôle et
    rattachement se posent et se retirent ensemble ; chaque geste, réussi ou
-   refusé, laisse sa ligne au journal. */
+   refusé, laisse sa ligne au journal ; chaque décision écrit à la personne. */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { appeler } from '../helpers/expressFactice.js';
 
-const { base, journal, verrous } = vi.hoisted(() => ({
+const { base, journal, verrous, courriels, relais } = vi.hoisted(() => ({
   base: { comptes: [], demandes: [], fiches: [], panne: null },
   journal: [],
   verrous: [],
+  courriels: [],
+  relais: { enPanne: false },
 }));
+
+vi.mock('../../src/services/email.service.js', () => {
+  const facteur = (message) => async (user, details) => {
+    courriels.push({ message, to: user.email, prenom: user.firstName, ...details });
+    return { success: !relais.enPanne };
+  };
+  return {
+    default: {
+      sendProducerAccessApproved: facteur('ouvert'),
+      sendProducerAccessRejected: facteur('refusé'),
+      sendProducerAccessRevoked: facteur('retiré'),
+    },
+  };
+});
 
 const BON_MOT_DE_PASSE = 'mot-de-passe-de-la-session';
 
@@ -57,7 +73,9 @@ vi.mock('../../src/config/database.js', () => {
     producerAccessRequest: {
       findUnique: async ({ where }) => {
         const demande = demandeDe(where.id);
-        return demande ? { ...demande, user: { email: compteDe(demande.userId)?.email } } : null;
+        if (!demande) return null;
+        const { email, firstName, deletedAt } = compteDe(demande.userId);
+        return { ...demande, user: { email, firstName, deletedAt } };
       },
       findFirst: async ({ where, orderBy }) => {
         const trouvees = base.demandes.filter((d) => d.userId === where.userId && (!where.status || d.status === where.status));
@@ -76,7 +94,10 @@ vi.mock('../../src/config/database.js', () => {
       },
     },
     producer: {
-      findUnique: async ({ where }) => base.fiches.find((f) => f.id === where.id) ?? null,
+      findUnique: async ({ where }) => {
+        if (!where.id) throw new Error('Prisma refuse une recherche sans identifiant');
+        return base.fiches.find((f) => f.id === where.id) ?? null;
+      },
       findMany: async ({ where }) => base.fiches.filter((f) => where.id.in.includes(f.id)),
     },
   };
@@ -95,7 +116,7 @@ const {
 } = await import('../../src/controllers/producer-access-requests.controller.js');
 
 const admin = { id: 'admin-0001', email: 'claire@example.org', role: 'ADMIN' };
-const membre = { id: 'user-0001', email: 'camille@example.org', role: 'MEMBER', producerId: null, deletedAt: null, tokenVersion: 1 };
+const membre = { id: 'user-0001', firstName: 'Camille', email: 'camille@example.org', role: 'MEMBER', producerId: null, deletedAt: null, tokenVersion: 1 };
 const fiche = { id: 'ferme-0001', name: 'La Ferme des Lilas', isExample: false, isActive: true };
 
 const geste = (controleur, body, id = 'demande-1', query = {}) => appeler(controleur, {
@@ -135,6 +156,8 @@ beforeEach(() => {
   base.panne = null;
   journal.length = 0;
   verrous.length = 0;
+  courriels.length = 0;
+  relais.enPanne = false;
 });
 
 describe('Approuver une demande d\'accès', () => {
@@ -544,6 +567,131 @@ describe('Rouvrir une demande refusée par erreur', () => {
     expect(statut).toBe(403);
     expect(demandeDe('demande-1').status).toBe('REJECTED');
     expect(journal).toEqual([{ action: 'FAILED_ACCOUNT_REAUTH' }]);
+  });
+});
+
+describe('Écrire à la personne', () => {
+  const JOUR = 24 * 60 * 60 * 1000;
+  const destinataire = { to: membre.email, prenom: 'Camille' };
+
+  const enAttente = () => {};
+  const accorde = () => {
+    Object.assign(compteDe(membre.id), { role: 'PRODUCER', producerId: fiche.id });
+    Object.assign(demandeDe('demande-1'), { status: 'APPROVED', previousRole: 'MEMBER', producerId: fiche.id });
+  };
+  const retire = () => Object.assign(demandeDe('demande-1'), {
+    status: 'REVOKED', previousRole: 'MEMBER', producerId: fiche.id, createdAt: ilYA(20), revokedAt: ilYA(2), revokedBy: admin.id,
+  });
+  const refuse = () => Object.assign(demandeDe('demande-1'), { status: 'REJECTED', createdAt: ilYA(10), processedAt: ilYA(3) });
+
+  beforeEach(() => {
+    base.fiches.push({ id: 'ferme-bonne', name: 'La Ferme du Moulin', isExample: false, isActive: true });
+  });
+
+  it('accord : l\'espace de la ferme choisie est ouvert', async () => {
+    const { corps } = await approuver();
+
+    expect(courriels).toEqual([{ message: 'ouvert', ...destinataire, requestId: 'demande-1', farmName: fiche.name }]);
+    expect(corps).toEqual({ success: true, message: 'Accès producteur accordé.', notified: true });
+  });
+
+  it('refus : la date de la prochaine demande, trente jours après, et rien des notes internes', async () => {
+    const { corps } = await refuser({ adminNotes: 'Ferme inconnue' });
+
+    expect(courriels).toEqual([{
+      message: 'refusé', ...destinataire, requestId: 'demande-1',
+      nextRequestAt: new Date(demandeDe('demande-1').processedAt.getTime() + 30 * JOUR),
+    }]);
+    expect(corps).toEqual({ success: true, message: 'Demande refusée.', notified: true });
+  });
+
+  it('refus d\'un compte supprimé : rien ne part', async () => {
+    compteDe(membre.id).deletedAt = new Date();
+
+    const { statut, corps } = await refuser();
+
+    expect(statut).toBe(200);
+    expect(courriels).toEqual([]);
+    expect(corps).toEqual({ success: true, message: 'Demande refusée.', notified: false });
+  });
+
+  it('retrait : la ferme perdue et la date de la prochaine demande', async () => {
+    accorde();
+
+    const { corps } = await revoquer();
+
+    expect(courriels).toEqual([{
+      message: 'retiré', ...destinataire, requestId: 'demande-1', farmName: fiche.name,
+      nextRequestAt: new Date(demandeDe('demande-1').revokedAt.getTime() + 30 * JOUR),
+    }]);
+    expect(corps).toEqual({ success: true, message: 'Accès producteur retiré.', notified: true });
+  });
+
+  it('retrait d\'un compte producteur sans fiche : le message part sans nom de ferme', async () => {
+    accorde();
+    compteDe(membre.id).producerId = null;
+
+    await revoquer();
+
+    expect(courriels).toMatchObject([{ message: 'retiré', farmName: null }]);
+  });
+
+  it('changement de fiche : un seul message, celui de la nouvelle ferme', async () => {
+    accorde();
+
+    const { corps } = await changerDeFiche();
+
+    expect(courriels).toEqual([{ message: 'ouvert', ...destinataire, requestId: 'demande-2', farmName: 'La Ferme du Moulin' }]);
+    expect(corps).toEqual({ success: true, message: 'Le compte est rattaché à la nouvelle fiche.', notified: true });
+  });
+
+  it('rétablissement : l\'espace de la ferme rendue est ouvert', async () => {
+    retire();
+
+    const { corps } = await retablir();
+
+    expect(courriels).toEqual([{ message: 'ouvert', ...destinataire, requestId: 'demande-1', farmName: fiche.name }]);
+    expect(corps).toEqual({ success: true, message: 'Accès producteur rétabli.', notified: true });
+  });
+
+  it('demande rouverte : rien ne part, une décision suivra', async () => {
+    refuse();
+
+    expect((await rouvrir()).statut).toBe(200);
+    expect(courriels).toEqual([]);
+  });
+
+  it.each([
+    ['accord', enAttente, approuver, 'Accès producteur accordé'],
+    ['refus', enAttente, refuser, 'Demande refusée'],
+    ['retrait', accorde, revoquer, 'Accès producteur retiré'],
+    ['changement de fiche', accorde, changerDeFiche, 'Le compte est rattaché à la nouvelle fiche'],
+    ['rétablissement', retire, retablir, 'Accès producteur rétabli'],
+  ])('%s : un relais en panne n\'annule pas le geste, et l\'admin le sait', async (_cas, preparer, agir, debut) => {
+    preparer();
+    relais.enPanne = true;
+
+    const { statut, corps } = await agir();
+
+    expect(statut).toBe(200);
+    expect(corps).toEqual({
+      success: true,
+      message: `${debut}, mais l'email n'a pas pu partir : prévenez la personne autrement.`,
+      notified: false,
+    });
+  });
+
+  it.each([
+    ['accord', () => { demandeDe('demande-1').status = 'REJECTED'; }, approuver],
+    ['refus', () => { demandeDe('demande-1').status = 'APPROVED'; }, refuser],
+    ['retrait', enAttente, revoquer],
+    ['changement de fiche', enAttente, changerDeFiche],
+    ['rétablissement', enAttente, retablir],
+  ])('%s refusé par le serveur : rien ne part', async (_cas, preparer, agir) => {
+    preparer();
+
+    expect((await agir()).statut).toBe(409);
+    expect(courriels).toEqual([]);
   });
 });
 

@@ -16,6 +16,9 @@ import producersRoutes from '../../src/routes/producers.routes.js';
 import adminRoutes from '../../src/routes/admin.routes.js';
 import producerAccessRequestsRoutes from '../../src/routes/producer-access-requests.routes.js';
 import producerSpaceRoutes from '../../src/routes/producer-space.routes.js';
+import { boiteDEnvoi } from '../helpers/boiteDEnvoi.js';
+
+vi.mock('nodemailer', async () => (await import('../helpers/boiteDEnvoi.js')).fauxNodemailer);
 
 const MARQUE = `parcours-${randomUUID()}`;
 const MDP_MEMBRE = 'Parcours-Membre-2026!';
@@ -118,6 +121,7 @@ afterAll(async () => {
       },
     });
   }
+  await prisma.emailLog.deleteMany({ where: { to: { startsWith: MARQUE } } });
   await prisma.user.deleteMany({ where: { id: { in: ids.users } } });
   await prisma.product.deleteMany({ where: { producerId: { in: ids.farms } } });
   await prisma.producer.deleteMany({ where: { id: { in: ids.farms } } });
@@ -245,6 +249,26 @@ describe('Parcours de l\'espace producteur', () => {
     r = await appel('GET', '/producer-access-requests/me', { cookie: cookieApres });
     const jours = Math.round((new Date(r.json.data.request.nextRequestAt) - Date.now()) / 86_400_000);
     expect(jours).toBe(30);
+  });
+
+  it('l\'accord et le retrait ont chacun leur courriel, au nom de sa ferme, tracé en base', async () => {
+    const recus = boiteDEnvoi.filter((m) => m.to === membre.email);
+
+    expect(recus.map((m) => m.subject)).toEqual(['Votre espace producteur est ouvert', 'Votre accès producteur a été retiré']);
+    for (const { html } of recus) {
+      expect(html).toContain('<strong>Parcours Ferme A</strong>');
+      expect(html).not.toContain('Vu au marché');
+    }
+
+    const traces = await prisma.emailLog.findMany({
+      where: { to: membre.email },
+      orderBy: { sentAt: 'asc' },
+      select: { kind: true, ref: true, status: true },
+    });
+    expect(traces).toEqual([
+      { kind: 'PRODUCER_ACCESS_APPROVED', ref: demande.id, status: 'SENT' },
+      { kind: 'PRODUCER_ACCESS_REVOKED', ref: demande.id, status: 'SENT' },
+    ]);
   });
 
   it('chaque geste laisse sa ligne en base, et la sortie [Audit] ne porte aucune adresse', async () => {

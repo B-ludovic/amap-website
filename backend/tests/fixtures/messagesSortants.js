@@ -243,5 +243,17 @@ export function messagesSortants(emails) {
       nom: 'demande de contrat refusée', methode: 'sendExtraContractRequestRejected', kind: 'EXTRA_CONTRACT_REQUEST_REJECTED', public: 'adherent',
       envoyer: () => emails.sendExtraContractRequestRejected(demandeContrat),
     },
+    {
+      nom: 'accès producteur ouvert', methode: 'sendProducerAccessApproved', kind: 'PRODUCER_ACCESS_APPROVED', public: 'adherent',
+      envoyer: () => emails.sendProducerAccessApproved(adherente, { requestId: 'demande-acces-0001', farmName: 'Ferme des Trois Chênes' }),
+    },
+    {
+      nom: 'accès producteur refusé', methode: 'sendProducerAccessRejected', kind: 'PRODUCER_ACCESS_REJECTED', public: 'adherent',
+      envoyer: () => emails.sendProducerAccessRejected(adherente, { requestId: 'demande-acces-0001', nextRequestAt: new Date('2027-01-23T11:00:00.000Z') }),
+    },
+    {
+      nom: 'accès producteur retiré', methode: 'sendProducerAccessRevoked', kind: 'PRODUCER_ACCESS_REVOKED', public: 'adherent',
+      envoyer: () => emails.sendProducerAccessRevoked(adherente, { requestId: 'demande-acces-0001', farmName: 'Ferme des Trois Chênes', nextRequestAt: new Date('2027-01-23T11:00:00.000Z') }),
+    },
   ];
 }

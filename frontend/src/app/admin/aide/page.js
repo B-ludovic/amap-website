@@ -200,7 +200,7 @@ const FAMILIES = [
           'Retirer l’accès : le compte retrouve son rôle d’avant.',
           'Écrire des notes internes : absentes des emails et de l’export, mais communicables au demandeur s’il exerce son droit d’accès.'
         ],
-        hint: 'Chaque geste demande votre mot de passe, sauf le refus. Seule une fiche active, hors exemple, peut recevoir un compte, et jamais un compte administrateur. Un accès retiré ou une demande refusée par erreur se rétablit ou se rouvre depuis la demande, dans les trente jours. Aucun email ne prévient le demandeur de la décision : il la lit sur sa page de demande d’accès.'
+        hint: 'Chaque geste demande votre mot de passe, sauf le refus. Seule une fiche active, hors exemple, peut recevoir un compte, et jamais un compte administrateur. Un accès retiré ou une demande refusée par erreur se rétablit ou se rouvre depuis la demande, dans les trente jours. Un email prévient la personne quand l’accès est accordé, refusé, retiré, rétabli ou change de fiche, sans motif en cas de refus ; rouvrir une demande n’envoie rien.'
       },
       {
         title: 'Producteurs',
