@@ -21,6 +21,7 @@ import {
   commandeEpicerie,
   contratSigne,
   demandeContrat,
+  depots,
 } from './destinataires.js';
 
 export function messagesSortants(emails) {
@@ -254,6 +255,22 @@ export function messagesSortants(emails) {
     {
       nom: 'accès producteur retiré', methode: 'sendProducerAccessRevoked', kind: 'PRODUCER_ACCESS_REVOKED', public: 'adherent',
       envoyer: () => emails.sendProducerAccessRevoked(adherente, { requestId: 'demande-acces-0001', farmName: 'Ferme des Trois Chênes', nextRequestAt: new Date('2027-01-23T11:00:00.000Z') }),
+    },
+    {
+      nom: 'demande d\'abonnement signalée à l\'équipe', methode: 'sendSubscriptionRequestNotice', kind: 'SUBSCRIPTION_REQUEST_NOTICE', public: 'interne',
+      envoyer: () => emails.sendSubscriptionRequestNotice(depots.abonnement),
+    },
+    {
+      nom: 'candidature signalée à l\'équipe', methode: 'sendProducerInquiryNotice', kind: 'PRODUCER_INQUIRY_NOTICE', public: 'interne',
+      envoyer: () => emails.sendProducerInquiryNotice(depots.candidature),
+    },
+    {
+      nom: 'demande d\'accès producteur signalée à l\'équipe', methode: 'sendProducerAccessRequestNotice', kind: 'PRODUCER_ACCESS_REQUEST_NOTICE', public: 'interne',
+      envoyer: () => emails.sendProducerAccessRequestNotice(depots.acces, adherente),
+    },
+    {
+      nom: 'proposition de permanence signalée à l\'équipe', methode: 'sendShiftProposalNotice', kind: 'SHIFT_PROPOSAL_NOTICE', public: 'interne',
+      envoyer: () => emails.sendShiftProposalNotice(permanence, adherente, { proposalId: 'proposition-de-test-0001', confirmedCount: 1 }),
     },
   ];
 }

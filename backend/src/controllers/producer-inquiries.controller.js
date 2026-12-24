@@ -8,7 +8,7 @@ import {
 } from '../utils/httpErrors.js';
 import { normalizeEmail, normalizeFirstName, normalizeLastName, normalizePhone, normalizeTitleCase } from '../utils/normalize.js';
 import { logAudit } from '../services/audit.service.js';
-import { envoiPublicRetenu } from '../services/publicEmailGuard.service.js';
+import { avisDeCandidatureRetenu, envoiPublicRetenu } from '../services/publicEmailGuard.service.js';
 import { ProducerInquirySchema } from '../utils/validation.schemas.js';
 
 // SOUMETTRE UNE DEMANDE (PUBLIC)
@@ -31,10 +31,15 @@ const submitInquiry = asyncHandler(async (req, res) => {
     }
   });
 
-  // Envoyer email de confirmation au producteur
-  if (!(await envoiPublicRetenu(inquiry.email, 'PRODUCER_INQUIRY_CONFIRMATION'))) {
-    await emailService.sendProducerInquiryConfirmation(inquiry);
-  }
+  // L'accusé au producteur, l'avis à l'équipe
+  const [accuseRetenu, avisRetenu] = await Promise.all([
+    envoiPublicRetenu(inquiry.email, 'PRODUCER_INQUIRY_CONFIRMATION'),
+    avisDeCandidatureRetenu(),
+  ]);
+  await Promise.all([
+    !accuseRetenu && emailService.sendProducerInquiryConfirmation(inquiry),
+    !avisRetenu && emailService.sendProducerInquiryNotice(inquiry),
+  ]);
 
   res.status(httpStatusCodes.CREATED).json({
     success: true,

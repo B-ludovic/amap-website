@@ -34,7 +34,10 @@ vi.mock('../../src/config/database.js', () => ({
   },
 }));
 vi.mock('../../src/services/email.service.js', () => ({
-  default: { sendSubscriptionRequestConfirmation: async () => ({ success: true }) },
+  default: {
+    sendSubscriptionRequestConfirmation: async () => ({ success: true }),
+    sendSubscriptionRequestNotice: async () => ({ success: true }),
+  },
 }));
 vi.mock('../../src/services/audit.service.js', () => ({ logAudit: async () => {} }));
 

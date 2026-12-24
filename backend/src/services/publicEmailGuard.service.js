@@ -45,12 +45,21 @@ export async function envoiPublicRetenu(to, kind) {
   return true;
 }
 
-/* Vrai quand l'avis d'un message de contact ne doit pas partir : plafond du
-   jour atteint. Pas de délai par adresse, l'avis va toujours à la même boîte. */
-export async function avisDeContactRetenu() {
+/* Vrai quand l'avis d'un formulaire public ne doit pas partir vers la boîte de
+   l'AMAP : plafond du jour atteint, compté par formulaire pour que l'un ne fasse
+   pas taire l'autre. Pas de délai par adresse, la boîte est toujours la même. */
+async function avisPublicRetenu(kind, formulaire, contenus) {
   const plafond = plafondContact();
-  if (await envoyesDuJour('CONTACT_MESSAGE') < plafond) return false;
+  if (await envoyesDuJour(kind) < plafond) return false;
 
-  signalerUneFoisParJour('contact', `[Email] plafond quotidien des avis de contact atteint (${plafond}) : les messages restent lisibles dans l'admin, sans avis avant minuit`);
+  signalerUneFoisParJour(formulaire, `[Email] plafond quotidien des avis de ${formulaire} atteint (${plafond}) : les ${contenus} restent lisibles dans l'admin, sans avis avant minuit`);
   return true;
 }
+
+export const avisDeContactRetenu = () => avisPublicRetenu('CONTACT_MESSAGE', 'contact', 'messages');
+export const avisDeCandidatureRetenu = () => avisPublicRetenu('PRODUCER_INQUIRY_NOTICE', 'candidature', 'candidatures');
+
+// Un avis de ce type est-il déjà parti dans l'heure pour cette même ligne ?
+export const avisDejaParti = async (kind, ref) => (
+  await prisma.emailLog.count({ where: { ...envoye, kind, ref, sentAt: { gte: new Date(Date.now() - DELAI_MS) } } })
+) > 0;

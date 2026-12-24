@@ -65,7 +65,7 @@ const FAMILIES = [
           'Une fois la date passée, marquer un bénévole absent, ou de nouveau présent après une erreur.',
           'Supprimer un créneau : les bénévoles inscrits reçoivent un email d’annulation.'
         ],
-        hint: 'Les adhérents se proposent depuis leur espace ; chaque proposition attend votre réponse, et un email part dans les deux cas.'
+        hint: 'Les adhérents se proposent depuis leur espace ; chaque proposition part par email à la boîte de l’AMAP et attend votre réponse, et l’adhérent reçoit un email dans les deux cas.'
       }
     ]
   },
@@ -99,7 +99,7 @@ const FAMILIES = [
           'Une fois la demande acceptée, télécharger le contrat rempli, à faire signer.',
           'Refuser une demande : le demandeur reçoit un email, et la décision reste tracée.'
         ],
-        hint: 'La période d’un contrat est fixée le jour où la demande est envoyée, et son prix est celui des tarifs en vigueur à son premier jour, lus ce même jour d’envoi : des prix programmés ensuite ne changent plus une demande déjà envoyée. L’abonnement annuel suit l’année civile : envoyé en décembre, il couvre toute l’année suivante, du 1er janvier au 31 décembre ; envoyé de janvier à novembre, il court du premier mercredi qui suit l’envoi jusqu’au 31 décembre, au prorata des distributions restantes, fermetures déjà déclarées déduites. La Découverte ne se demande que du 1er au 30 septembre, pour une distribution d’octobre à décembre. Le 1er décembre, chaque adhérent dont le contrat finit le 31 décembre reçoit un email qui lui propose de continuer l’année suivante, sauf s’il a déjà renouvelé. Accepter est refusé quand l’adhérent a déjà un contrat sur la même période, ou quand la période de la demande est terminée : il faut alors une nouvelle demande. Le tarif solidaire ne se demande pas en ligne : ses bénéficiaires sont adressés par le Secours Catholique, et il s’attribue ici, en acceptant la demande.'
+        hint: 'Chaque nouvelle demande allume la pastille du menu et part par email à la boîte de l’AMAP. La période d’un contrat est fixée le jour où la demande est envoyée, et son prix est celui des tarifs en vigueur à son premier jour, lus ce même jour d’envoi : des prix programmés ensuite ne changent plus une demande déjà envoyée. L’abonnement annuel suit l’année civile : envoyé en décembre, il couvre toute l’année suivante, du 1er janvier au 31 décembre ; envoyé de janvier à novembre, il court du premier mercredi qui suit l’envoi jusqu’au 31 décembre, au prorata des distributions restantes, fermetures déjà déclarées déduites. La Découverte ne se demande que du 1er au 30 septembre, pour une distribution d’octobre à décembre. Le 1er décembre, chaque adhérent dont le contrat finit le 31 décembre reçoit un email qui lui propose de continuer l’année suivante, sauf s’il a déjà renouvelé. Accepter est refusé quand l’adhérent a déjà un contrat sur la même période, ou quand la période de la demande est terminée : il faut alors une nouvelle demande. Le tarif solidaire ne se demande pas en ligne : ses bénéficiaires sont adressés par le Secours Catholique, et il s’attribue ici, en acceptant la demande.'
       },
       {
         title: 'Abonnements',
@@ -186,7 +186,7 @@ const FAMILIES = [
           'Accepter : la fiche de la ferme est créée dans la foulée, masquée du site public jusqu’à ce que vous l’activiez dans Producteurs.',
           'Passer la candidature à l’étude, ou la refuser. Accepter comme refuser envoie un email de réponse au candidat.'
         ],
-        hint: 'La fiche créée reprend l’exploitation, l’exploitant·e, l’email, le téléphone, l’adresse, la ville, le code postal, la distance, la certification bio et les produits (en description). Le message, le texte des certifications et les disponibilités restent dans la candidature. Ajoutez la photo et la spécialité dans Producteurs, puis activez la fiche. Si une fiche porte déjà cet email, elle est reprise telle quelle au lieu d’être créée une seconde fois.'
+        hint: 'Chaque nouvelle candidature part par email à la boîte de l’AMAP, dans la limite de vingt par jour ; au-delà, elle reste visible ici. La fiche créée reprend l’exploitation, l’exploitant·e, l’email, le téléphone, l’adresse, la ville, le code postal, la distance, la certification bio et les produits (en description). Le message, le texte des certifications et les disponibilités restent dans la candidature. Ajoutez la photo et la spécialité dans Producteurs, puis activez la fiche. Si une fiche porte déjà cet email, elle est reprise telle quelle au lieu d’être créée une seconde fois.'
       },
       {
         title: 'Accès espace producteur',
@@ -200,7 +200,7 @@ const FAMILIES = [
           'Retirer l’accès : le compte retrouve son rôle d’avant.',
           'Écrire des notes internes : absentes des emails et de l’export, mais communicables au demandeur s’il exerce son droit d’accès.'
         ],
-        hint: 'Chaque geste demande votre mot de passe, sauf le refus. Seule une fiche active, hors exemple, peut recevoir un compte, et jamais un compte administrateur. Un accès retiré ou une demande refusée par erreur se rétablit ou se rouvre depuis la demande, dans les trente jours. Un email prévient la personne quand l’accès est accordé, refusé, retiré, rétabli ou change de fiche, sans motif en cas de refus ; rouvrir une demande n’envoie rien.'
+        hint: 'Chaque nouvelle demande allume la pastille du menu et part par email à la boîte de l’AMAP. Chaque geste demande votre mot de passe, sauf le refus. Seule une fiche active, hors exemple, peut recevoir un compte, et jamais un compte administrateur. Un accès retiré ou une demande refusée par erreur se rétablit ou se rouvre depuis la demande, dans les trente jours. Un email prévient la personne quand l’accès est accordé, refusé, retiré, rétabli ou change de fiche, sans motif en cas de refus ; rouvrir une demande n’envoie rien.'
       },
       {
         title: 'Producteurs',

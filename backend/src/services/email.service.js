@@ -714,6 +714,113 @@ class EmailService {
     }, { kind: 'CONTACT_MESSAGE', ref: null });
   }
 
+  /* Un dépôt attend l'équipe : quatre avis, une forme, à la boîte de l'AMAP.
+     L'objet ne porte aucun nom : EmailLog le garde, et la suppression d'un compte
+     ne l'y effacerait pas. */
+  #avisDeDepot({ auteur, objet, rubrique, titre, phrase, faits, recueLe = new Date(), consigne, ecran, bouton }, trace) {
+    const email = escapeHtml(auteur.email);
+    const lignes = [
+      ['De', `${escapeHtml(auteur.firstName)} ${escapeHtml(auteur.lastName)}`],
+      ['Email', `<a href="mailto:${email}">${email}</a>`],
+      ...faits,
+      ['Reçue le', dateEtHeure(recueLe)],
+    ];
+
+    return this.#send({
+      from: EMAIL_FROM,
+      to: AMAP_EMAIL,
+      replyTo: auteur.email,
+      subject: `[${rubrique}] ${objet}`,
+      html: renderEmail({
+        title: titre,
+        eyebrow: rubrique,
+        content: `
+            <p>${phrase}</p>
+            <div class="info-box">
+              ${lignes.map(([nom, valeur]) => `<p><strong>${nom} :</strong> ${valeur}</p>`).join('\n              ')}
+            </div>
+            <p>${consigne}</p>
+            ${emailButton(`${process.env.FRONTEND_URL}/admin/${ecran}`, bouton)}`,
+        // Sans mention des droits : destinataire interne.
+        footerNote: 'Message automatique destiné à l\'équipe. Répondre à cet email écrit directement à la personne.',
+      }),
+    }, trace);
+  }
+
+  async sendSubscriptionRequestNotice(request) {
+    const annuel = request.type === 'ANNUAL';
+    const petit = request.basketSize === 'SMALL';
+
+    return this.#avisDeDepot({
+      auteur: request,
+      objet: `Nouvelle demande : ${annuel ? 'annuel' : 'découverte'}, ${petit ? 'petit' : 'grand'} panier`,
+      rubrique: 'Abonnements',
+      titre: 'Nouvelle demande d\'abonnement',
+      phrase: 'Une demande d\'abonnement attend votre réponse.',
+      faits: [
+        ['Formule', annuel ? 'Abonnement Annuel' : 'Abonnement Découverte (3 mois)'],
+        ['Panier', petit ? 'Petit panier (2-4 kg)' : 'Grand panier (6-8 kg)'],
+        ['Période', `du ${parisLongDate(request.contractStart)} au ${parisLongDate(request.contractEnd)}`],
+      ],
+      recueLe: request.createdAt,
+      consigne: 'Le site promet une étude sous 48 heures. Acceptez, mettez en liste d\'attente ou refusez la demande depuis l\'administration.',
+      ecran: 'demandes-abonnements',
+      bouton: 'Ouvrir les demandes',
+    }, { kind: 'SUBSCRIPTION_REQUEST_NOTICE', ref: request.id });
+  }
+
+  async sendProducerInquiryNotice(inquiry) {
+    return this.#avisDeDepot({
+      auteur: inquiry,
+      objet: 'Nouvelle candidature',
+      rubrique: 'Fermes',
+      titre: 'Nouvelle candidature de ferme',
+      phrase: 'Une ferme propose de rejoindre l\'AMAP.',
+      faits: [
+        ['Exploitation', escapeHtml(inquiry.farmName)],
+        ['Lieu', escapeHtml([inquiry.postalCode, inquiry.city].filter(Boolean).join(' '))],
+      ],
+      recueLe: inquiry.createdAt,
+      consigne: 'Le site promet une réponse sous 48 heures. Acceptez, mettez à l\'étude ou refusez la candidature depuis l\'administration.',
+      ecran: 'demandes-producteurs',
+      bouton: 'Ouvrir les candidatures',
+    }, { kind: 'PRODUCER_INQUIRY_NOTICE', ref: inquiry.id });
+  }
+
+  async sendProducerAccessRequestNotice(request, user) {
+    return this.#avisDeDepot({
+      auteur: user,
+      objet: 'Demande d\'accès à l\'espace producteur',
+      rubrique: 'Fermes',
+      titre: 'Demande d\'accès producteur',
+      phrase: 'Une personne demande à ouvrir l\'espace producteur d\'une ferme.',
+      faits: [['Ferme déclarée', escapeHtml(request.farmClaim)]],
+      recueLe: request.createdAt,
+      consigne: 'Vérifiez que cette personne travaille bien pour cette ferme avant d\'accorder l\'accès.',
+      ecran: 'acces-producteurs',
+      bouton: 'Ouvrir les demandes d\'accès',
+    }, { kind: 'PRODUCER_ACCESS_REQUEST_NOTICE', ref: request.id });
+  }
+
+  async sendShiftProposalNotice(shift, user, { proposalId, confirmedCount }) {
+    const date = new Date(shift.distributionDate).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+    return this.#avisDeDepot({
+      auteur: user,
+      objet: `Proposition : ${date}`,
+      rubrique: 'Permanences',
+      titre: 'Une proposition de permanence',
+      phrase: `Une personne se propose pour la permanence du <strong>${date}</strong>.`,
+      faits: [
+        ['Horaire', escapeHtml(`${shift.startTime} - ${shift.endTime}`)],
+        ['Bénévoles confirmés', `${confirmedCount} sur ${shift.volunteersNeeded}`],
+      ],
+      consigne: 'Acceptez ou refusez la proposition depuis l\'administration : la personne est prévenue dans les deux cas.',
+      ecran: 'permanences',
+      bouton: 'Ouvrir les permanences',
+    }, { kind: 'SHIFT_PROPOSAL_NOTICE', ref: proposalId });
+  }
+
   /* Mise en forme du corps d'une newsletter.
 
      Deux sortes de contenus arrivent ici. Un texte saisi à la main, dont les

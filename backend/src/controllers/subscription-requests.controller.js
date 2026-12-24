@@ -155,8 +155,11 @@ export const submitRequest = asyncHandler(async (req, res) => {
     })
   ]);
 
-  // Envoyer email de confirmation
-  await emailService.sendSubscriptionRequestConfirmation(request);
+  // L'accusé à l'adhérent, l'avis à l'équipe
+  await Promise.all([
+    emailService.sendSubscriptionRequestConfirmation(request),
+    emailService.sendSubscriptionRequestNotice(request),
+  ]);
 
   res.status(httpStatusCodes.CREATED).json({
     success: true,

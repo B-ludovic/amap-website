@@ -6,10 +6,20 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { appeler } from '../helpers/expressFactice.js';
 import { formatDateFR } from '../../src/services/closure.service.js';
 
-const { base, journal, verrous } = vi.hoisted(() => ({
+const { base, journal, verrous, avis } = vi.hoisted(() => ({
   base: { comptes: [], demandes: [], panne: null },
   journal: [],
   verrous: [],
+  avis: [],
+}));
+
+vi.mock('../../src/services/email.service.js', () => ({
+  default: {
+    sendProducerAccessRequestNotice: async (demande, user) => {
+      avis.push({ id: demande.id, farmClaim: demande.farmClaim, email: user.email });
+      return { success: true };
+    },
+  },
 }));
 
 vi.mock('../../src/services/audit.service.js', () => ({
@@ -83,6 +93,7 @@ beforeEach(() => {
   base.panne = null;
   journal.length = 0;
   verrous.length = 0;
+  avis.length = 0;
 });
 
 describe('Dépôt d\'une demande d\'accès producteur', () => {
@@ -100,6 +111,7 @@ describe('Dépôt d\'une demande d\'accès producteur', () => {
       details: undefined,
       code: undefined,
     }]);
+    expect(avis).toEqual([{ id: 'demande-1', farmClaim: 'La Ferme des Lilas', email: 'camille@example.org' }]);
   });
 
   it('ne garde du corps que la ferme revendiquée', async () => {

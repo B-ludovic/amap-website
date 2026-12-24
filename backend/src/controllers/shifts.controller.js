@@ -11,6 +11,7 @@ import {
 import { findClosureCovering, describeClosure } from '../services/closure.service.js';
 import { logAudit } from '../services/audit.service.js';
 import { announceWithdrawal, isUpcoming } from '../services/shiftRelease.service.js';
+import { avisDejaParti } from '../services/publicEmailGuard.service.js';
 import { ShiftSchema, UpdateShiftSchema, VOLUNTEER_STATUSES } from '../utils/validation.schemas.js';
 
 /* Un adhérent voit l'équipe confirmée et sa propre ligne, jamais les propositions
@@ -505,6 +506,11 @@ const proposeShift = asyncHandler(async (req, res) => {
   const proposal = existing
     ? await prisma.shiftVolunteer.update({ where: { id: existing.id }, data: { status: 'PENDING' } })
     : await prisma.shiftVolunteer.create({ data: { shiftId: id, userId, status: 'PENDING' } });
+
+  // Une proposition retirée puis reposée garde sa ligne : l'avis déjà parti suffit.
+  if (!(await avisDejaParti('SHIFT_PROPOSAL_NOTICE', proposal.id))) {
+    await emailService.sendShiftProposalNotice(shift, req.user, { proposalId: proposal.id, confirmedCount: confirmed });
+  }
 
   res.status(httpStatusCodes.CREATED).json({
     success: true,

@@ -19,6 +19,10 @@ vi.mock('../../src/services/email.service.js', () => {
   return {
     default: {
       sendShiftConfirmation: noter('confirmation'),
+      sendShiftProposalNotice: async (shift, user, { proposalId, confirmedCount }) => {
+        envois.push({ type: 'avis-proposition', email: user.email, shiftId: shift.id, proposalId, confirmedCount });
+        return { success: true };
+      },
       sendShiftRefusal: noter('refus'),
       sendShiftWithdrawal: noter('desistement'),
       sendShiftCancellation: noter('annulation'),
@@ -47,6 +51,9 @@ vi.mock('../../src/services/email.service.js', () => {
 vi.mock('../../src/services/audit.service.js', () => ({
   logAudit: async (_req, action, _severite, _cible, details) => { journal.push({ action, details }); },
 }));
+
+// Le délai entre deux avis est éprouvé contre la base : integration/avis-equipe.depots.test.js.
+vi.mock('../../src/services/publicEmailGuard.service.js', () => ({ avisDejaParti: async () => false }));
 
 vi.mock('../../src/services/closure.service.js', () => ({
   findClosureCovering: async () => null,
@@ -202,12 +209,16 @@ beforeEach(() => {
 });
 
 describe('Se proposer pour une permanence', () => {
-  it('pose une proposition en attente, sans envoyer d\'email', async () => {
+  it('pose une proposition en attente et le dit à l\'équipe, pas à l\'adhérent', async () => {
+    base.lignes = [ligne(A_VENIR, ALEX.id, 'CONFIRMED')];
+
     const { statut: code } = await appeler(proposeShift, commeAdherent(CAMILLE, { id: A_VENIR }));
 
     expect(code).toBe(201);
     expect(statut(A_VENIR, CAMILLE.id)).toBe('PENDING');
-    expect(envois).toHaveLength(0);
+    expect(envois).toEqual([{
+      type: 'avis-proposition', email: CAMILLE.email, shiftId: A_VENIR, proposalId: expect.any(String), confirmedCount: 1,
+    }]);
   });
 
   it('est réservé aux adhérents dont le contrat couvre la date', async () => {

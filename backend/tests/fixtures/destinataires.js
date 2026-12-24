@@ -130,3 +130,22 @@ export const demandeContrat = {
   contract: { label: 'Contrat œufs', slug: 'oeufs' },
   season: { id: 'saison-de-test-0002', label: 'Œufs printemps 2027', status: 'OPEN' },
 };
+
+// Ce que l'équipe apprend par un avis, tel que la base le rend au dépôt.
+export const depots = {
+  abonnement: {
+    ...demandeAbonnement,
+    lastName: adherente.lastName,
+    contractStart: new Date('2026-12-31T23:00:00.000Z'),
+    contractEnd: new Date('2027-12-31T22:59:59.999Z'),
+    createdAt: new Date('2026-12-24T21:05:00.000Z'),
+  },
+  candidature: {
+    ...candidateProductrice,
+    lastName: 'Benali',
+    postalCode: '91490',
+    city: 'Milly-la-Forêt',
+    createdAt: new Date('2026-12-24T21:05:00.000Z'),
+  },
+  acces: { id: 'demande-acces-0001', farmClaim: 'Ferme des Trois Chênes, à Milly', createdAt: new Date('2026-12-24T21:05:00.000Z') },
+};

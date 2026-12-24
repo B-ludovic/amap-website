@@ -84,7 +84,7 @@ export const submitAccessRequest = asyncHandler(async (req, res) => {
 
       const request = await tx.producerAccessRequest.create({
         data: { userId, farmClaim },
-        select: { id: true, farmClaim: true },
+        select: { id: true, farmClaim: true, createdAt: true },
       });
       return { request };
     });
@@ -103,6 +103,8 @@ export const submitAccessRequest = asyncHandler(async (req, res) => {
     id: issue.request.id,
     label: issue.request.farmClaim,
   });
+
+  await emailService.sendProducerAccessRequestNotice(issue.request, req.user);
 
   res.status(httpStatusCodes.CREATED).json({
     success: true,

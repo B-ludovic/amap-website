@@ -23,8 +23,23 @@ describe('Les deux files de demandes des fermes', () => {
   });
 });
 
+const lire = (relatif) => readFileSync(fileURLToPath(new URL(`../../${relatif}`, import.meta.url)), 'utf8');
+
+describe('Avis à l\'équipe au dépôt d\'une demande', () => {
+  it.each(['Permanences', 'Demandes d’abonnements', 'Candidatures de fermes', 'Accès espace producteur'])('l\'Aide le dit pour %s', (titre) => {
+    const fiche = lire('src/app/admin/aide/page.js').split(`title: '${titre}'`)[1].split('title: ')[0];
+    expect(fiche).toContain('part par email à la boîte de l’AMAP');
+  });
+
+  it('l\'écran des courriels a un libellé pour chacun', () => {
+    for (const kind of ['SUBSCRIPTION_REQUEST_NOTICE', 'PRODUCER_INQUIRY_NOTICE', 'PRODUCER_ACCESS_REQUEST_NOTICE', 'SHIFT_PROPOSAL_NOTICE']) {
+      expect(lire('../backend/prisma/schema.prisma')).toContain(`  ${kind}\n`);
+      expect(lire('src/app/admin/emails/page.js')).toContain(`  ${kind}:`);
+    }
+  });
+});
+
 describe('Courriels d\'un accès producteur', () => {
-  const lire = (relatif) => readFileSync(fileURLToPath(new URL(`../../${relatif}`, import.meta.url)), 'utf8');
 
   it('l\'Aide dit quand la personne est prévenue', () => {
     const aide = lire('src/app/admin/aide/page.js');

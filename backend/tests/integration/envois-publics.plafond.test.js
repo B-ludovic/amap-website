@@ -29,6 +29,8 @@ vi.mock('../../src/services/email.service.js', () => ({
     sendAccountAlreadyExists: noter('ACCOUNT_ALREADY_EXISTS'),
     sendPasswordResetEmail: noter('PASSWORD_RESET'),
     sendProducerInquiryConfirmation: noter('PRODUCER_INQUIRY_CONFIRMATION'),
+    // L'avis à l'équipe a son propre plafond : avis-equipe.depots.test.js.
+    sendProducerInquiryNotice: async () => ({ success: true }),
   },
 }));
 
