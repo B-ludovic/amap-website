@@ -1,6 +1,7 @@
 /* Les deux routes du contrat PDF chargent la grille du contrat : le PDF
    imprime les prix signés, et non une TypeError faute de grille. Après un
-   renouvellement, chacune imprime le contrat de sa demande et sa modalité. */
+   renouvellement, chacune imprime le contrat de sa demande et sa modalité.
+   Le fichier porte le seul numéro du contrat, quel que soit le nom de famille. */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -49,7 +50,12 @@ let demandeRenouvellement;
 const telecharger = async (chemin) => {
   imprimes.length = 0;
   const res = await fetch(`${base}${chemin}`, { headers: { cookie: cookieAdmin } });
-  return { statut: res.status, type: res.headers.get('content-type'), imprime: imprimes[0] };
+  return {
+    statut: res.status,
+    type: res.headers.get('content-type'),
+    disposition: res.headers.get('content-disposition'),
+    imprime: imprimes[0],
+  };
 };
 
 beforeAll(async () => {
@@ -188,5 +194,24 @@ describe('Contrat PDF après un renouvellement', () => {
     expect(statut).toBe(200);
     expect(imprime.subscriptionNumber).toBe(contrat().subscriptionNumber);
     expect(imprime[`isPayment${modalite}`]).toBe(true);
+  });
+});
+
+describe('Nom du fichier PDF', () => {
+  // Noms que l'inscription accepte et qu'un en-tête HTTP refuse (hors latin-1).
+  const NOMS = ['D\u2019ALMEIDA', 'ŞAHIN', 'NGUYỄN', 'LEFŒUVRE'];
+
+  it.each([
+    ['depuis l\'abonnement', () => `/subscriptions/${abonnement.id}/contract`, 'inline'],
+    ['depuis la demande approuvée', () => `/subscription-requests/${demande.id}/contract`, 'attachment'],
+  ])('%s : le numéro du contrat, sans le nom de famille', async (_route, chemin, mode) => {
+    for (const lastName of NOMS) {
+      await prisma.user.update({ where: { id: membre.id }, data: { lastName } });
+
+      const { statut, disposition } = await telecharger(chemin());
+
+      expect(statut, lastName).toBe(200);
+      expect(disposition, lastName).toBe(`${mode}; filename="contrat-${abonnement.subscriptionNumber}.pdf"`);
+    }
   });
 });

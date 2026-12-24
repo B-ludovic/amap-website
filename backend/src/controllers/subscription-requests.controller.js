@@ -482,8 +482,9 @@ export const generateContract = asyncHandler(async (req, res) => {
   const pdfBuffer = await contractService.generateContract(subscription, subscription.user, paymentType, method, { compte: req.user.id, signal: signalDAbandon(res) });
 
   // 4. Définir les headers pour le téléchargement
+  // Nom fait du seul numéro : un nom de famille hors latin-1 ferait échouer l'en-tête.
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="Contrat_${subscription.subscriptionNumber}_${subscription.user.lastName}.pdf"`);
+  res.setHeader('Content-Disposition', `attachment; filename="contrat-${subscription.subscriptionNumber}.pdf"`);
   res.setHeader('Content-Length', pdfBuffer.length);
   res.setHeader('Cache-Control', 'no-cache');
 
